@@ -1,0 +1,33 @@
+<div class="crafting-hooks">
+    <p class="hint">{{localize "beaversCrafting.craftingHooks.info"}}</p>
+    <table>
+        <thead>
+        <tr>
+            <th>{{localize "beaversCrafting.craftingHooks.name"}}</th>
+            <th>{{localize "beaversCrafting.craftingHooks.hook"}}</th>
+            <th class="controls"></th>
+        </tr>
+        </thead>
+        <tbody>
+        {{#each rows}}
+            <tr data-name="{{name}}" class="{{#unless active}}inactive{{/unless}}" data-tooltip="{{description}}" data-tooltip-direction="UP">
+                <td>{{name}}</td>
+                <td><code>{{hook}}</code></td>
+                <td class="controls">
+                    <a data-action="toggle" data-tooltip="{{localize "beaversCrafting.craftingHooks.toggle"}}">
+                        <i class="fas {{#if active}}fa-toggle-on{{else}}fa-toggle-off{{/if}}"></i></a>
+                    <a data-action="edit" data-tooltip="{{localize "beaversCrafting.craftingHooks.edit"}}"><i class="fas fa-pen"></i></a>
+                    {{#if builtin}}
+                        <span class="builtin" data-tooltip="{{localize "beaversCrafting.craftingHooks.builtin"}}"><i class="fas fa-cube"></i></span>
+                    {{else}}
+                        <a data-action="remove" data-tooltip="{{localize "beaversCrafting.craftingHooks.delete"}}"><i class="fas fa-trash"></i></a>
+                    {{/if}}
+                </td>
+            </tr>
+        {{else}}
+            <tr><td colspan="3" class="hint">{{localize "beaversCrafting.craftingHooks.empty"}}</td></tr>
+        {{/each}}
+        </tbody>
+    </table>
+    <button type="button" data-action="add"><i class="fas fa-plus"></i> {{localize "beaversCrafting.craftingHooks.add"}}</button>
+</div>

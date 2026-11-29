@@ -192,7 +192,7 @@ export class Crafting implements CraftingData {
     if (this.recipe.beaversTests) {
       const testHandler = new TestHandler(this.recipe.beaversTests, this.result, this.actor);
       if (testHandler.hasAdditionalTests()) {
-        await testHandler.test();
+        await testHandler.test(this);
         this.lastAt = game["time"].worldTime;
         await this._addToActor();
       }

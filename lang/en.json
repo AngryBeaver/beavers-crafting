@@ -236,6 +236,56 @@
       "learned": "{actor} learned \"{recipe}\".",
       "rejected": "The Gamemaster rejected learning \"{recipe}\"."
     },
+    "craftingHooks": {
+      "menu": {
+        "name": "Crafting hooks",
+        "label": "Configure",
+        "hint": "Run macros when something happens while crafting, e.g. when a crafting check fails."
+      },
+      "title": "Crafting hooks",
+      "info": "A crafting hook runs its macro when something happens while crafting: a crafting starts, a check is rolled, a crafting is done, a recipe is learned or forgotten. Switch hooks on or off, edit them or add your own. Hover a hook to see what it does.",
+      "name": "Name",
+      "hook": "Hook",
+      "active": "Active",
+      "description": "Description",
+      "macro": "Macro",
+      "nameHint": "Identifies the hook, unique.",
+      "add": "Add a crafting hook",
+      "editTitle": "Crafting hook: {name}",
+      "edit": "Edit",
+      "toggle": "Switch on / off",
+      "delete": "Delete",
+      "deleteConfirm": "Delete the crafting hook \"{name}\"?",
+      "reset": "Reset to the shipped version",
+      "builtin": "Ships with Beaver's Crafting and is updated with it. It can be switched off, not deleted.",
+      "empty": "No crafting hooks yet.",
+      "save": "Save",
+      "nameRequired": "The crafting hook needs a name.",
+      "nameTaken": "A crafting hook named \"{name}\" exists already.",
+      "failed": "Crafting hook \"{name}\" failed: {error}",
+      "hooks": {
+        "start": "a crafting starts",
+        "checkResult": "a check was rolled",
+        "processed": "a crafting is done",
+        "preLearn": "a recipe is about to be learned",
+        "forget": "a recipe was forgotten"
+      },
+      "help": {
+        "start": "<code>recipe</code>: the recipe of this crafting, before anything is paid. Change it to change this crafting (before the first <code>await</code>).",
+        "checkResult": "<code>context.actor</code>, <code>context.crafting</code>, <code>context.check</code>, <code>context.progress</code> (successes and fails so far) and <code>context.result</code> (<code>{success, fail}</code>). Change <code>context.result</code> to change the check, <code>await context.reroll()</code> rolls it again, <code>context.rerolls</code> counts the rerolls. The crafting waits for the macro.",
+        "processed": "<code>data.recipe</code>, <code>data.result</code> and <code>data.processed</code> (the item changes) of the finished crafting.",
+        "preLearn": "<code>actor</code> and <code>item</code>, the recipe the actor is about to learn.",
+        "forget": "<code>actor</code> and <code>item</code>, the recipe the actor forgot."
+      }
+    },
+    "lucky": {
+      "description": "If the actor has the Lucky feat, a failed crafting check can be retried once for a Luck Point.",
+      "failed": "You failed your crafting check",
+      "content": "You may spend one Luck Point to retry ({left} left).",
+      "retry": "Retry",
+      "cancel": "Cancel",
+      "spent": "{actor} spends a Luck Point on \"{crafting}\" and retries."
+    },
     "fastCrafting": {
       "fellApart": "{items} fell apart (fast crafted, lasts until the next long rest)."
     },

@@ -125,6 +125,12 @@
         "reason": "D&D 2024 Artificer recipes: Tinker's Magic and the plans of Replicate Magic Item (dnd5e)"
       },
       {
+        "id": "beavers-potions",
+        "type": "module",
+        "manifest": "https://github.com/AngryBeaver/beavers-potions/releases/latest/download/module.json",
+        "reason": "50 magical potions, the mushrooms to brew them and their recipes (dnd5e, a5e, D35E, pf1, pf2e)"
+      },
+      {
         "id": "bsa-a5e",
         "type": "module",
         "manifest": "https://github.com/AngryBeaver/bsa-a5e/releases/latest/download/module.json"

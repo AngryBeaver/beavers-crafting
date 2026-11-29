@@ -1,0 +1,38 @@
+<div class="crafting-hook-edit">
+    <div class="standard-form">
+        <div class="form-group">
+            <label>{{localize "beaversCrafting.craftingHooks.name"}}</label>
+            <div class="form-fields">
+                <input type="text" name="name" value="{{row.name}}" required {{#if builtin}}readonly{{/if}}>
+            </div>
+            <p class="hint">{{localize "beaversCrafting.craftingHooks.nameHint"}}</p>
+        </div>
+        <div class="form-group">
+            <label>{{localize "beaversCrafting.craftingHooks.hook"}}</label>
+            <div class="form-fields">
+                <select name="hook">{{selectOptions hooks selected=row.hook}}</select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>{{localize "beaversCrafting.craftingHooks.active"}}</label>
+            <div class="form-fields">
+                <input type="checkbox" name="active" {{checked row.active}}>
+            </div>
+        </div>
+        <div class="form-group stacked">
+            <label>{{localize "beaversCrafting.craftingHooks.description"}}</label>
+            <textarea name="description" rows="2">{{row.description}}</textarea>
+        </div>
+        <div class="form-group stacked">
+            <label>{{localize "beaversCrafting.craftingHooks.macro"}}</label>
+            <textarea name="code" class="code" rows="18" spellcheck="false">{{row.code}}</textarea>
+            <p class="hint hook-help">{{{help}}}</p>
+        </div>
+    </div>
+    <footer class="form-footer">
+        {{#if changed}}
+            <button type="button" data-action="reset"><i class="fas fa-rotate-left"></i> {{localize "beaversCrafting.craftingHooks.reset"}}</button>
+        {{/if}}
+        <button type="submit"><i class="fas fa-save"></i> {{localize "beaversCrafting.craftingHooks.save"}}</button>
+    </footer>
+</div>

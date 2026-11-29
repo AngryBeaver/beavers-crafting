@@ -192,6 +192,56 @@
         "ingredientMany": "{count} ingrédients"
       }
     },
+    "craftingHooks": {
+      "menu": {
+        "name": "Hooks de fabrication",
+        "label": "Configurer",
+        "hint": "Exécuter des macros quand quelque chose se passe pendant la fabrication, p. ex. quand un test de fabrication échoue."
+      },
+      "title": "Hooks de fabrication",
+      "info": "Un hook de fabrication exécute sa macro quand quelque chose se passe pendant la fabrication : une fabrication commence, un test est lancé, une fabrication est terminée, une recette est apprise ou oubliée. Activez ou désactivez les hooks, modifiez-les ou ajoutez les vôtres. Survolez un hook pour voir ce qu'il fait.",
+      "name": "Nom",
+      "hook": "Hook",
+      "active": "Actif",
+      "description": "Description",
+      "macro": "Macro",
+      "nameHint": "Identifie le hook, unique.",
+      "add": "Ajouter un hook de fabrication",
+      "editTitle": "Hook de fabrication : {name}",
+      "edit": "Modifier",
+      "toggle": "Activer / désactiver",
+      "delete": "Supprimer",
+      "deleteConfirm": "Supprimer le hook de fabrication « {name} » ?",
+      "reset": "Revenir à la version fournie",
+      "builtin": "Fourni avec Beaver's Crafting et mis à jour avec lui. Il peut être désactivé, pas supprimé.",
+      "empty": "Aucun hook de fabrication.",
+      "save": "Enregistrer",
+      "nameRequired": "Le hook de fabrication a besoin d'un nom.",
+      "nameTaken": "Un hook de fabrication nommé « {name} » existe déjà.",
+      "failed": "Le hook de fabrication « {name} » a échoué : {error}",
+      "hooks": {
+        "start": "une fabrication commence",
+        "checkResult": "un test a été lancé",
+        "processed": "une fabrication est terminée",
+        "preLearn": "une recette va être apprise",
+        "forget": "une recette a été oubliée"
+      },
+      "help": {
+        "start": "<code>recipe</code> : la recette de cette fabrication, avant tout paiement. Modifiez-la pour modifier cette fabrication (avant le premier <code>await</code>).",
+        "checkResult": "<code>context.actor</code>, <code>context.crafting</code>, <code>context.check</code>, <code>context.progress</code> (succès et échecs jusqu'ici) et <code>context.result</code> (<code>{success, fail}</code>). Modifiez <code>context.result</code> pour modifier le test, <code>await context.reroll()</code> le relance, <code>context.rerolls</code> compte les relances. La fabrication attend la macro.",
+        "processed": "<code>data.recipe</code>, <code>data.result</code> et <code>data.processed</code> (les changements d'objets) de la fabrication terminée.",
+        "preLearn": "<code>actor</code> et <code>item</code>, la recette que l'acteur va apprendre.",
+        "forget": "<code>actor</code> et <code>item</code>, la recette que l'acteur a oubliée."
+      }
+    },
+    "lucky": {
+      "description": "Si l'acteur a le don Chanceux, un test de fabrication raté peut être relancé une fois pour un point de chance.",
+      "failed": "Vous avez raté votre test de fabrication",
+      "content": "Vous pouvez dépenser un point de chance pour relancer ({left} restants).",
+      "retry": "Relancer",
+      "cancel": "Annuler",
+      "spent": "{actor} dépense un point de chance pour « {crafting} » et relance."
+    },
     "settings": {
       "moduleButton": {
         "name": "Configurer le module",

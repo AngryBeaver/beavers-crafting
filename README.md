@@ -16,7 +16,7 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-**Tested in** (2026-11-27, beavers-crafting 4.16.2, Beaver's System Interface 2.5.0): create recipes of every check
+**Tested in** (2026-11-29, beavers-crafting 4.17.0, Beaver's System Interface 2.5.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
@@ -33,12 +33,12 @@ type, craft them from the crafting window, advance them on the actor sheet, resu
 | Starfinder First Edition (sfrpg) | 14.0.2 | 14.368 | bsa-sfrpg 1.2.0 |
 | Savage Worlds Adventure Edition (swade) | 6.0.4 | 14.368 | bsa-swade 1.3.1 |
 | Systems Without Number (swnr) | 2.3.3 | 14.368 | built in |
-| Warhammer Fantasy Roleplay 4th / 5th Edition (wfrp4e) | 10.2.0 | 14.368 | bsa-wfrp4e 1.2.2 |
+| Warhammer Fantasy Roleplay 4th / 5th Edition (wfrp4e) | 10.2.1 | 14.368 | bsa-wfrp4e 1.2.2 |
 
 currently no longer tested: Cyberpunk RED (cyberpunk-red-core v0.92.4 needs Foundry 12).
 
-**Playing dnd5e?** Start with the [ready-made recipes](#ready-made-recipes-dnd5e): you get a recipe for every tool of the D&D 2024 rules out of the box.
-More recipes come as modules of their own: [Artificer recipes](#artificer-recipes-dnd5e) and [50 potions to brew](#potion-recipes-dnd5e).
+**Ready-made content:** with dnd5e you get a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box.
+More come as modules of their own: [Artificer recipes](#artificer-recipes-dnd5e) (dnd5e) and [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e). See [Ready-made content](#ready-made-content).
 
 ## Features
 ### Crafting
@@ -86,13 +86,15 @@ Gamemaster to learn it. See [Recipes and blueprints](#recipes-and-blueprints).
 * [Recipes and blueprints](#recipes-and-blueprints)
 * [AnyOf](#anyof)
 * [Script](#script)
-* [Ready-made recipes (dnd5e)](#ready-made-recipes-dnd5e)
+* [Hooks](#hooks)
+* [Settings](#settings)
+  * [Crafting hooks](#crafting-hooks)
+* [Ready-made content](#ready-made-content)
+  * [Potion Recipes (dnd5e, a5e, D35E, pf1, pf2e)](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e)
   * [Tool Recipes (dnd5e)](#tool-recipes-dnd5e)
   * [Scribe Spell Scroll (dnd5e)](#scribe-spell-scroll-dnd5e)
   * [Artificer Recipes (dnd5e)](#artificer-recipes-dnd5e)
-  * [Potion Recipes (dnd5e)](#potion-recipes-dnd5e)
-* [Hooks](#hooks)
-* [Settings](#settings)
+  * [Lucky (dnd5e)](#lucky-dnd5e)
 * [Good to know](#good-to-know)
 * [Troubleshooting](#troubleshooting)
 * [Credits](#credits)
@@ -336,8 +338,116 @@ Other systems keep uses elsewhere: look at the item with `console.log(actor.item
 
 More examples in [macros.md](macros.md#script-requirements).
 
-## Ready-made recipes (dnd5e)
-With dnd5e you can import existing recipes instead of creating your own.
+## Hooks
+### beavers-crafting.start
+Fires for every crafting after all components are chosen and before anything is processed.
+The recipe can be changed here to change the crafting.
+```js
+Hooks.on("beavers-crafting.start", (recipe) => {
+  console.log(recipe);
+});
+```
+
+### beavers-crafting.checkResult
+Fires after each check of a crafting is rolled and before it counts. The listener gets one object and may change its
+`result`: turn a fail into a success or the other way round, roll again (`reroll()`), or set it to
+`{success: 0, fail: 0}` so the check does not count at all and can be rolled again.
+
+| Field | |
+|---|---|
+| `actor` | the crafting actor |
+| `crafting` | the crafting (`name`, `recipe`, `result`); its progress does not contain this check yet |
+| `check` | the check that was rolled: `type` (e.g. `"SkillTest"`) and `data` (e.g. skill and dc) |
+| `progress` | before this check: `hits`, `fails` and the needed `maxHits` / allowed `maxFails` |
+| `result` | `{success, fail}` of this check, change it to change what counts |
+| `reroll()` | rolls the same check again, the new outcome replaces `result`; the hook is not called again for the new roll |
+| `rerolls` | how often `reroll()` was called for this check |
+| `waitFor(promise)` | the crafting waits for it (e.g. a dialog) before the result counts |
+
+Foundry does not wait for async hook listeners: pass what the crafting has to wait for to `waitFor`, and call
+`waitFor` in the listener itself, not after an `await`.
+```js
+// a lucky charm: a failed check may be rolled once more
+Hooks.on("beavers-crafting.checkResult", (context) => {
+  if (context.result.fail === 0 || !context.actor.items.getName("Lucky Charm")) return;
+  context.waitFor(foundry.applications.api.DialogV2.confirm({
+    window: {title: "Lucky Charm"},
+    content: `<p>${context.crafting.name}: the check failed. Roll again?</p>`,
+  }).then((again) => again && context.reroll()));
+});
+```
+
+### beavers-crafting.preLearn
+Fires before an actor learns a recipe, whatever the way (drag & drop, Learn, crafting, API).
+Return `false` to refuse it; show your own message why.
+```js
+Hooks.on("beavers-crafting.preLearn", (actor, recipeItem) => {
+  if (tooManyRecipes(actor)) {
+    ui.notifications.warn(`${actor.name} can't learn more recipes.`);
+    return false;
+  }
+});
+```
+
+### beavers-crafting.forget
+Fires after a recipe was removed from an actor (by Forget or any other way), on the client that removed it.
+```js
+Hooks.on("beavers-crafting.forget", (actor, recipeItem) => {
+  // e.g. remove what was made with it
+});
+```
+
+## Settings
+### Crafting hooks
+**Settings → Beaver's Crafting → Crafting hooks** runs macros when something happens while crafting: a crafting starts,
+a check is rolled, a crafting is done, a recipe is learned or forgotten. Switch hooks on or off, edit them or add your
+own; hover a hook to see what it does.
+
+![crafting-hooks.png](pictures/crafting-hooks.png)
+
+A hook has a name, the hook it runs on, a description and a macro. Below the macro you see what the macro gets for the
+chosen hook, e.g. `context` after a check is rolled (see [beavers-crafting.checkResult](#beavers-craftingcheckresult)).
+
+![crafting-hook-lucky.png](pictures/crafting-hook-lucky.png)
+
+Hooks with a cube ship with Beaver's Crafting and are updated with it: they can be switched off but not deleted, and
+"Reset to the shipped version" undoes your changes. For dnd5e it ships [Lucky](#lucky-dnd5e).
+
+### Create Beaver's Item Button
+Adds a button to the Item Directory to create Beaver's Crafting items (Recipe, AnyOf) directly (Foundry v12+).
+Enable **Add Beaver's Item Button** in the module settings.
+
+![createItemButton.png](pictures/createItemButton.png)
+
+### isCrafted flag
+Tells crafted items apart from bought or found ones, e.g. a recipe that only accepts crafted daggers. Disabled by default.
+- **Full**: a crafted item never counts as a normal one; recipes need to say explicitly that they accept crafted items.
+- **Partial**: recipes can require crafted items, and all other recipes accept crafted items as well. Non-crafted items are used first.
+
+Crafted items are marked with an icon.
+
+![img.png](pictures/craftedIcon.png)
+
+### Draggable chat result
+Results in the chat message can be dragged to another character.
+- Only one item is copied each time.
+- This creates items beyond what the recipe gave.
+- Only items can be dragged.
+- Copied items are not flagged as crafted.
+
+### Currency exchange
+Money is exchanged automatically (e.g. a gold coin is changed to pay 5 silver).
+Turn it off to require the exact coins.
+
+## Ready-made content
+Instead of creating everything yourself, use what comes with this module or as a module of its own.
+
+### Potion Recipes (dnd5e, a5e, D35E, pf1, pf2e)
+50 magical potions with their recipes are a module of their own:
+[Beaver's Potions](https://github.com/AngryBeaver/beavers-potions) for dnd5e, Level Up A5E, D&D 3.5, Pathfinder 1e and Pathfinder 2e.
+- 50 potions that work with the game system alone: drinking one applies its effects (written for 5e, translated to the rules of the other systems).
+- 22 mushrooms and Magical Essence as ingredients, with "Any Mushroom" / "Any Potion" choices.
+- 58 recipes: one for each of the 50 potions, the 4 SRD healing potions, "Gather Essence" (a potion turned into Magical Essence) and 3 random potions by rarity.
 
 ### Tool Recipes (dnd5e)
 This module includes the compendium **D&D 2024 Tool Recipes**: one recipe for every tool that can craft something by the D&D 2024 rules, e.g. "Smith's Tools Recipes".
@@ -367,69 +477,12 @@ The D&D 2024 Artificer recipes are a module of their own:
 - Tinker's Magic, with its uses per long rest counted.
 - Replicate Magic Item: 56 plans by Artificer level, items per long rest and held at once, the oldest item vanishes.
 
-### Potion Recipes (dnd5e)
-50 magical potions with their recipes are a module of their own:
-[Beaver's Potions](https://github.com/AngryBeaver/beavers-potions) (3.0.0, Foundry 14, dnd5e 6).
-- 50 potions that work with dnd5e alone: drinking one applies its effects.
-- 22 mushrooms and Magical Essence as ingredients, with "Any Mushroom" / "Any Potion" choices.
-- 58 recipes: one for each of the 50 potions, the 4 SRD healing potions, "Gather Essence" (a potion turned into Magical Essence) and 3 random potions by rarity.
+### Lucky (dnd5e)
+If the actor has the Lucky feat, a failed crafting check can be retried once for a Luck Point: the player gets 15
+seconds to choose Retry or Cancel, then the result is kept. A retry that fails again cannot be retried. It is the
+crafting hook "lucky" (active), see [Crafting hooks](#crafting-hooks).
 
-## Hooks
-### beavers-crafting.start
-Fires for every crafting after all components are chosen and before anything is processed.
-The recipe can be changed here to change the crafting.
-```js
-Hooks.on("beavers-crafting.start", (recipe) => {
-  console.log(recipe);
-});
-```
-
-### beavers-crafting.preLearn
-Fires before an actor learns a recipe, whatever the way (drag & drop, Learn, crafting, API).
-Return `false` to refuse it; show your own message why.
-```js
-Hooks.on("beavers-crafting.preLearn", (actor, recipeItem) => {
-  if (tooManyRecipes(actor)) {
-    ui.notifications.warn(`${actor.name} can't learn more recipes.`);
-    return false;
-  }
-});
-```
-
-### beavers-crafting.forget
-Fires after a recipe was removed from an actor (by Forget or any other way), on the client that removed it.
-```js
-Hooks.on("beavers-crafting.forget", (actor, recipeItem) => {
-  // e.g. remove what was made with it
-});
-```
-
-## Settings
-### Create Beaver's Item Button
-Adds a button to the Item Directory to create Beaver's Crafting items (Recipe, AnyOf) directly (Foundry v12+).
-Enable **Add Beaver's Item Button** in the module settings.
-
-![createItemButton.png](pictures/createItemButton.png)
-
-### isCrafted flag
-Tells crafted items apart from bought or found ones, e.g. a recipe that only accepts crafted daggers. Disabled by default.
-- **Full**: a crafted item never counts as a normal one; recipes need to say explicitly that they accept crafted items.
-- **Partial**: recipes can require crafted items, and all other recipes accept crafted items as well. Non-crafted items are used first.
-
-Crafted items are marked with an icon.
-
-![img.png](pictures/craftedIcon.png)
-
-### Draggable chat result
-Results in the chat message can be dragged to another character.
-- Only one item is copied each time.
-- This creates items beyond what the recipe gave.
-- Only items can be dragged.
-- Copied items are not flagged as crafted.
-
-### Currency exchange
-Money is exchanged automatically (e.g. a gold coin is changed to pay 5 silver).
-Turn it off to require the exact coins.
+![lucky.png](pictures/lucky.png)
 
 ## Good to know
 - **Recipes store references, not copies.** If you change an item later, the recipe uses the changed item.

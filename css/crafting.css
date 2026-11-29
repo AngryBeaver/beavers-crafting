@@ -621,3 +621,23 @@ beavers-recipe
 .beavers-hidden-item {
     display: none !important;
 }
+/* settings menu "Crafting hooks" */
+.beavers-crafting-hooks .crafting-hooks { display: flex; flex-direction: column; gap: 0.5rem; }
+.beavers-crafting-hooks table { margin: 0; }
+.beavers-crafting-hooks tr.inactive td:not(.controls) { opacity: 0.5; }
+.beavers-crafting-hooks td.controls, .beavers-crafting-hooks th.controls { width: 6rem; text-align: right; white-space: nowrap; }
+.beavers-crafting-hooks td.controls a, .beavers-crafting-hooks td.controls .builtin { display: inline-block; width: 1.5rem; text-align: center; }
+.beavers-crafting-hooks td.controls .fa-toggle-on { color: var(--color-level-success, #3c9a3c); }
+.beavers-crafting-hook-edit textarea.code { font-family: var(--font-mono, monospace); font-size: 0.8rem; white-space: pre; tab-size: 4; }
+.beavers-crafting-hooks td.controls .builtin { opacity: 0.7; cursor: help; }
+.beavers-crafting-hook-edit .hook-help code { font-size: 0.8rem; }
+
+/* dnd5e Lucky: the popup after a failed crafting check */
+.beavers-lucky { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; text-align: center; }
+.beavers-lucky h2 { margin: 0; border: none; font-size: 1.5rem; }
+.beavers-lucky img { width: 72px; height: 72px; border: none; border-radius: 8px; }
+.beavers-lucky p { margin: 0; }
+.beavers-lucky .lucky-seconds { font-size: 1.4rem; font-weight: bold; line-height: 1; }
+.beavers-lucky .lucky-timer { width: 100%; height: 6px; border-radius: 3px; background: rgba(127, 127, 127, 0.25); overflow: hidden; }
+.beavers-lucky .lucky-bar { width: 100%; height: 100%; background: var(--color-warm-1, #ee9b3a); transition-property: width, opacity; transition-timing-function: linear; }
+.beavers-lucky .lucky-bar.running { width: 0; opacity: 0.2; }

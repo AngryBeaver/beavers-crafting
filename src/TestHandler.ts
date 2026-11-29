@@ -1,4 +1,6 @@
 import {Result} from "./Result.js";
+import type {Crafting} from "./Crafting.js";
+import {callCheckResultHook} from "./CheckResultHook.js";
 
 
 export class TestHandler{
@@ -30,11 +32,16 @@ export class TestHandler{
     }
 
     getCurrentTestAnd():BeaversTestAnd{
+        return this._currentTestAnd().and;
+    }
+
+    /** the step the next check is for, and how many successes it still needs */
+    private _currentTestAnd(): { and: BeaversTestAnd, missingHits: number } {
         let iterate = 0;
         for(const and of Object.values(this.beaversTests.ands)){
             iterate += and.hits;
             if(this.result._tests.hits<iterate){
-                return and;
+                return {and, missingHits: iterate - this.result._tests.hits};
             }
         }
         throw Error("no Additional Tests found");
@@ -69,12 +76,16 @@ export class TestHandler{
     }
 
 
-    async test(){
-        const testOr = await this.selectTestChoice();
-        const test = this.getTest(testOr);
-        var result:TestResult =  await test.action(this.initiatorData);
-        const testAnd = this.getCurrentTestAnd();
-        var hits = Math.min(result.success,testAnd.hits);
+    /** rolls the current check; listeners of the hook "beavers-crafting.checkResult" may change it before it counts */
+    async test(crafting: Crafting){
+        const check = await this.selectTestChoice();
+        const test = this.getTest(check);
+        const progress = {...this.result._tests};
+        const result = await callCheckResultHook(
+            {actor: crafting.actor, crafting, check, progress},
+            () => test.action(this.initiatorData));
+        // more successes than the step still needs do not count for the next step
+        const hits = Math.min(result.success, this._currentTestAnd().missingHits);
         this.result.updateTests(hits,result.fail,!!this.beaversTests.failsInARow);
     }
 

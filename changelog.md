@@ -1,6 +1,16 @@
 # Changelog
 
-## 4.16.2
+## 4.17.0
+- new setting **Crafting hooks** (GM): run macros when something happens while crafting (a crafting starts, a check
+  is rolled, a crafting is done, a recipe is learned or forgotten). Switch them on or off, edit them, add your own; the
+  edit window shows what the macro gets for the chosen hook. Hooks shipped with the module are updated with it and
+  can be reset to the shipped version
+- dnd5e: **Lucky** (a shipped crafting hook, active): if the actor has the Lucky feat, a failed crafting check can be
+  retried once for a Luck Point; 15 seconds to choose Retry or Cancel, then the result is kept
+- new hook **`beavers-crafting.checkResult`**: after each check of a crafting is rolled and before it counts. Listeners
+  get the actor, the crafting, the check, the progress so far and the result, and can change the result, roll the check
+  again (`reroll()`, counted in `rerolls`) or make it not count; `waitFor(promise)` lets the crafting wait for a dialog (see README, Hooks)
+  - a check that counts more successes than its step still needs does not carry them into the next step
 - fix: a recipe could be started without the materials (#63). It then failed at once, and with "Consume cost on fail"
   the materials the actor did have were used up. Now crafting is refused with a message that names what is missing;
   nothing is paid or recorded

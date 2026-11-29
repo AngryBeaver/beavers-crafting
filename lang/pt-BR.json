@@ -192,6 +192,56 @@
         "ingredientMany": "{count} ingredientes"
       }
     },
+    "craftingHooks": {
+      "menu": {
+        "name": "Hooks de fabricação",
+        "label": "Configurar",
+        "hint": "Executar macros quando algo acontece durante a fabricação, p. ex. quando um teste de fabricação falha."
+      },
+      "title": "Hooks de fabricação",
+      "info": "Um hook de fabricação executa sua macro quando algo acontece durante a fabricação: uma fabricação começa, um teste é rolado, uma fabricação termina, uma receita é aprendida ou esquecida. Ative ou desative hooks, edite-os ou adicione os seus. Passe o mouse sobre um hook para ver o que ele faz.",
+      "name": "Nome",
+      "hook": "Hook",
+      "active": "Ativo",
+      "description": "Descrição",
+      "macro": "Macro",
+      "nameHint": "Identifica o hook, único.",
+      "add": "Adicionar hook de fabricação",
+      "editTitle": "Hook de fabricação: {name}",
+      "edit": "Editar",
+      "toggle": "Ativar / desativar",
+      "delete": "Excluir",
+      "deleteConfirm": "Excluir o hook de fabricação \"{name}\"?",
+      "reset": "Voltar à versão fornecida",
+      "builtin": "Fornecido com o Beaver's Crafting e atualizado com ele. Pode ser desativado, não excluído.",
+      "empty": "Nenhum hook de fabricação.",
+      "save": "Salvar",
+      "nameRequired": "O hook de fabricação precisa de um nome.",
+      "nameTaken": "Já existe um hook de fabricação chamado \"{name}\".",
+      "failed": "O hook de fabricação \"{name}\" falhou: {error}",
+      "hooks": {
+        "start": "uma fabricação começa",
+        "checkResult": "um teste foi rolado",
+        "processed": "uma fabricação termina",
+        "preLearn": "uma receita vai ser aprendida",
+        "forget": "uma receita foi esquecida"
+      },
+      "help": {
+        "start": "<code>recipe</code>: a receita desta fabricação, antes de qualquer pagamento. Altere-a para alterar esta fabricação (antes do primeiro <code>await</code>).",
+        "checkResult": "<code>context.actor</code>, <code>context.crafting</code>, <code>context.check</code>, <code>context.progress</code> (sucessos e falhas até agora) e <code>context.result</code> (<code>{success, fail}</code>). Altere <code>context.result</code> para alterar o teste, <code>await context.reroll()</code> rola de novo, <code>context.rerolls</code> conta as rerrolagens. A fabricação espera a macro.",
+        "processed": "<code>data.recipe</code>, <code>data.result</code> e <code>data.processed</code> (as mudanças de itens) da fabricação terminada.",
+        "preLearn": "<code>actor</code> e <code>item</code>, a receita que o ator vai aprender.",
+        "forget": "<code>actor</code> e <code>item</code>, a receita que o ator esqueceu."
+      }
+    },
+    "lucky": {
+      "description": "Se o ator tem o talento Sortudo, um teste de fabricação falho pode ser repetido uma vez por um ponto de sorte.",
+      "failed": "Você falhou no seu teste de fabricação",
+      "content": "Você pode gastar um ponto de sorte para tentar de novo ({left} restantes).",
+      "retry": "Tentar de novo",
+      "cancel": "Cancelar",
+      "spent": "{actor} gasta um ponto de sorte em \"{crafting}\" e tenta de novo."
+    },
     "settings": {
       "moduleButton": {
         "name": "Configurar módulo",
