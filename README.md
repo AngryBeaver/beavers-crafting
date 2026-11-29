@@ -341,10 +341,11 @@ More examples in [macros.md](macros.md#script-requirements).
 ## Hooks
 ### beavers-crafting.start
 Fires for every crafting after all components are chosen and before anything is processed.
-The recipe can be changed here to change the crafting.
+The recipe can be changed here to change the crafting; the actor is who crafts, so a module can change the recipe
+for that actor, e.g. halve the crafting time for an Artificer.
 ```js
-Hooks.on("beavers-crafting.start", (recipe) => {
-  console.log(recipe);
+Hooks.on("beavers-crafting.start", (recipe, actor) => {
+  console.log(actor.name, recipe);
 });
 ```
 

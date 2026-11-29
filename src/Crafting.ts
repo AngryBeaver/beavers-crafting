@@ -99,7 +99,7 @@ export class Crafting implements CraftingData {
    */
   async prepareCrafting() {
     await this.executeChosenMacros();
-    Hooks.call(Settings.NAMESPACE + ".start", this.recipe);
+    Hooks.call(Settings.NAMESPACE + ".start", this.recipe, this.actor);
     await this.validate();
   }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.17.1
+- the hook **`beavers-crafting.start`** also gets the actor who crafts: `(recipe, actor)`, so a module can change the
+  recipe for that actor (e.g. class rules)
+
 ## 4.17.0
 - new setting **Crafting hooks** (GM): run macros when something happens while crafting (a crafting starts, a check
   is rolled, a crafting is done, a recipe is learned or forgotten). Switch them on or off, edit them, add your own; the

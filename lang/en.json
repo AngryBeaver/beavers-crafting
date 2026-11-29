@@ -271,7 +271,7 @@
         "forget": "a recipe was forgotten"
       },
       "help": {
-        "start": "<code>recipe</code>: the recipe of this crafting, before anything is paid. Change it to change this crafting (before the first <code>await</code>).",
+        "start": "<code>recipe</code> and <code>actor</code> (who crafts): the recipe of this crafting, before anything is paid. Change it to change this crafting (before the first <code>await</code>).",
         "checkResult": "<code>context.actor</code>, <code>context.crafting</code>, <code>context.check</code>, <code>context.progress</code> (successes and fails so far) and <code>context.result</code> (<code>{success, fail}</code>). Change <code>context.result</code> to change the check, <code>await context.reroll()</code> rolls it again, <code>context.rerolls</code> counts the rerolls. The crafting waits for the macro.",
         "processed": "<code>data.recipe</code>, <code>data.result</code> and <code>data.processed</code> (the item changes) of the finished crafting.",
         "preLearn": "<code>actor</code> and <code>item</code>, the recipe the actor is about to learn.",

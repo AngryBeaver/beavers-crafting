@@ -17,7 +17,7 @@ export interface CraftingHookRow {
 
 /** the hooks a row can run on, with the names its macro gets the hook's arguments as */
 export const CRAFTING_HOOKS: Record<string, { params: string[] }> = {
-  start: { params: ["recipe"] },
+  start: { params: ["recipe", "actor"] },
   checkResult: { params: ["context"] },
   processed: { params: ["data"] },
   preLearn: { params: ["actor", "item"] },

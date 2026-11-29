@@ -227,7 +227,7 @@
         "forget": "une recette a été oubliée"
       },
       "help": {
-        "start": "<code>recipe</code> : la recette de cette fabrication, avant tout paiement. Modifiez-la pour modifier cette fabrication (avant le premier <code>await</code>).",
+        "start": "<code>recipe</code> et <code>actor</code> (qui fabrique) : la recette de cette fabrication, avant tout paiement. Modifiez-la pour modifier cette fabrication (avant le premier <code>await</code>).",
         "checkResult": "<code>context.actor</code>, <code>context.crafting</code>, <code>context.check</code>, <code>context.progress</code> (succès et échecs jusqu'ici) et <code>context.result</code> (<code>{success, fail}</code>). Modifiez <code>context.result</code> pour modifier le test, <code>await context.reroll()</code> le relance, <code>context.rerolls</code> compte les relances. La fabrication attend la macro.",
         "processed": "<code>data.recipe</code>, <code>data.result</code> et <code>data.processed</code> (les changements d'objets) de la fabrication terminée.",
         "preLearn": "<code>actor</code> et <code>item</code>, la recette que l'acteur va apprendre.",
