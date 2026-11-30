@@ -129,6 +129,16 @@ Flavour text or instructions for the players, e.g. how long the work takes.
 Items that must be present but are not used up: tools, features, classes, backgrounds …
 Anything else can be checked with a [Script](#script), e.g. a level or a proficiency.
 
+**An actor next to you**: drop an actor (a forge, an alchemist's lab, the master smith) into Required. A token of
+that actor must stand next to a token of the crafting actor, on the scene you look at, with no wall in between.
+- The number of the line (ruler) is the distance in grid spaces: 1 is next to it, 3 leaves two free spaces between.
+- A token counts if it is of that actor, was made from it (unlinked tokens), or has its name.
+- The crafting window says why it is missing (no token on the scene, not next to it, a wall in between) and updates
+  when a token moves.
+
+![requiredActor.png](pictures/requiredActor.png)
+![requiredActorMissing.png](pictures/requiredActorMissing.png)
+
 ### Cost
 Ingredients and money that are used up.
 Anything else can be paid with a [Script](#script), e.g. uses of a feature, spell slots or XP.

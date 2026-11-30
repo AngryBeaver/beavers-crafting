@@ -68,6 +68,7 @@
       "kept": "conservé",
       "consumed": "consommé",
       "addItem": "ajouter un objet",
+      "addRequired": "ajouter un objet ou un acteur",
       "addResult": "ajouter un objet, une table ou une macro",
       "failsAllowed": "Échecs autorisés",
       "consumeOnFail": "Consommer le coût en cas d'échec",
@@ -85,7 +86,9 @@
       "tag": {
         "anyOf": "au choix",
         "macro": "macro",
-        "table": "table"
+        "table": "table",
+        "script": "script",
+        "nearby": "à côté de"
       },
       "summary": {
         "items": "{count} objets",
@@ -233,6 +236,14 @@
         "preLearn": "<code>actor</code> et <code>item</code>, la recette que l'acteur va apprendre.",
         "forget": "<code>actor</code> et <code>item</code>, la recette que l'acteur a oubliée."
       }
+    },
+    "nearby": {
+      "noToken": "{actor} n'a pas de jeton sur cette scène, « {name} » ne peut donc pas être à côté.",
+      "notNext": "pas à côté de {name}",
+      "notWithin": "{name} n'est pas à {distance} cases ou moins",
+      "blocked": "un mur est entre vous et {name}",
+      "onlyRequired": "Un acteur ne peut être que requis : un de ses jetons doit être à côté de l'artisan.",
+      "distance": "Distance en cases (1 : à côté)"
     },
     "lucky": {
       "description": "Si l'acteur a le don Chanceux, un test de fabrication raté peut être relancé une fois pour un point de chance.",

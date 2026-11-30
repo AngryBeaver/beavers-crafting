@@ -70,6 +70,7 @@
       "kept": "kept",
       "consumed": "consumed",
       "addItem": "add item",
+      "addRequired": "add item or actor",
       "addResult": "add item, roll table or macro",
       "failsAllowed": "Fails allowed",
       "consumeOnFail": "Consume cost on fail",
@@ -88,7 +89,8 @@
         "anyOf": "any of",
         "macro": "macro",
         "table": "table",
-        "script": "script"
+        "script": "script",
+        "nearby": "next to"
       },
       "summary": {
         "items": "{count} items",
@@ -277,6 +279,14 @@
         "preLearn": "<code>actor</code> and <code>item</code>, the recipe the actor is about to learn.",
         "forget": "<code>actor</code> and <code>item</code>, the recipe the actor forgot."
       }
+    },
+    "nearby": {
+      "noToken": "{actor} has no token on this scene, so \"{name}\" cannot be next to it.",
+      "notNext": "not next to {name}",
+      "notWithin": "{name} is not within {distance} spaces",
+      "blocked": "a wall is between you and {name}",
+      "onlyRequired": "An actor can only be required: a token of it must be next to the crafter.",
+      "distance": "Distance in grid spaces (1: next to)"
     },
     "lucky": {
       "description": "If the actor has the Lucky feat, a failed crafting check can be retried once for a Luck Point.",

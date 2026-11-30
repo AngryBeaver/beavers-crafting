@@ -3,6 +3,7 @@ import { Settings } from "../Settings.js";
 import { getDataFrom } from "../helpers/Utility.js";
 import { AnyOf } from "../AnyOf.js";
 import { Script } from "../Script.js";
+import { actorComponent, isActorComponent } from "../NearbyActor.js";
 import { createDragDrop, markReplaced, renderTemplate } from "../helpers/Compat.js";
 import { MAX_PIPS } from "../helpers/Progress.js";
 import { CraftingApp } from "./CraftingApp.js";
@@ -151,7 +152,9 @@ export class RecipeSheet {
             : component.type === "Macro" ? {icon: "fa-terminal", text: t("tag.macro")}
             : component.type === Settings.SCRIPT_SUBTYPE ? {icon: "fa-code", text: t("tag.script")}
             : component.type === "RollTable" ? {icon: "fa-table-list", text: t("tag.table")}
+            : isActorComponent(component) ? {icon: "fa-street-view", text: t("tag.nearby")}
             : undefined;
+          const isActor = isActorComponent(component);
           return {
             key,
             name: component.name,
@@ -164,7 +167,9 @@ export class RecipeSheet {
             currency: isMoney ? {label: currencyView(component.id).label} : undefined,
             currencyChoices: isMoney ? currencyChoices(component.id) : undefined,
             tag,
-            hasCrafted: hasCraftedFlag && type !== "output" && !isMoney && component.type !== Settings.SCRIPT_SUBTYPE,
+            // the number of an actor is the distance in grid spaces
+            isActor,
+            hasCrafted: hasCraftedFlag && type !== "output" && !isMoney && component.type !== Settings.SCRIPT_SUBTYPE && !isActor,
             crafted: !!component.flags?.[Settings.NAMESPACE]?.isCrafted,
             hasNoStack: type === "output" && component.type === "Item" && !isMoney,
             noStack: !!component.flags?.[Settings.NAMESPACE]?.noStack,
@@ -179,7 +184,7 @@ export class RecipeSheet {
       const parts = [...extra];
       if (list.length === 1 && list[0].options.length === 1) {
         const o = list[0].options[0];
-        parts.push(o.hasQty ? `${o.quantity}× ${o.isMoney ? o.currency?.label : o.name}` : o.name);
+        parts.push(o.hasQty && !o.isActor ? `${o.quantity}×${o.isMoney ? o.currency?.label : o.name}` : o.name);
       } else if (list.length > 0) {
         parts.push(f("summary.items", {count: list.length}));
       }
@@ -594,6 +599,20 @@ export class RecipeSheet {
           quantity: 1,
         };
         this.recipe.addOutput(component, data.uuid, group);
+        void this.update();
+      }
+      return;
+    }
+
+    // an actor: a token of it must be next to me, only as a requirement
+    if (data.type === "Actor") {
+      if (type !== "required") {
+        ui.notifications?.warn(game["i18n"].localize("beaversCrafting.nearby.onlyRequired"));
+        return;
+      }
+      const actor: any = await fromUuid(data.uuid);
+      if (actor) {
+        this.recipe._addData(type, actorComponent(actor), actor.uuid, group);
         void this.update();
       }
       return;

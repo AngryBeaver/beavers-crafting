@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.18.0
+- new requirement **an actor next to you**: drop an actor into Required of a recipe (a forge, a lab, the master).
+  A token of it must be next to a token of the crafting actor, with no wall in between; the number of the line is the
+  distance in grid spaces. The crafting window names what is missing and updates when a token moves
+
 ## 4.17.1
 - the hook **`beavers-crafting.start`** also gets the actor who crafts: `(recipe, actor)`, so a module can change the
   recipe for that actor (e.g. class rules)

@@ -68,6 +68,7 @@
       "kept": "mantido",
       "consumed": "consumido",
       "addItem": "adicionar item",
+      "addRequired": "adicionar item ou ator",
       "addResult": "adicionar item, tabela ou macro",
       "failsAllowed": "Falhas permitidas",
       "consumeOnFail": "Consumir custo ao falhar",
@@ -85,7 +86,9 @@
       "tag": {
         "anyOf": "qualquer",
         "macro": "macro",
-        "table": "tabela"
+        "table": "tabela",
+        "script": "script",
+        "nearby": "ao lado de"
       },
       "summary": {
         "items": "{count} itens",
@@ -233,6 +236,14 @@
         "preLearn": "<code>actor</code> e <code>item</code>, a receita que o ator vai aprender.",
         "forget": "<code>actor</code> e <code>item</code>, a receita que o ator esqueceu."
       }
+    },
+    "nearby": {
+      "noToken": "{actor} não tem token nesta cena, então \"{name}\" não pode estar ao lado.",
+      "notNext": "não está ao lado de {name}",
+      "notWithin": "{name} não está a {distance} quadrados ou menos",
+      "blocked": "há uma parede entre você e {name}",
+      "onlyRequired": "Um ator só pode ser requisito: um token dele deve estar ao lado de quem fabrica.",
+      "distance": "Distância em quadrados (1: ao lado)"
     },
     "lucky": {
       "description": "Se o ator tem o talento Sortudo, um teste de fabricação falho pode ser repetido uma vez por um ponto de sorte.",

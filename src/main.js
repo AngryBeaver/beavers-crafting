@@ -23,6 +23,7 @@ import { getTemplate, markDeleted } from "./helpers/Compat.js";
 import { RecipeKnowledge } from "./RecipeKnowledge.js";
 import { LearnRequests } from "./LearnRequests.js";
 import { initCraftingHooks } from "./CraftingHooks.js";
+import { initNearbyActor } from "./NearbyActor.js";
 
 //recipes open our own sheet, whatever item type the system uses for them
 Hooks.once("init", registerRecipeItemSheet);
@@ -74,6 +75,7 @@ function debug(){
 Hooks.once("beavers-system-interface.ready", async function(){
     Settings.init();
     initCraftingHooks();
+    initNearbyActor(() => CraftingApp.refreshAll());
     if (game.system.id === "dnd5e") initDnd5e();
     if(!game[Settings.NAMESPACE])game[Settings.NAMESPACE]={};
     game[Settings.NAMESPACE].Crafting = Crafting;

@@ -2,6 +2,7 @@ import {Recipe} from "../Recipe.js";
 import {Settings} from "../Settings.js";
 import {AnyOf} from "../AnyOf.js";
 import {Script} from "../Script.js";
+import {checkNearbyActor, isActorComponent} from "../NearbyActor.js";
 import {Result} from "../Result.js";
 import {Container} from "../Container.js";
 import { getActorContentPool } from "../ContainerHandler.js";
@@ -169,7 +170,11 @@ export class RecipeCompendium {
         if (Settings.get(Settings.USE_ATTENDANTS)) {
             const listOfRequiredWithoutAnyOf = this._filterData(recipe.required, component => component.type !== Settings.ANYOF_SUBTYPE);
             for (const component of listOfRequiredWithoutAnyOf) {
-                if (component.type !== Settings.SCRIPT_SUBTYPE) {
+                if (isActorComponent(component)) {
+                    // an actor next to me: no item, met or not like a Script
+                    const {ok, reason} = checkNearbyActor(component, result._actor);
+                    result.setScriptResult(component, ok, reason, "required", 1);
+                } else if (component.type !== Settings.SCRIPT_SUBTYPE) {
                     result.updateComponent("required", component);
                 }
             }

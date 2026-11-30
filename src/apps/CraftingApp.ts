@@ -1,3 +1,4 @@
+import { isActorComponent } from "../NearbyActor.js";
 import {FilterType, RecipeCompendium} from "./RecipeCompendium.js";
 import {Crafting, getCurrencyComponent} from "../Crafting.js";
 import {getDataFrom, sanitizeUuid} from "../helpers/Utility.js";
@@ -258,7 +259,9 @@ export class CraftingApp extends Application {
         const slot = (component: Component, type: DataType, group: string, key: string, results: ComponentResults | undefined, clickable: boolean): SlotView => {
             const isAnyOf = component.type === Settings.ANYOF_SUBTYPE;
             const isMoney = component.flags?.[Settings.NAMESPACE]?.subtype === "money";
-            const isScript = component.type === Settings.SCRIPT_SUBTYPE;
+            // an actor next to me is met or not like a Script, with the reason
+            const isActor = isActorComponent(component);
+            const isScript = component.type === Settings.SCRIPT_SUBTYPE || isActor;
             let reason: string | undefined = undefined;
             let status: SlotStatus = undefined;
             let have: number | undefined = undefined;
@@ -293,7 +296,7 @@ export class CraftingApp extends Application {
                 missing: status === "error",
                 isAnyOf,
                 isScript,
-                scriptQty: isScript && component.quantity > 1,
+                scriptQty: isScript && !isActor && component.quantity > 1,
                 reason,
                 clickable: clickable && !isAnyOf && !isScript,
                 crafted: hasCraftedFlag && !!component.flags?.[Settings.NAMESPACE]?.isCrafted,
@@ -622,6 +625,13 @@ export class CraftingApp extends Application {
     static refreshFor(actor) {
         Object.values(ui.windows)
             .filter(app => app instanceof CraftingApp && app.data.actor?.id === actor.id)
+            .forEach(app => app.render());
+    }
+
+    /** every open crafting window checks its recipes again, e.g. after a token moved */
+    static refreshAll() {
+        Object.values(ui.windows)
+            .filter(app => app instanceof CraftingApp)
             .forEach(app => app.render());
     }
 

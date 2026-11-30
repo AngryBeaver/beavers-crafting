@@ -42,7 +42,7 @@
                         title="{{#if noStack}}{{localize "beaversCrafting.recipeSheet.noStack"}}{{else}}{{localize "beaversCrafting.recipeSheet.stack"}}{{/if}}" {{#unless @root.editable}}disabled{{/unless}}><i class="fas fa-layer-group"></i></button>{{/if}}</span>
                 {{/if}}
                 {{#if hasQty}}
-                    <label class="brs-qty"><span>×</span><input type="number" step="any" {{#unless @root.editable}}readonly{{/unless}}
+                    <label class="brs-qty" {{#if isActor}}title="{{localize "beaversCrafting.nearby.distance"}}"{{/if}}><span>{{#if isActor}}<i class="fas fa-ruler"></i>{{else}}×{{/if}}</span><input type="number" {{#if isActor}}step="1" min="1"{{else}}step="any"{{/if}} {{#unless @root.editable}}readonly{{/unless}}
                         name="flags.beavers-crafting.recipe.{{../type}}.{{../group}}.{{key}}.quantity" value="{{quantity}}"></label>
                 {{else}}<span></span>{{/if}}
                 {{#if @root.editable}}
@@ -120,7 +120,7 @@
         <div class="brs-col">
             {{#if required}}
                 {{#> brs-section id="required" icon="fa-screwdriver-wrench" label=(localize "beaversCrafting.crafting-app.required") hint=(localize "beaversCrafting.recipeSheet.kept") folded=folded.required summary=required.summary}}
-                    {{> brs-adds entries=required.entries type="required" dropLabel=(localize "beaversCrafting.recipeSheet.addItem")}}
+                    {{> brs-adds entries=required.entries type="required" dropLabel=(localize "beaversCrafting.recipeSheet.addRequired")}}
                 {{/brs-section}}
             {{/if}}
             {{#> brs-section id="cost" icon="fa-coins" label=(localize "beaversCrafting.crafting-app.cost") hint=(localize "beaversCrafting.recipeSheet.consumed") folded=folded.cost summary=cost.summary}}
