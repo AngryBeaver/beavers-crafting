@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.18.2
+- **Crafting hooks from other modules**: `game["beavers-crafting"].addBuiltinHook({ name, hook, code, description, module, version })`
+  adds a row to the setting Crafting hooks, like Lucky: the GM sees it, can switch it off, edit it or reset it; the cube
+  names the module that ships it. A module adds its rows on the new hook `beavers-crafting.ready`
+
 ## 4.18.1
 - crafting window: an actor next to you shows its distance (ruler and grid spaces) where other lines show the quantity
 

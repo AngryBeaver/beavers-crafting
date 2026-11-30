@@ -260,6 +260,7 @@
       "deleteConfirm": "Delete the crafting hook \"{name}\"?",
       "reset": "Reset to the shipped version",
       "builtin": "Ships with Beaver's Crafting and is updated with it. It can be switched off, not deleted.",
+      "builtinBy": "Ships with {module} and is updated with it. It can be switched off, not deleted.",
       "empty": "No crafting hooks yet.",
       "save": "Save",
       "nameRequired": "The crafting hook needs a name.",

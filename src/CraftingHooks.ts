@@ -13,6 +13,8 @@ export interface CraftingHookRow {
   description: string;
   /** rows shipped with the module: a newer version replaces the stored row */
   version?: number;
+  /** id of the module that ships the row; none: Beaver's Crafting */
+  module?: string;
 }
 
 /** the hooks a row can run on, with the names its macro gets the hook's arguments as */
@@ -29,9 +31,27 @@ const MENU = "craftingHooksMenu";
 const builtins: CraftingHookRow[] = [];
 const AsyncFunction = (async function () {}).constructor as any;
 
-/** a row shipped with the module, e.g. Lucky for dnd5e; active unless the GM disabled it */
+/**
+ * a row shipped with a module, e.g. Lucky for dnd5e; active unless the GM disabled it.
+ * Other modules add theirs through game["beavers-crafting"].addBuiltinHook, with `module` set to their id.
+ * The same name again replaces the row.
+ */
 export function addBuiltinHook(row: CraftingHookRow) {
-  builtins.push(row);
+  if (!row?.name || !CRAFTING_HOOKS[row.hook]) {
+    throw new Error(`Beavers Crafting | addBuiltinHook: needs a name and a hook of ${Object.keys(CRAFTING_HOOKS).join(", ")}`);
+  }
+  const index = builtins.findIndex((b) => b.name === row.name);
+  const builtin: CraftingHookRow = { ...row, active: row.active ?? true, description: row.description ?? "", code: row.code ?? "" };
+  if (index >= 0) builtins[index] = builtin;
+  else builtins.push(builtin);
+}
+
+/** the tooltip of the cube: which module ships the row */
+export function builtinTooltip(name: string): string {
+  const module = builtins.find((b) => b.name === name)?.module;
+  if (!module || module === Settings.NAMESPACE) return game["i18n"].localize("beaversCrafting.craftingHooks.builtin");
+  const title = game["modules"].get(module)?.title ?? module;
+  return game["i18n"].format("beaversCrafting.craftingHooks.builtinBy", { module: title });
 }
 
 export function isBuiltin(name: string): boolean {

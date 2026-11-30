@@ -22,7 +22,7 @@ import { attachContentsToCreatedContainer, runCleanup } from "./ContainerHandler
 import { getTemplate, markDeleted } from "./helpers/Compat.js";
 import { RecipeKnowledge } from "./RecipeKnowledge.js";
 import { LearnRequests } from "./LearnRequests.js";
-import { initCraftingHooks } from "./CraftingHooks.js";
+import { initCraftingHooks, addBuiltinHook } from "./CraftingHooks.js";
 import { initNearbyActor } from "./NearbyActor.js";
 
 //recipes open our own sheet, whatever item type the system uses for them
@@ -83,6 +83,7 @@ Hooks.once("beavers-system-interface.ready", async function(){
     game[Settings.NAMESPACE].Recipe = Recipe;
     game[Settings.NAMESPACE].Settings = Settings;
     game[Settings.NAMESPACE].RecipeKnowledge = RecipeKnowledge;
+    game[Settings.NAMESPACE].addBuiltinHook = addBuiltinHook;
     game[Settings.NAMESPACE].migrateRecipeAddItemType = itemTypeMigration;
     game[Settings.NAMESPACE].migrateRecipeSkillToTests= migrateRecipeSkillToTests;
     game[Settings.NAMESPACE].migrateDeprecateTools= migrateDeprecateTools;
@@ -91,6 +92,9 @@ Hooks.once("beavers-system-interface.ready", async function(){
     hookChatLog();
     migrate();
     beaversSystemInterface.addExtension(Settings.NAMESPACE,{componentAddFlags:["crafted","isCrafted","noStack","fastCrafted"]})
+
+    // other modules add their crafting hooks here: game["beavers-crafting"].addBuiltinHook({...})
+    Hooks.callAll(Settings.NAMESPACE + ".ready", game[Settings.NAMESPACE]);
 
     const lastCleanup = Settings.get(Settings.LAST_CLEANUP_TIMESTAMP);
     const now = Date.now();

@@ -1,5 +1,5 @@
 import {
-  CRAFTING_HOOKS, type CraftingHookRow, deleteHookRow, getHookRows, isBuiltin, isChanged, saveHookRow,
+  CRAFTING_HOOKS, type CraftingHookRow, deleteHookRow, getHookRows, isBuiltin, builtinTooltip, isChanged, saveHookRow,
 } from "../CraftingHooks.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = (foundry as any).applications.api;
@@ -24,7 +24,7 @@ export class CraftingHooksConfig extends Base {
   static PARTS = { list: { template: "modules/beavers-crafting/templates/crafting-hooks.hbs" } };
 
   async _prepareContext() {
-    return { rows: getHookRows().map((row) => ({ ...row, builtin: isBuiltin(row.name) })) };
+    return { rows: getHookRows().map((row) => ({ ...row, builtin: isBuiltin(row.name), builtinTooltip: builtinTooltip(row.name) })) };
   }
 
   static add(this: CraftingHooksConfig) {

@@ -217,6 +217,7 @@
       "deleteConfirm": "Excluir o hook de fabricação \"{name}\"?",
       "reset": "Voltar à versão fornecida",
       "builtin": "Fornecido com o Beaver's Crafting e atualizado com ele. Pode ser desativado, não excluído.",
+      "builtinBy": "Fornecido com {module} e atualizado com ele. Pode ser desativado, não excluído.",
       "empty": "Nenhum hook de fabricação.",
       "save": "Salvar",
       "nameRequired": "O hook de fabricação precisa de um nome.",

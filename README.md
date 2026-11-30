@@ -425,6 +425,25 @@ chosen hook, e.g. `context` after a check is rolled (see [beavers-crafting.check
 Hooks with a cube ship with Beaver's Crafting and are updated with it: they can be switched off but not deleted, and
 "Reset to the shipped version" undoes your changes. For dnd5e it ships [Lucky](#lucky-dnd5e).
 
+**From another module**: a module ships its own rows the same way. It adds them when Beaver's Crafting is ready; the
+GM sees them in the list, can switch them off, edit or reset them, and the cube names the module.
+```js
+Hooks.once("beavers-crafting.ready", (api) => {
+  api.addBuiltinHook({
+    name: "Artificer: halved crafting time", // the id of the row, keep it stable
+    hook: "start",                           // start, checkResult, processed, preLearn, forget
+    module: "beavers-artificers-crafting",   // your module id, shown on the cube
+    version: 1,                              // raise it to replace the GM's stored copy on update
+    active: true,
+    description: "An Artificer needs half the time to craft magic items.",
+    code: `if (!actor.items.some(i => i.name === "Magic Item Tinker")) return;
+           /* change the recipe for this actor */`,
+  });
+});
+```
+The macro gets the parameters of its hook by name (for `start`: `recipe`, `actor`). A second row with the same name
+replaces the first.
+
 ### Create Beaver's Item Button
 Adds a button to the Item Directory to create Beaver's Crafting items (Recipe, AnyOf) directly (Foundry v12+).
 Enable **Add Beaver's Item Button** in the module settings.

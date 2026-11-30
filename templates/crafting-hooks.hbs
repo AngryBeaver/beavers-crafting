@@ -18,7 +18,7 @@
                         <i class="fas {{#if active}}fa-toggle-on{{else}}fa-toggle-off{{/if}}"></i></a>
                     <a data-action="edit" data-tooltip="{{localize "beaversCrafting.craftingHooks.edit"}}"><i class="fas fa-pen"></i></a>
                     {{#if builtin}}
-                        <span class="builtin" data-tooltip="{{localize "beaversCrafting.craftingHooks.builtin"}}"><i class="fas fa-cube"></i></span>
+                        <span class="builtin" data-tooltip="{{builtinTooltip}}"><i class="fas fa-cube"></i></span>
                     {{else}}
                         <a data-action="remove" data-tooltip="{{localize "beaversCrafting.craftingHooks.delete"}}"><i class="fas fa-trash"></i></a>
                     {{/if}}
