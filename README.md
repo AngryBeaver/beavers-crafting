@@ -354,9 +354,15 @@ More examples in [macros.md](macros.md#script-requirements).
 Fires for every crafting after all components are chosen and before anything is processed.
 The recipe can be changed here to change the crafting; the actor is who crafts, so a module can change the recipe
 for that actor, e.g. halve the crafting time for an Artificer.
+The crafting does not wait for an async listener by itself: pass its promise to `waitFor` (the third argument), then
+the recipe is checked after it is done. Macros in [Crafting hooks](#crafting-hooks) are waited for without that.
 ```js
-Hooks.on("beavers-crafting.start", (recipe, actor) => {
-  console.log(actor.name, recipe);
+Hooks.on("beavers-crafting.start", (recipe, actor, waitFor) => {
+  waitFor((async () => {
+    const result = Object.values(recipe.output).flatMap((group) => Object.values(group))[0];
+    const item = await fromUuid(result.uuid);    // e.g. look at what is crafted
+    if (item?.type === "weapon") recipe.beaversTests.ands[1].hits = 1;
+  })());
 });
 ```
 
@@ -507,6 +513,9 @@ The D&D 2024 Artificer recipes are a module of their own:
 [Beaver's Artificer's Crafting](https://github.com/AngryBeaver/beavers-artificers-crafting).
 - Tinker's Magic, with its uses per long rest counted.
 - Replicate Magic Item: 56 plans by Artificer level, items per long rest and held at once, the oldest item vanishes.
+- The Artificer class comes from the book *Eberron: Forge of the Artificer*: the
+  [official Foundry module](https://foundryvtt.com/packages/dnd-forge-artificer), or your copy on D&D Beyond imported
+  with [Beaver's Beyond Parser](https://github.com/AngryBeaver/beavers-beyond-parser).
 
 ### Lucky (dnd5e)
 If the actor has the Lucky feat, a failed crafting check can be retried once for a Luck Point: the player gets 15

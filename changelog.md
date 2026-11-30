@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.18.3
+- the hook `beavers-crafting.start` gets a third argument `waitFor(promise)`, like `checkResult`: the crafting checks the
+  recipe only after the promise, so a listener can load items or ask a dialog first. The macros on `start` in Crafting
+  hooks are waited for by themselves (before, an async one changed the recipe too late)
+- README: the Artificer class comes from Eberron: Forge of the Artificer (official Foundry module or your D&D Beyond copy)
+
 ## 4.18.2
 - **Crafting hooks from other modules**: `game["beavers-crafting"].addBuiltinHook({ name, hook, code, description, module, version })`
   adds a row to the setting Crafting hooks, like Lucky: the GM sees it, can switch it off, edit it or reset it; the cube

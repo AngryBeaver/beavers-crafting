@@ -99,7 +99,13 @@ export class Crafting implements CraftingData {
    */
   async prepareCrafting() {
     await this.executeChosenMacros();
-    Hooks.call(Settings.NAMESPACE + ".start", this.recipe, this.actor);
+    // listeners that change the recipe asynchronously (load an item, ask a dialog) pass their promise to waitFor
+    const waiting: Promise<unknown>[] = [];
+    const waitFor = (promise: unknown) => {
+      waiting.push(Promise.resolve(promise).catch((e) => console.error("Beavers Crafting | start hook:", e)));
+    };
+    Hooks.call(Settings.NAMESPACE + ".start", this.recipe, this.actor, waitFor);
+    while (waiting.length) await Promise.all(waiting.splice(0));
     await this.validate();
   }
 

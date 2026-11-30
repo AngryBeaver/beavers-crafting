@@ -117,13 +117,14 @@ export function initCraftingHooks() {
 
 /**
  * Runs the active rows of the hook. Foundry does not wait for them;
- * on checkResult the crafting does, through context.waitFor.
+ * on checkResult (context.waitFor) and start (waitFor, the third argument) the crafting does.
  */
 function runHookRows(key: string, args: unknown[]) {
   for (const row of getHookRows()) {
     if (!row.active || row.hook !== key) continue;
     const run = runRow(row, args);
     if (key === "checkResult") (args[0] as any).waitFor(run);
+    if (key === "start") (args[2] as ((p: unknown) => void) | undefined)?.(run);
   }
 }
 
