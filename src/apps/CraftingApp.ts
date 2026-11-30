@@ -32,6 +32,8 @@ interface SlotView {
     isScript?: boolean,
     /** a Script needed more than once: show its quantity */
     scriptQty?: boolean,
+    /** an actor next to me: show the distance instead of a quantity */
+    isActor?: boolean,
     reason?: string,
     clickable: boolean,
     crafted: boolean,
@@ -296,6 +298,7 @@ export class CraftingApp extends Application {
                 missing: status === "error",
                 isAnyOf,
                 isScript,
+                isActor,
                 scriptQty: isScript && !isActor && component.quantity > 1,
                 reason,
                 clickable: clickable && !isAnyOf && !isScript,

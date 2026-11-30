@@ -9,7 +9,7 @@
 {{/inline}}
 
 {{#*inline "bc-qty"}}
-  {{#if isScript}}{{#if scriptQty}}<span class="bc-qty">×{{need}}</span>{{/if}}{{else}}<span class="bc-qty">{{#if (eq type "output")}}×{{need}}{{else if hasHave}}<b>{{have}}</b> / {{need}}{{else}}<span class="bc-na">–</span> / {{need}}{{/if}}</span>{{/if}}
+  {{#if isActor}}<span class="bc-qty" data-tooltip="{{localize 'beaversCrafting.nearby.distance'}}"><i class="fas fa-ruler"></i> {{need}}</span>{{else if isScript}}{{#if scriptQty}}<span class="bc-qty">×{{need}}</span>{{/if}}{{else}}<span class="bc-qty">{{#if (eq type "output")}}×{{need}}{{else if hasHave}}<b>{{have}}</b> / {{need}}{{else}}<span class="bc-na">–</span> / {{need}}{{/if}}</span>{{/if}}
 {{/inline}}
 
 {{#*inline "bc-undo"}}

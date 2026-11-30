@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.18.1
+- crafting window: an actor next to you shows its distance (ruler and grid spaces) where other lines show the quantity
+
 ## 4.18.0
 - new requirement **an actor next to you**: drop an actor into Required of a recipe (a forge, a lab, the master).
   A token of it must be next to a token of the crafting actor, with no wall in between; the number of the line is the
