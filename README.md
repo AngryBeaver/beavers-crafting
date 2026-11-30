@@ -14,6 +14,7 @@ A recipe can
 - ask for checks (skills, tools, abilities) or simply advance step by step
 - grant specific or random items, containers or run macros on success
 
+
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
 **Tested in** (2026-11-29, beavers-crafting 4.17.0, Beaver's System Interface 2.5.0): create recipes of every check
