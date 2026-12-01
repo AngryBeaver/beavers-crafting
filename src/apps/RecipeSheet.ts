@@ -154,7 +154,8 @@ export class RecipeSheet {
             : component.type === "RollTable" ? {icon: "fa-table-list", text: t("tag.table")}
             : isActorComponent(component) ? {icon: "fa-street-view", text: t("tag.nearby")}
             : undefined;
-          const isActor = isActorComponent(component);
+          // the number of an actor (dropped, or an AnyOf of actors) is the distance in grid spaces
+          const isActor = isActorComponent(component) || AnyOf.isActorAnyOfSync(component);
           return {
             key,
             name: component.name,
@@ -645,6 +646,15 @@ export class RecipeSheet {
         if (AnyOf.isAnyOf(entity)) {
           component.type = Settings.ANYOF_SUBTYPE;
           keyid = foundry.utils.randomID();
+          if (new AnyOf(entity).target === "actors") {
+            // actors next to me: only a requirement, its number is the distance
+            if (type !== "required") {
+              ui.notifications?.warn(game["i18n"].localize("beaversCrafting.nearby.anyOfOnlyRequired"));
+              return;
+            }
+            component.quantity = 1;
+            foundry.utils.setProperty(component, `flags.${Settings.NAMESPACE}.anyOfTarget`, "actors");
+          }
         }
         this.recipe._addData(type, component, keyid, group);
         void this.update();

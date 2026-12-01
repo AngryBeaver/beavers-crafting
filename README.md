@@ -17,7 +17,7 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-**Tested in** (2026-11-29, beavers-crafting 4.17.0, Beaver's System Interface 2.5.0): create recipes of every check
+**Tested in** (2026-12-01, beavers-crafting 4.19.0, Beaver's System Interface 2.5.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
@@ -307,6 +307,24 @@ Test your AnyOf by dropping an item on its drop area and clicking "test item".
   ![img.png](pictures/anyOfDrop2.png)
 
 An AnyOf that is not chosen yet asks before the crafting starts. Selecting the recipe again starts over.
+
+### Any actor next to you
+Switch **Matches** on the AnyOf sheet to **actors next to the crafter**: then it stands for "any actor next to me
+that …", e.g. any dead creature to loot or any NPC. Its macro gets `actor`, `token` (its token document) and
+`crafter` (who crafts) and returns `true` when the actor matches.
+
+```js
+return actor.statuses.has("dead")      // any dead creature
+return actor.type === "npc"            // any NPC
+```
+- Only in **Required**, like [an actor next to you](#required): the number of the line (ruler) is the distance in grid
+  spaces, a token behind a wall does not count, your own token never counts.
+- Test it by dropping an actor on the drop area of the AnyOf sheet.
+- When crafting, the matching tokens in reach are the choices; the crafting window says why it is missing (no token,
+  none matches in reach, a wall in between).
+
+![anyOfActors.png](pictures/anyOfActors.png)
+![anyOfActorsCrafting.png](pictures/anyOfActorsCrafting.png)
 
 ## Script
 A Script is an item (like AnyOf) with a small script. Create it with the item type "Script" and drop it into a recipe:

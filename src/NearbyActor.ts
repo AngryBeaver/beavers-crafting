@@ -1,3 +1,5 @@
+import type { AnyOf } from "./AnyOf.js";
+
 /**
  * An actor dropped into "Required": a token of it must be next to a token of the crafting actor, on the scene the
  * user looks at, with nothing blocking the sight between them. The number of the slot is the distance in grid spaces
@@ -68,11 +70,15 @@ function isBlocked(a, b): boolean {
 
 /** the tokens of the required actor in reach of a token of the crafting actor; blocked: in reach but behind a wall */
 export function nearbyTokensOf(component: ComponentData, actor): { found: any[], blocked: any[] } {
+  return tokensInReach(actor, distanceOf(component), (token) => isOf(token, component));
+}
+
+/** the tokens (not the crafter's own) within distance of a token of the crafting actor; blocked: behind a wall */
+function tokensInReach(actor, distance: number, accept: (token) => boolean): { found: any[], blocked: any[] } {
   const own = actor?.getActiveTokens?.(true) || [];
-  const distance = distanceOf(component);
   const found: any[] = [], blocked: any[] = [];
   for (const token of canvas?.tokens?.placeables || []) {
-    if (own.includes(token) || !isOf(token, component)) continue;
+    if (own.includes(token) || !accept(token)) continue;
     const inReach = own.filter(o => gapInSpaces(o, token) < distance);
     if (inReach.some(o => !isBlocked(o, token))) {
       found.push(token);
@@ -97,6 +103,57 @@ export function checkNearbyActor(component: ComponentData, actor): { ok: boolean
   }
   const distance = distanceOf(component);
   return { ok: false, reason: i18n(distance > 1 ? "notWithin" : "notNext", { name: component.name, distance }) };
+}
+
+/* ---------------------------------------------------------------- */
+/*  AnyOf with target "actors": any actor next to me that fits         */
+/* ---------------------------------------------------------------- */
+
+/** the tokens in reach whose actor matches the AnyOf; blocked: they match, but a wall is between */
+export async function nearbyAnyOfTokens(anyOf: AnyOf, component: ComponentData, actor): Promise<{ found: any[], blocked: any[] }> {
+  const { found, blocked } = tokensInReach(actor, distanceOf(component), (token) => !!token.actor);
+  const matching = async (tokens: any[]) => {
+    const result: any[] = [];
+    for (const token of tokens) {
+      if ((await anyOf.executeActorMacro(token.actor, token.document, actor)).value) result.push(token);
+    }
+    return result;
+  };
+  return { found: await matching(found), blocked: await matching(blocked) };
+}
+
+/** whether a matching token is in reach, with the reason when not */
+export async function checkNearbyAnyOf(anyOf: AnyOf, component: ComponentData, actor): Promise<{ ok: boolean, reason?: string }> {
+  if (!canvas?.ready || !(actor?.getActiveTokens?.(true) || []).length) {
+    return { ok: false, reason: i18n("noToken", { actor: actor?.name, name: component.name }) };
+  }
+  const { found, blocked } = await nearbyAnyOfTokens(anyOf, component, actor);
+  if (found.length > 0) {
+    return { ok: true };
+  }
+  if (blocked.length > 0) {
+    return { ok: false, reason: i18n("blocked", { name: component.name }) };
+  }
+  const distance = distanceOf(component);
+  return { ok: false, reason: i18n(distance > 1 ? "noMatch" : "noMatchNext", { name: component.name, distance }) };
+}
+
+/**
+ * the candidates of an actor AnyOf: one "actor next to you" component per matching token in reach, with the distance
+ * of the AnyOf; chosen, it is checked like a dropped actor. An unlinked token stands for itself (its own actor uuid).
+ */
+export async function anyOfActorCandidates(anyOf: AnyOf, component: ComponentData, actor): Promise<Component[]> {
+  if (!canvas?.ready) return [];
+  const { found } = await nearbyAnyOfTokens(anyOf, component, actor);
+  const candidates: Component[] = [];
+  for (const token of found) {
+    const candidate = actorComponent(token.actor);
+    candidate.name = token.name || candidate.name;
+    candidate.img = token.document?.texture?.src || candidate.img;
+    candidate.quantity = distanceOf(component);
+    if (!candidates.some((c) => c.uuid === candidate.uuid)) candidates.push(candidate);
+  }
+  return candidates;
 }
 
 /** every token change can make a requirement met: the crafting window shows it */

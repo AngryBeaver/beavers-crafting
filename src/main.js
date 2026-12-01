@@ -91,7 +91,7 @@ Hooks.once("beavers-system-interface.ready", async function(){
     game[Settings.NAMESPACE].migrateRecipeTestsToBeaversTests= migrateRecipeTestsToBeaversTests;
     hookChatLog();
     migrate();
-    beaversSystemInterface.addExtension(Settings.NAMESPACE,{componentAddFlags:["crafted","isCrafted","noStack","fastCrafted"]})
+    beaversSystemInterface.addExtension(Settings.NAMESPACE,{componentAddFlags:["crafted","isCrafted","noStack","fastCrafted","anyOfTarget"]})
 
     // other modules add their crafting hooks here: game["beavers-crafting"].addBuiltinHook({...})
     Hooks.callAll(Settings.NAMESPACE + ".ready", game[Settings.NAMESPACE]);

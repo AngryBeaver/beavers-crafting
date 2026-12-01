@@ -119,6 +119,8 @@ interface MacroResult<t> {
 
 interface AnyOfStoreData {
     macro: string
+    /** "items" (default) or "actors": actors whose tokens are next to the crafter */
+    target?: string
 }
 
 interface BeaversCraftingTests extends BeaversTests{

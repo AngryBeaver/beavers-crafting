@@ -114,6 +114,9 @@
 .beavers-crafting .drop-area .item img{
     /* Center the content */
     border:0px;
+    width:20px;
+    height:20px;
+    object-fit:contain;
 }
 
 
@@ -133,6 +136,22 @@
 }
 .beavers-crafting .anyOf{
     height:100%;
+}
+
+.beavers-crafting .anyOf .target{
+    flex:0 0 auto;
+    align-items:center;
+    gap:8px;
+    margin:10px 10px 0;
+}
+.beavers-crafting .anyOf .target label{
+    flex:0 0 auto;
+}
+.beavers-crafting .anyOf .hint{
+    flex:0 0 auto;
+    margin:6px 10px 0;
+    font-size:var(--font-size-12, 12px);
+    opacity:.8;
 }
 
 .beavers-crafting .anyOf .drop-area{

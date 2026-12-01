@@ -2,7 +2,7 @@ import {Recipe} from "../Recipe.js";
 import {Settings} from "../Settings.js";
 import {AnyOf} from "../AnyOf.js";
 import {Script} from "../Script.js";
-import {checkNearbyActor, isActorComponent} from "../NearbyActor.js";
+import {anyOfActorCandidates, checkNearbyActor, checkNearbyAnyOf, isActorComponent} from "../NearbyActor.js";
 import {Result} from "../Result.js";
 import {Container} from "../Container.js";
 import { getActorContentPool } from "../ContainerHandler.js";
@@ -137,7 +137,11 @@ export class RecipeCompendium {
 
     static async filterRequired(actor: Actor, recipe: Recipe,result:Result) {
         if (Settings.get(Settings.USE_ATTENDANTS)) {
-            const listOfAnyOfRequired = this._filterData(recipe.required, component => component.type === Settings.ANYOF_SUBTYPE);
+            const listOfAnyOfRequired: Component[] = [];
+            for (const component of this._filterData(recipe.required, component => component.type === Settings.ANYOF_SUBTYPE)) {
+                // an AnyOf of actors is checked in validateRequired, it matches tokens, not items
+                if (!await AnyOf.isActorAnyOf(component)) listOfAnyOfRequired.push(component);
+            }
             const pool = getActorContentPool(actor);
             if (await this.isAnyAnyOfInList(listOfAnyOfRequired, pool)) {
                 await RecipeCompendium.validateRequired(recipe, result);
@@ -181,6 +185,13 @@ export class RecipeCompendium {
             for (const {component, quantity} of this._sumScripts(listOfRequiredWithoutAnyOf)) {
                 const {ok, reason} = await this.checkScript(component, result._actor, recipe, false, quantity);
                 result.setScriptResult(component, ok, reason, "required", quantity);
+            }
+            // an AnyOf of actors not chosen yet: met when a matching token is in reach
+            for (const component of this._filterData(recipe.required, component => component.type === Settings.ANYOF_SUBTYPE)) {
+                if (!await AnyOf.isActorAnyOf(component)) continue;
+                const anyOf = new AnyOf(await component.getEntity());
+                const {ok, reason} = await checkNearbyAnyOf(anyOf, component, result._actor);
+                result.setScriptResult(component, ok, reason, "required", 1);
             }
         }
         return result;
@@ -247,10 +258,10 @@ export class RecipeCompendium {
     }
 
     /** @returns false when an AnyOf can not be resolved: nothing matches or the choice was cancelled */
-    static async evaluateOptions(type: DataType, recipe: Recipe, items: Item[]): Promise<boolean> {
+    static async evaluateOptions(type: DataType, recipe: Recipe, items: Item[], actor?): Promise<boolean> {
         for (const group of Object.keys(recipe[type])) {
             const key = await this.evaluateOption(type, recipe, group);
-            if (!await this.evaluateAnyOf(type, recipe, group, key, items)) {
+            if (!await this.evaluateAnyOf(type, recipe, group, key, items, actor)) {
                 return false;
             }
         }
@@ -258,14 +269,18 @@ export class RecipeCompendium {
     }
 
     /** @returns false when nothing in items matches the AnyOf (with a warning) or the choice was cancelled */
-    static async evaluateAnyOf(type: DataType, recipe: Recipe, group: string, key: string, items: Item[]): Promise<boolean> {
+    static async evaluateAnyOf(type: DataType, recipe: Recipe, group: string, key: string, items: Item[], actor?): Promise<boolean> {
         const component = recipe[type][group][key];
         if (component.type !== Settings.ANYOF_SUBTYPE) {
             return true;
         }
-        const candidates = await this.anyOfCandidates(component, items);
+        const candidates = await this.anyOfCandidates(component, items, actor);
         if (candidates.length === 0) {
-            ui.notifications?.warn(game["i18n"].format("beaversCrafting.anyOf.noMatch", {anyOf: component.name}));
+            const actorAnyOf = await AnyOf.isActorAnyOf(component);
+            const reason = actorAnyOf
+                ? (await checkNearbyAnyOf(new AnyOf(await component.getEntity()), component, actor)).reason
+                : undefined;
+            ui.notifications?.warn(reason ?? game["i18n"].format("beaversCrafting.anyOf.noMatch", {anyOf: component.name}));
             return false;
         }
         const chosen = candidates[await this.chooseComponent(Object.fromEntries(candidates.entries()))];
@@ -276,10 +291,14 @@ export class RecipeCompendium {
         return true;
     }
 
-    /** the items of the pool that match an AnyOf component */
-    static async anyOfCandidates(component: Component, items: Item[]): Promise<Component[]> {
+    /** the items of the pool that match an AnyOf component; an AnyOf of actors: the matching actors next to actor */
+    static async anyOfCandidates(component: Component, items: Item[], actor?): Promise<Component[]> {
         const item = await component.getEntity();
-        return new AnyOf(item).filter(items);
+        const anyOf = new AnyOf(item);
+        if (anyOf.target === "actors") {
+            return actor ? anyOfActorCandidates(anyOf, component, actor) : [];
+        }
+        return anyOf.filter(items);
     }
 
     /** replace the AnyOf component at group/key with the chosen one, keeping the needed quantity */

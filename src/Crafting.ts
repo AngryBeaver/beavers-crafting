@@ -213,7 +213,7 @@ export class Crafting implements CraftingData {
    */
   async evaluatePossibilities(): Promise<boolean> {
     const pool = getActorContentPool(this.actor);
-    return await RecipeCompendium.evaluateOptions("required", this.recipe, pool)
+    return await RecipeCompendium.evaluateOptions("required", this.recipe, pool, this.actor)
       && await RecipeCompendium.evaluateOptions("input", this.recipe, pool)
       && await RecipeCompendium.evaluateOptions("output", this.recipe, game["items"].contents);
   }

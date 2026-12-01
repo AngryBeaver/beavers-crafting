@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.19.0
+- **AnyOf for actors**: an AnyOf can match **actors next to the crafter** instead of items (switch "Matches" on its
+  sheet), e.g. any dead creature to loot or any NPC. Its macro gets `actor`, `token` and `crafter`; test it by dropping
+  an actor on its sheet
+  - only in Required; the number of the line is the distance in grid spaces, a token behind a wall does not count,
+    your own token never counts
+  - when crafting, the matching tokens in reach are the choices; the crafting window shows the distance and says why it
+    is missing
+- AnyOf sheet: the image of the tested item no longer fills the sheet
+
 ## 4.18.3
 - the hook `beavers-crafting.start` gets a third argument `waitFor(promise)`, like `checkResult`: the crafting checks the
   recipe only after the promise, so a listener can load items or ask a dialog first. The macros on `start` in Crafting

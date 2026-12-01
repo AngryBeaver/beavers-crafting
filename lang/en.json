@@ -149,6 +149,14 @@
       "sheetLabel": "Beaver’s Crafting Script"
     },
     "anyOf": {
+      "dropActor": "drop actor",
+      "buttonActor": "test actor",
+      "target": {
+        "label": "Matches",
+        "items": "items of the crafter",
+        "actors": "actors next to the crafter",
+        "actorsHint": "The code gets actor, token and crafter; only in Required. The number of the line in the recipe is the distance in grid spaces."
+      },
       "sheetLabel": "Beaver’s Crafting AnyOf",
       "dropItem": "drop item",
       "button": "test item",
@@ -282,6 +290,9 @@
       }
     },
     "nearby": {
+      "noMatch": "no token within {distance} spaces matches {name}",
+      "noMatchNext": "no token next to you matches {name}",
+      "anyOfOnlyRequired": "An AnyOf of actors can only be required: a matching token must be next to the crafter.",
       "noToken": "{actor} has no token on this scene, so \"{name}\" cannot be next to it.",
       "notNext": "not next to {name}",
       "notWithin": "{name} is not within {distance} spaces",

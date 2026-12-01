@@ -1,8 +1,12 @@
 import {Settings} from "./Settings.js";
 import {RecipeCompendium} from "./apps/RecipeCompendium.js";
 
+/** what an AnyOf matches: items of the actor (default) or actors whose tokens are next to the crafter */
+export type AnyOfTarget = "items" | "actors";
+
 export class AnyOf {
     macro;
+    target: AnyOfTarget;
     uuid;
     img;
     name;
@@ -17,10 +21,39 @@ export class AnyOf {
         );
     }
 
+    /** an AnyOf component of a recipe that matches actors next to the crafter */
+    static async isActorAnyOf(component?: Component): Promise<boolean> {
+        if (component?.type !== Settings.ANYOF_SUBTYPE) return false;
+        try {
+            const entity = await component.getEntity();
+            return !!entity && new AnyOf(entity).target === "actors";
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /**
+     * the same for display (sheets render synchronously): the AnyOf item when it is loaded (world items), otherwise
+     * what was stored on the component when it was dropped into the recipe
+     */
+    static isActorAnyOfSync(component?: ComponentData): boolean {
+        if (component?.type !== Settings.ANYOF_SUBTYPE) return false;
+        let entity;
+        try {
+            entity = component.uuid ? (globalThis as any).fromUuidSync(component.uuid) : undefined;
+        } catch (e) {
+            entity = undefined;
+        }
+        const target = foundry.utils.getProperty(entity ?? {}, `flags.${Settings.NAMESPACE}.anyOf.target`)
+            ?? component.flags?.[Settings.NAMESPACE]?.anyOfTarget;
+        return target === "actors";
+    }
+
     constructor(item) {
         const flags = foundry.utils.getProperty(item,`flags.${Settings.NAMESPACE}.anyOf`) || {};
         const data = foundry.utils.mergeObject(this.defaultData(), flags, {inplace: false});
         this.macro = data.macro;
+        this.target = data.target === "actors" ? "actors" : "items";
         this.img = item.img;
         this.name = item.name;
         this.uuid = item.uuid;
@@ -29,12 +62,14 @@ export class AnyOf {
     defaultData() {
         return {
             macro: "",
+            target: "items",
         }
     }
 
     serialize(): AnyOfStoreData {
         const serialized = {
             macro: this.macro,
+            target: this.target,
         }
         return serialized;
     }
@@ -52,6 +87,21 @@ export class AnyOf {
         } catch (err) {
             // @ts-ignore
             logger.error(err);
+            result.error = err;
+        }
+        return result;
+    }
+
+    /** target "actors": the macro gets the actor, its token (document, may be undefined) and the crafting actor */
+    async executeActorMacro(actor, token?, crafter?): Promise<MacroResult<boolean>> {
+        const AsyncFunction = (async function () {}).constructor;
+        const result: MacroResult<boolean> = {value: false, error: undefined};
+        try {
+            // @ts-ignore
+            const fn = new AsyncFunction("actor", "token", "crafter", this.macro);
+            result.value = !!await fn(actor, token, crafter);
+        } catch (err) {
+            console.error("Beavers Crafting | AnyOf " + this.name + ":", err);
             result.error = err;
         }
         return result;

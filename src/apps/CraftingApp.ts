@@ -261,21 +261,22 @@ export class CraftingApp extends Application {
         const slot = (component: Component, type: DataType, group: string, key: string, results: ComponentResults | undefined, clickable: boolean): SlotView => {
             const isAnyOf = component.type === Settings.ANYOF_SUBTYPE;
             const isMoney = component.flags?.[Settings.NAMESPACE]?.subtype === "money";
-            // an actor next to me is met or not like a Script, with the reason
-            const isActor = isActorComponent(component);
+            // an actor next to me (dropped, or an AnyOf of actors) is met or not like a Script, with the reason
+            const isActorAnyOf = isAnyOf && AnyOf.isActorAnyOfSync(component);
+            const isActor = isActorComponent(component) || isActorAnyOf;
             const isScript = component.type === Settings.SCRIPT_SUBTYPE || isActor;
             let reason: string | undefined = undefined;
             let status: SlotStatus = undefined;
             let have: number | undefined = undefined;
             const anyOfKey = CraftingApp._anyOfKey(type, group, key);
             const candidates = isAnyOf ? this.data.anyOfCandidates.get(anyOfKey) : undefined;
-            if (isAnyOf && type !== "output" && candidates) {
+            if (isAnyOf && !isActorAnyOf && type !== "output" && candidates) {
                 // the best matching item the actor owns
                 have = candidates.reduce((max, c) => Math.max(max, Number(c.quantity) || 0), 0);
                 status = have >= component.quantity ? "success" : "error";
             } else if (results) {
                 const componentResult = results.findComponentResult(component);
-                if (componentResult && !isAnyOf) {
+                if (componentResult && (!isAnyOf || isActorAnyOf)) {
                     status = componentResult.hasError() ? "error" : "success";
                     if (isScript) {
                         reason = componentResult.reason;
@@ -308,10 +309,10 @@ export class CraftingApp extends Application {
                     index,
                     name: c.name,
                     img: c.img,
-                    // world items (results) have no meaningful quantity
-                    have: type === "output" ? undefined : c.quantity,
-                    hasHave: type !== "output",
-                    missing: type !== "output" && (Number(c.quantity) || 0) < component.quantity,
+                    // world items (results) and tokens next to me have no meaningful quantity
+                    have: type === "output" || isActorAnyOf ? undefined : c.quantity,
+                    hasHave: type !== "output" && !isActorAnyOf,
+                    missing: type !== "output" && !isActorAnyOf && (Number(c.quantity) || 0) < component.quantity,
                 })) : undefined,
             };
         };
@@ -653,7 +654,7 @@ export class CraftingApp extends Application {
             }
             // scan only when the user opens it: results match world items, everything else the actor's items
             const isOutput = type === "output";
-            const candidates = await RecipeCompendium.anyOfCandidates(component, isOutput ? game["items"].contents : this.data.actor.items);
+            const candidates = await RecipeCompendium.anyOfCandidates(component, isOutput ? game["items"].contents : this.data.actor.items, this.data.actor);
             candidates.sort((a, b) => (isOutput ? 0 : (Number(b.quantity) || 0) - (Number(a.quantity) || 0)) || a.name.localeCompare(b.name));
             this.data.anyOfCandidates.set(anyOfKey, candidates);
             this.data.anyOfOpen = anyOfKey;

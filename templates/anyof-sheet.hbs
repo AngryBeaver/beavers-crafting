@@ -1,5 +1,13 @@
 <div class="flexcol anyOf">
-    <textarea placeholder="your code here...&#10;e.g:&#10;return item.type==='weapon'"
+    <div class="flexrow target">
+        <label>{{localize "beaversCrafting.anyOf.target.label"}}</label>
+        <select name="flags.beavers-crafting.anyOf.target" {{#unless editable}}disabled{{/unless}}>
+            <option value="items" {{#unless forActors}}selected{{/unless}}>{{localize "beaversCrafting.anyOf.target.items"}}</option>
+            <option value="actors" {{#if forActors}}selected{{/if}}>{{localize "beaversCrafting.anyOf.target.actors"}}</option>
+        </select>
+    </div>
+    {{#if forActors}}<p class="hint">{{localize "beaversCrafting.anyOf.target.actorsHint"}}</p>{{/if}}
+    <textarea placeholder="{{#if forActors}}your code here...&#10;e.g:&#10;return actor.statuses.has('dead'){{else}}your code here...&#10;e.g:&#10;return item.type==='weapon'{{/if}}"
               {{#unless editable}}disabled{{/unless}}
               name="flags.beavers-crafting.anyOf.macro">{{anyOf.macro}}</textarea>
     <span style="color:darkred;flex:0">{{macroResult.error.message}}</span>
@@ -15,9 +23,9 @@
                     <i class="fas fa-times"></i>
                 {{/if}}
             {{else}}
-                {{localize "beaversCrafting.anyOf.dropItem"}}
+                {{#if forActors}}{{localize "beaversCrafting.anyOf.dropActor"}}{{else}}{{localize "beaversCrafting.anyOf.dropItem"}}{{/if}}
             {{/if}}
         </div>
-        <button type="button" class="test">{{localize "beaversCrafting.anyOf.button"}}</button>
+        <button type="button" class="test">{{#if forActors}}{{localize "beaversCrafting.anyOf.buttonActor"}}{{else}}{{localize "beaversCrafting.anyOf.button"}}{{/if}}</button>
     </div>
 </div>

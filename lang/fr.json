@@ -134,6 +134,14 @@
       "folderPlaceHolder": "Dossier.SousDossier"
     },
     "anyOf": {
+      "dropActor": "déposer l’acteur",
+      "buttonActor": "tester l’acteur",
+      "target": {
+        "label": "Correspond à",
+        "items": "objets de l’artisan",
+        "actors": "acteurs à côté de l’artisan",
+        "actorsHint": "Le code reçoit actor, token et crafter ; seulement dans Requis. Le nombre de la ligne dans la recette est la distance en cases."
+      },
       "dropItem": "déposer l’objet",
       "button": "tester l’objet",
       "error": "une macro 'anyOf' a produit une erreur. Vérifiez la console (F12)",
@@ -239,6 +247,9 @@
       }
     },
     "nearby": {
+      "noMatch": "aucun jeton à {distance} cases ou moins ne correspond à {name}",
+      "noMatchNext": "aucun jeton à côté de vous ne correspond à {name}",
+      "anyOfOnlyRequired": "Un AnyOf d’acteurs ne peut être que requis : un jeton correspondant doit être à côté de l’artisan.",
       "noToken": "{actor} n'a pas de jeton sur cette scène, « {name} » ne peut donc pas être à côté.",
       "notNext": "pas à côté de {name}",
       "notWithin": "{name} n'est pas à {distance} cases ou moins",

@@ -134,6 +134,14 @@
       "folderPlaceHolder": "Pasta.Subpasta"
     },
     "anyOf": {
+      "dropActor": "soltar ator",
+      "buttonActor": "testar ator",
+      "target": {
+        "label": "Corresponde a",
+        "items": "itens do artesão",
+        "actors": "atores ao lado do artesão",
+        "actorsHint": "O código recebe actor, token e crafter; somente em Requerido. O número da linha na receita é a distância em quadrados."
+      },
       "dropItem": "soltar item",
       "button": "testar item",
       "error": "uma macro 'anyOf' produziu um erro. Verifique o console (F12)",
@@ -239,6 +247,9 @@
       }
     },
     "nearby": {
+      "noMatch": "nenhum token a {distance} quadrados ou menos corresponde a {name}",
+      "noMatchNext": "nenhum token ao seu lado corresponde a {name}",
+      "anyOfOnlyRequired": "Um AnyOf de atores só pode ser requerido: um token correspondente deve estar ao lado do artesão.",
       "noToken": "{actor} não tem token nesta cena, então \"{name}\" não pode estar ao lado.",
       "notNext": "não está ao lado de {name}",
       "notWithin": "{name} não está a {distance} quadrados ou menos",

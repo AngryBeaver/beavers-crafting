@@ -3,13 +3,13 @@ import { getDataFrom } from "../helpers/Utility.js";
 import { createDragDrop, renderTemplate } from "../helpers/Compat.js";
 
 /**
- * Content of the AnyOf sheet (AnyOfItemSheet): the code and a drop area to test it with an item.
- * The code is saved by the sheet's form on change.
+ * Content of the AnyOf sheet (AnyOfItemSheet): what it matches (items / actors next to the crafter), the code and a
+ * drop area to test it with an item or an actor. The code and the switch are saved by the sheet's form on change.
  */
 export class AnyOfSheet {
     app;
     item;
-    /** the item dropped to test the code, kept between renders */
+    /** the item or actor dropped to test the code, kept between renders */
     checkItem?;
 
     constructor(app) {
@@ -23,12 +23,19 @@ export class AnyOfSheet {
 
     async renderBody(): Promise<string> {
         const anyOf = new AnyOf(this.item);
+        const forActors = anyOf.target === "actors";
+        // a test item of the other kind no longer fits after the switch
+        if (this.checkItem && (this.checkItem.documentName === "Actor") !== forActors) {
+            this.checkItem = undefined;
+        }
         let macroResult: MacroResult<boolean> = {value: true};
         if (this.checkItem) {
-            macroResult = await anyOf.executeMacro(this.checkItem);
+            macroResult = forActors
+                ? await anyOf.executeActorMacro(this.checkItem, this.checkItem.getActiveTokens?.(true, true)?.[0], game["user"]?.character)
+                : await anyOf.executeMacro(this.checkItem);
         }
         return renderTemplate('modules/beavers-crafting/templates/anyof-sheet.hbs',
-            {anyOf, editable: this.editable, checkItem: this.checkItem, macroResult});
+            {anyOf, forActors, editable: this.editable, checkItem: this.checkItem, macroResult});
     }
 
     attach(content: HTMLElement) {
@@ -42,7 +49,8 @@ export class AnyOfSheet {
 
     async _onDrop(e) {
         const data = getDataFrom(e);
-        if (data?.type === "Item") {
+        const forActors = new AnyOf(this.item).target === "actors";
+        if (data?.type === (forActors ? "Actor" : "Item")) {
             this.checkItem = await fromUuid(data.uuid);
         }
         this.app.render();
