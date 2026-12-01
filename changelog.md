@@ -1,55 +1,124 @@
 # Changelog
 
 ## 4.19.0
-- **AnyOf for actors**: an AnyOf can match **actors next to the crafter** instead of items (switch "Matches" on its
-  sheet), e.g. any dead creature to loot or any NPC. Its macro gets `actor`, `token` and `crafter`; test it by dropping
-  an actor on its sheet
-  - only in Required; the number of the line is the distance in grid spaces, a token behind a wall does not count,
-    your own token never counts
-  - when crafting, the matching tokens in reach are the choices; the crafting window shows the distance and says why it
-    is missing
+### AnyOf for actors
+An AnyOf can now stand for **any actor next to the crafter** instead of an item: any dead creature to loot, any NPC to
+talk to, any horse to ride. Switch **Matches** on the AnyOf sheet to "actors next to the crafter"; the macro gets
+`actor`, `token` and `crafter` and returns `true` when the actor fits.
+
+```js
+return actor.statuses.has("dead")      // any dead creature
+return actor.type === "npc"            // any NPC
+```
+Drop an actor on the sheet to test it: ✓ it matches, ✗ it does not.
+
+![anyOfActors.png](pictures/anyOfActors.png)
+
+Drop the AnyOf into **Required** of a recipe; the number of the line is the distance in grid spaces. When crafting, the
+matching tokens in reach are the choices, and the crafting window says why none is there.
+
+![anyOfActorsCrafting.png](pictures/anyOfActorsCrafting.png)
+
+- only in Required; a token behind a wall does not count, your own token never counts
+- the crafting window shows the distance and the reason when it is missing (no token, none matches in reach, a wall)
 - AnyOf sheet: the image of the tested item no longer fills the sheet
+- more in the README: [Any actor next to you](README.md#any-actor-next-to-you)
 
 ## 4.18.3
 - the hook `beavers-crafting.start` gets a third argument `waitFor(promise)`, like `checkResult`: the crafting checks the
   recipe only after the promise, so a listener can load items or ask a dialog first. The macros on `start` in Crafting
   hooks are waited for by themselves (before, an async one changed the recipe too late)
+
+  ```js
+  Hooks.on("beavers-crafting.start", (recipe, actor, waitFor) => {
+    waitFor((async () => {
+      const result = Object.values(recipe.output).flatMap((group) => Object.values(group))[0];
+      const item = await fromUuid(result.uuid);    // e.g. look at what is crafted
+      if (item?.type === "weapon") recipe.beaversTests.ands[1].hits = 1;
+    })());
+  });
+  ```
 - README: the Artificer class comes from Eberron: Forge of the Artificer (official Foundry module or your D&D Beyond copy)
+- more in the README: [beavers-crafting.start](README.md#beavers-craftingstart)
 
 ## 4.18.2
-- **Crafting hooks from other modules**: `game["beavers-crafting"].addBuiltinHook({ name, hook, code, description, module, version })`
-  adds a row to the setting Crafting hooks, like Lucky: the GM sees it, can switch it off, edit it or reset it; the cube
-  names the module that ships it. A module adds its rows on the new hook `beavers-crafting.ready`
+### Crafting hooks from other modules
+Another module can now ship its own rows in **Crafting hooks**, like Lucky: the GM sees them in the list, can switch
+them off, edit them or reset them, and the cube names the module that ships them. The first one is
+"Artificer: halved crafting time" of [Beaver's Artificer's Crafting](https://github.com/AngryBeaver/beavers-artificers-crafting).
+
+```js
+Hooks.once("beavers-crafting.ready", (api) => {
+  api.addBuiltinHook({
+    name: "Artificer: halved crafting time", // the id of the row, keep it stable
+    hook: "start",                           // start, checkResult, processed, preLearn, forget
+    module: "beavers-artificers-crafting",   // your module id, shown on the cube
+    version: 1,                              // raise it to replace the GM's stored copy on update
+    active: true,
+    description: "An Artificer needs half the time to craft magic items.",
+    code: `/* change the recipe for this actor */`,
+  });
+});
+```
+- `game["beavers-crafting"].addBuiltinHook({ name, hook, code, description, module, version })`; a module adds its rows
+  on the new hook `beavers-crafting.ready`
+- more in the README: [Crafting hooks](README.md#crafting-hooks)
 
 ## 4.18.1
 - crafting window: an actor next to you shows its distance (ruler and grid spaces) where other lines show the quantity
 
+  ![requiredActorMissing.png](pictures/requiredActorMissing.png)
+
 ## 4.18.0
-- new requirement **an actor next to you**: drop an actor into Required of a recipe (a forge, a lab, the master).
-  A token of it must be next to a token of the crafting actor, with no wall in between; the number of the line is the
-  distance in grid spaces. The crafting window names what is missing and updates when a token moves
+### An actor next to you
+A recipe can now require **an actor next to you**: the forge, the alchemist's lab, the master smith who teaches you.
+Drop the actor into **Required**; a token of it must stand next to a token of the crafting actor, with no wall in
+between.
+
+![requiredActor.png](pictures/requiredActor.png)
+
+- the number of the line is the distance in grid spaces: 1 is next to it, 3 leaves two free spaces between
+- a token counts if it is of that actor, was made from it (unlinked tokens), or has its name
+- the crafting window names what is missing (no token on the scene, not next to it, a wall in between) and updates
+  when a token moves
+- more in the README: [Required](README.md#required)
 
 ## 4.17.1
 - the hook **`beavers-crafting.start`** also gets the actor who crafts: `(recipe, actor)`, so a module can change the
   recipe for that actor (e.g. class rules)
 
 ## 4.17.0
-- new setting **Crafting hooks** (GM): run macros when something happens while crafting (a crafting starts, a check
-  is rolled, a crafting is done, a recipe is learned or forgotten). Switch them on or off, edit them, add your own; the
-  edit window shows what the macro gets for the chosen hook. Hooks shipped with the module are updated with it and
-  can be reset to the shipped version
-- dnd5e: **Lucky** (a shipped crafting hook, active): if the actor has the Lucky feat, a failed crafting check can be
-  retried once for a Luck Point; 15 seconds to choose Retry or Cancel, then the result is kept
+### Crafting hooks
+New setting **Crafting hooks** (GM): run macros when something happens while crafting (a crafting starts, a check is
+rolled, a crafting is done, a recipe is learned or forgotten). Switch them on or off, edit them, add your own; hover a
+row to see what it does.
+
+![crafting-hooks.png](pictures/crafting-hooks.png)
+
+The edit window shows what the macro gets for the chosen hook. Hooks shipped with the module (with a cube) are updated
+with it and can be reset to the shipped version.
+
+![crafting-hook-lucky.png](pictures/crafting-hook-lucky.png)
+
+### Lucky (dnd5e)
+The first shipped hook, active: if the actor has the Lucky feat, a failed crafting check can be retried once for a Luck
+Point; 15 seconds to choose Retry or Cancel, then the result is kept.
+
+![lucky.png](pictures/lucky.png)
+
+### More
 - new hook **`beavers-crafting.checkResult`**: after each check of a crafting is rolled and before it counts. Listeners
   get the actor, the crafting, the check, the progress so far and the result, and can change the result, roll the check
-  again (`reroll()`, counted in `rerolls`) or make it not count; `waitFor(promise)` lets the crafting wait for a dialog (see README, Hooks)
-  - a check that counts more successes than its step still needs does not carry them into the next step
+  again (`reroll()`, counted in `rerolls`) or make it not count; `waitFor(promise)` lets the crafting wait for a dialog
+- a check that counts more successes than its step still needs does not carry them into the next step
 - fix: a recipe could be started without the materials (#63). It then failed at once, and with "Consume cost on fail"
   the materials the actor did have were used up. Now crafting is refused with a message that names what is missing;
   nothing is paid or recorded
 - fix: the time of the last check of a crafting could be wrong (`lastAt` was combined with `|` instead of `||`)
 - internal: clean up of the crafting and result code (one rule for "process this cost now", one check of what the
   actor has for crafting and the crafting window), stale TODOs replaced by notes
+- more in the README: [Crafting hooks](README.md#crafting-hooks), [Lucky](README.md#lucky-dnd5e),
+  [beavers-crafting.checkResult](README.md#beavers-craftingcheckresult)
 
 ## 4.16.1
 - fix: a recipe with an AnyOf (e.g. "Any Potion", "Any Mushroom") did not use the chosen item: "Missing: …" although the
@@ -78,6 +147,17 @@
 - Beaver's System Interface verified 2.5.0; bsa-swnr is no longer recommended, swnr is built in there now
 
 ## 4.15.0
+### Recipes and blueprints
+A recipe can now be a **blueprint**: the actor has to learn it before crafting it. Players learn from the crafting
+window, by drag & drop, or by crafting a recipe whose result is a recipe; the GM approves by default.
+
+![showcase-recipe-sheet-kind.png](pictures/showcase-recipe-sheet-kind.png)
+![showcase-not-known.png](pictures/showcase-not-known.png)
+![showcase-request-card.png](pictures/showcase-request-card.png)
+
+- more in the README: [Recipes and blueprints](README.md#recipes-and-blueprints-1)
+
+### Details
 - recipes and blueprints: the recipe sheet has a kind under the name
   - **Recipe** (default, as before): everyone who sees it can craft it
   - **Blueprint**: listed greyed until the actor learned it; crafting it is refused

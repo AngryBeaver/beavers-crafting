@@ -105,7 +105,7 @@ jobs:
             --slurpfile m module.json \
             --arg version "$VERSION" \
             --arg manifest "$REPO_URL/releases/download/$TAG/module.json" \
-            --arg notes "$REPO_URL/releases/tag/$TAG" \
+            --arg notes "$REPO_URL/blob/$TAG/changelog.md#${VERSION//./}" \
             '{
               id: $m[0].id,
               release: {
