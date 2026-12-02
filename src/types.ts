@@ -163,9 +163,13 @@ interface RecipeData {
     instruction?: string
     /** "recipe" (default): who sees it can craft it; "blueprint": must be learned first */
     kind?: RecipeKind
+    /** where it can be started; none: the crafting window */
+    activation?: ActivationType[]
 }
 
 type RecipeKind = "recipe" | "blueprint";
+/** craftingWindow: listed in the crafting window; tokenContext: right-click a token that fits an actor in Required */
+type ActivationType = "craftingWindow" | "tokenContext";
 
 
 //legacy Test can be removed

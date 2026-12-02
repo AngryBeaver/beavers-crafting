@@ -2,6 +2,7 @@
 ![Foundry Core Compatible Version](https://img.shields.io/endpoint?url=https%3A%2F%2Ffoundryshields.com%2Fversion%3Fstyle%3Dflat%26url%3Dhttps%3A%2F%2Fgithub.com%2FAngryBeaver%2Fbeavers-crafting%2Freleases%2Flatest%2Fdownload%2Fmodule.json)
 ![Foundry System](https://img.shields.io/endpoint?url=https%3A%2F%2Ffoundryshields.com%2Fsystem%3FnameType%3Draw%26showVersion%3D1%26style%3Dflat%26url%3Dhttps%3A%2F%2Fraw.githubusercontent.com%2FAngryBeaver%2Fbeavers-crafting%2Fmain%2Fmodule.json)
 ![Download Count](https://img.shields.io/github/downloads/AngryBeaver/beavers-crafting/total)
+[![Tested in 13 systems](https://img.shields.io/badge/tested%20in-13%20systems-brightgreen)](#compatibility)
 
 Recipes for everything your characters can work on over time:
 - crafting, brewing, harvesting, mining, fabricating, gathering
@@ -16,29 +17,11 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-**Tested in** (2026-12-01, beavers-crafting 4.19.0, Beaver's System Interface 2.5.0): create recipes of every check
-type, craft them from the crafting window, advance them on the actor sheet, results and chat.
+Last tested on 2026-12-02 in 13 systems, see [Compatibility](#compatibility).
 
-| System | System version | Foundry | Adapter |
-|---|---|---|---|
-| Level Up: Advanced 5th Edition (a5e) | 1.5.3 | 14.368 | bsa-a5e 1.3.0 |
-| Call of Cthulhu 7th Edition (CoC7) | 9.2 | 14.368 | built in |
-| 3.5e SRD (D35E) | 3.1.0 | 14.368 | bsa-D35E 1.1.0 |
-| DnD 4th Edition (dnd4e) | 0.9.3 | 14.368 | bsa-dnd4e 1.3.0 |
-| Dungeons & Dragons Fifth Edition (dnd5e) | 6.1.2 | 14.368 | bsa-dnd5e 2.2.0 |
-| Fallout: The Roleplaying Game (fallout) | 11.17.1 | 14.368 | bsa-fallout 2.1.0 |
-| Pathfinder 1e (pf1) | 11.11 | 13.351 | bsa-pf1 1.2.1 |
-| Pathfinder Second Edition (pf2e) | 7.12.2 | 13.351 | bsa-pf2e 1.2.2 |
-| Fabula Ultima (projectfu) | 5.0.0 | 14.368 | built in |
-| Starfinder First Edition (sfrpg) | 14.0.2 | 14.368 | bsa-sfrpg 1.2.0 |
-| Savage Worlds Adventure Edition (swade) | 6.0.4 | 14.368 | bsa-swade 1.3.1 |
-| Systems Without Number (swnr) | 2.3.3 | 14.368 | built in |
-| Warhammer Fantasy Roleplay 4th / 5th Edition (wfrp4e) | 10.2.1 | 14.368 | bsa-wfrp4e 1.2.2 |
-
-currently no longer tested: Cyberpunk RED (cyberpunk-red-core v0.92.4 needs Foundry 12).
-
-**Ready-made content:** with dnd5e you get a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box.
-More come as modules of their own: [Artificer recipes](#artificer-recipes-dnd5e) (dnd5e) and [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e). See [Ready-made content](#ready-made-content).
+**Ready-made content:** [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e) as a module of their own,
+a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box (dnd5e), and
+[Artificer recipes](#artificer-recipes-dnd5e) as a module of their own (dnd5e). See [Ready-made content](#ready-made-content).
 
 ## Features
 ### Crafting
@@ -55,9 +38,16 @@ https://github.com/user-attachments/assets/6da63c89-439c-4681-9d1c-798b2250eaf1
 ### Recipes and blueprints
 
 A recipe is either a **Recipe** everyone can use, or a **Blueprint** an actor must learn first; players can ask the
-Gamemaster to learn it. See [Recipes and blueprints](#recipes-and-blueprints).
+Gamemaster to learn it. See [Recipes and blueprints](#recipes-and-blueprints-1).
 
 ![showcase-not-known.png](pictures/showcase-not-known.png)
+
+### Actions on tokens
+
+Right-click a token next to you and start a recipe on it, e.g. skin a dead wolf or loot a bandit. See
+[Activation](#activation).
+
+![tokenContext.png](pictures/tokenContext.png)
 
 ### Downtime activities
 ![downtime.png](pictures/downtime.png)
@@ -73,30 +63,16 @@ Gamemaster to learn it. See [Recipes and blueprints](#recipes-and-blueprints).
 <!-- TOC -->
 * [Create a recipe](#create-a-recipe)
 * [The recipe sheet](#the-recipe-sheet)
-  * [Instruction](#instruction)
-  * [Required](#required)
-  * [Cost](#cost)
-  * [Results](#results)
-  * [Checks](#checks)
-  * [Macro](#macro)
 * [Crafting](#crafting-1)
-  * [Choose a recipe](#choose-a-recipe)
-  * [Progress](#progress)
-  * [Result](#result)
-* [Recipes and blueprints](#recipes-and-blueprints)
+* [Recipes and blueprints](#recipes-and-blueprints-1)
 * [AnyOf](#anyof)
 * [Script](#script)
 * [Hooks](#hooks)
 * [Settings](#settings)
-  * [Crafting hooks](#crafting-hooks)
 * [Ready-made content](#ready-made-content)
-  * [Potion Recipes (dnd5e, a5e, D35E, pf1, pf2e)](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e)
-  * [Tool Recipes (dnd5e)](#tool-recipes-dnd5e)
-  * [Scribe Spell Scroll (dnd5e)](#scribe-spell-scroll-dnd5e)
-  * [Artificer Recipes (dnd5e)](#artificer-recipes-dnd5e)
-  * [Lucky (dnd5e)](#lucky-dnd5e)
 * [Good to know](#good-to-know)
 * [Troubleshooting](#troubleshooting)
+* [Compatibility](#compatibility)
 * [Credits](#credits)
 <!-- TOC -->
 
@@ -115,7 +91,7 @@ The button **System sheet** in its header opens your system's own item sheet, e.
 
 The header shows the image, the name, the kind and the folder of the recipe.
 - **Kind**: **Recipe** (default) can be crafted by everyone who sees it, a **Blueprint** must be learned first,
-  see [Recipes and blueprints](#recipes-and-blueprints).
+  see [Recipes and blueprints](#recipes-and-blueprints-1).
 - The folder groups the recipes in the crafting window and on the actor tab; click it to change it, e.g. `Smithing/Weapons`.
 
 The sheet follows Foundry's light and dark mode. Every section can be folded; players without edit rights see a read-only version.
@@ -173,6 +149,22 @@ This example means:
 - then 2 successes in History,
 - before 3 fails overall.
 
+### Activation
+Where the recipe is started. The section is folded; nothing set means the crafting window, as before.
+
+![activation.png](pictures/activation.png)
+
+- **Crafting window**: the recipe is listed in the crafting window.
+- **Token context**: right-click a token on the scene and the recipe is listed next to it, with its name and image.
+  It is listed when the token fits an actor in Required ([an actor next to you](#required) or an
+  [AnyOf of actors](#any-actor-next-to-you)), is in reach and no wall is in between. A click opens the crafting window
+  with the recipe selected and the token filled in: check the costs and start it.
+
+  ![tokenContext.png](pictures/tokenContext.png)
+- Add as many as you like with the buttons below the list; remove them all and it is the crafting window again.
+  A recipe with only Token context is not listed in the crafting window.
+- Who crafts: your selected token, otherwise your character. Players can right-click tokens they do not own (e.g. the
+  GM's dead wolf); the recipe must be visible to them, like any recipe.
 
 ### Macro
 For advanced users: JavaScript that runs during the crafting, with `result`, `actor` and `recipeData` available.
@@ -224,7 +216,7 @@ Click **Craft…** to open the crafting window.
   - **known**: the recipe is in your inventory (learned)
   - **by item**: drop items to see only recipes using all of them
 - Each recipe shows its kind, a scroll (recipe) or a compass (blueprint): yellow when you can craft it now, grey when not.
-  Blueprints you have not learned are greyed, see [Recipes and blueprints](#recipes-and-blueprints).
+  Blueprints you have not learned are greyed, see [Recipes and blueprints](#recipes-and-blueprints-1).
 - The recipe shows what you have and what is missing.
 - Where a recipe offers a choice ("one of", AnyOf), make it in the window; it can be undone.
 - **Start** begins the crafting.
@@ -568,6 +560,28 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
    A bullseye ![img.png](icons/bullseye.png) appears in window headers. Click it in the item creation window; the module remembers that window from then on.
 
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
+
+## Compatibility
+**Tested in** (2026-12-02, beavers-crafting 4.20.0, Beaver's System Interface 2.5.0): create recipes of every check
+type, craft them from the crafting window, advance them on the actor sheet, results and chat.
+
+| System | System version | Foundry | Adapter |
+|---|---|---|---|
+| Level Up: Advanced 5th Edition (a5e) | 1.5.4 | 14.368 | bsa-a5e 1.3.0 |
+| Call of Cthulhu 7th Edition (CoC7) | 9.2 | 14.368 | built in |
+| 3.5e SRD (D35E) | 3.1.0 | 14.368 | bsa-D35E 1.1.0 |
+| DnD 4th Edition (dnd4e) | 0.9.3 | 14.368 | bsa-dnd4e 1.3.0 |
+| Dungeons & Dragons Fifth Edition (dnd5e) | 6.1.2 | 14.368 | bsa-dnd5e 2.2.0 |
+| Fallout: The Roleplaying Game (fallout) | 11.17.1 | 14.368 | bsa-fallout 2.1.0 |
+| Pathfinder 1e (pf1) | 11.11 | 13.351 | bsa-pf1 1.2.1 |
+| Pathfinder Second Edition (pf2e) | 7.12.2 | 13.351 | bsa-pf2e 1.2.2 |
+| Fabula Ultima (projectfu) | 5.0.0 | 14.368 | built in |
+| Starfinder First Edition (sfrpg) | 14.0.2 | 14.368 | bsa-sfrpg 1.2.0 |
+| Savage Worlds Adventure Edition (swade) | 6.0.4 | 14.368 | bsa-swade 1.3.1 |
+| Systems Without Number (swnr) | 2.3.3 | 14.368 | built in |
+| Warhammer Fantasy Roleplay 4th / 5th Edition (wfrp4e) | 10.2.1 | 14.368 | bsa-wfrp4e 1.2.2 |
+
+currently no longer tested: Cyberpunk RED (cyberpunk-red-core v0.92.4 needs Foundry 12).
 
 ## Credits
 - Brazilian Portuguese translation by [Andersants](https://github.com/Andersants)

@@ -82,6 +82,9 @@
       "addStep": "Ajouter une étape",
       "noChecks": "Aucun test",
       "macro": "Macro",
+      "activation": "Activation",
+      "activationHint": "comment elle est lancée",
+      "activationDefault": "par défaut",
       "macroHint": "Du code simple s'exécute au début de la fabrication, ou une fonction par moment (voir l'exemple). Disponible :",
       "tag": {
         "anyOf": "au choix",
@@ -244,6 +247,17 @@
         "processed": "<code>data.recipe</code>, <code>data.result</code> et <code>data.processed</code> (les changements d'objets) de la fabrication terminée.",
         "preLearn": "<code>actor</code> et <code>item</code>, la recette que l'acteur va apprendre.",
         "forget": "<code>actor</code> et <code>item</code>, la recette que l'acteur a oubliée."
+      }
+    },
+    "activation": {
+      "craftingWindow": {
+        "label": "Fenêtre d’artisanat",
+        "hint": "listée dans la fenêtre d’artisanat"
+      },
+      "tokenContext": {
+        "label": "Menu du jeton",
+        "hint": "clic droit sur un jeton à côté de vous : listée quand le jeton correspond à un acteur dans Requis, à portée et sans mur entre vous",
+        "noActor": "Il faut un acteur ou un AnyOf d’acteurs dans Requis, sinon aucun jeton ne correspond."
       }
     },
     "nearby": {

@@ -84,6 +84,9 @@
       "addStep": "Add step",
       "noChecks": "No checks",
       "macro": "Macro",
+      "activation": "Activation",
+      "activationHint": "how it is started",
+      "activationDefault": "default",
       "macroHint": "Plain code runs when crafting starts, or one function per moment (see example). Available:",
       "tag": {
         "anyOf": "any of",
@@ -287,6 +290,17 @@
         "processed": "<code>data.recipe</code>, <code>data.result</code> and <code>data.processed</code> (the item changes) of the finished crafting.",
         "preLearn": "<code>actor</code> and <code>item</code>, the recipe the actor is about to learn.",
         "forget": "<code>actor</code> and <code>item</code>, the recipe the actor forgot."
+      }
+    },
+    "activation": {
+      "craftingWindow": {
+        "label": "Crafting window",
+        "hint": "listed in the crafting window"
+      },
+      "tokenContext": {
+        "label": "Token context",
+        "hint": "right-click a token next to you: listed when the token fits an actor in Required, in reach and with no wall in between",
+        "noActor": "Needs an actor or an AnyOf of actors in Required, otherwise no token fits."
       }
     },
     "nearby": {

@@ -1,4 +1,5 @@
-import type { AnyOf } from "./AnyOf.js";
+import { AnyOf } from "./AnyOf.js";
+import { Settings } from "./Settings.js";
 
 /**
  * An actor dropped into "Required": a token of it must be next to a token of the crafting actor, on the scene the
@@ -147,13 +148,56 @@ export async function anyOfActorCandidates(anyOf: AnyOf, component: ComponentDat
   const { found } = await nearbyAnyOfTokens(anyOf, component, actor);
   const candidates: Component[] = [];
   for (const token of found) {
-    const candidate = actorComponent(token.actor);
-    candidate.name = token.name || candidate.name;
-    candidate.img = token.document?.texture?.src || candidate.img;
-    candidate.quantity = distanceOf(component);
+    const candidate = tokenCandidate(token, component);
     if (!candidates.some((c) => c.uuid === candidate.uuid)) candidates.push(candidate);
   }
   return candidates;
+}
+
+/** the token as the choice of an actor AnyOf: an "actor next to you" with the distance of the AnyOf */
+export function tokenCandidate(token, component: ComponentData): Component {
+  const candidate = actorComponent(token.actor);
+  candidate.name = token.name || candidate.name;
+  candidate.img = token.document?.texture?.src || candidate.img;
+  candidate.quantity = distanceOf(component);
+  return candidate;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Token context: is this token what a recipe needs next to me       */
+/* ---------------------------------------------------------------- */
+
+/** is the token (not one of the crafter's own) in reach of the crafter, with no wall in between */
+function inReach(token, component: ComponentData, crafter): boolean {
+  return tokensInReach(crafter, distanceOf(component), (t) => t === token).found.length > 0;
+}
+
+/**
+ * whether the token fits an actor in Required of the recipe (a dropped actor, or an AnyOf of actors) and is in reach;
+ * anyOfs: the AnyOf lines the token fits, to be filled with it
+ */
+export async function tokenFitsRecipe(recipe: { required: { [group: string]: { [key: string]: Component } } }, token, crafter)
+  : Promise<{ fits: boolean, anyOfs: { group: string, key: string }[] }> {
+  const anyOfs: { group: string, key: string }[] = [];
+  let fits = false;
+  if (!canvas?.ready || !token?.actor || !crafter) return { fits, anyOfs };
+  for (const [group, components] of Object.entries(recipe.required || {})) {
+    for (const [key, component] of Object.entries(components)) {
+      if (isActorComponent(component)) {
+        if (isOf(token, component) && inReach(token, component, crafter)) fits = true;
+      } else if (component.type === Settings.ANYOF_SUBTYPE) {
+        const entity = await component.getEntity?.();
+        if (!entity || !AnyOf.isAnyOf(entity)) continue;
+        const anyOf = new AnyOf(entity);
+        if (anyOf.target !== "actors" || !inReach(token, component, crafter)) continue;
+        if ((await anyOf.executeActorMacro(token.actor, token.document, crafter)).value) {
+          fits = true;
+          anyOfs.push({ group, key });
+        }
+      }
+    }
+  }
+  return { fits, anyOfs };
 }
 
 /** every token change can make a requirement met: the crafting window shows it */

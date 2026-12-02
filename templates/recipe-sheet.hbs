@@ -212,6 +212,27 @@
         {{/if}}
     {{/brs-section}}
 
+    {{#> brs-section id="activation" icon="fa-hand-pointer" label=(localize "beaversCrafting.recipeSheet.activation") hint=(localize "beaversCrafting.recipeSheet.activationHint") folded=folded.activation summary=activation.summary}}
+        <div class="brs-acts">
+            {{#each activation.rows}}
+                <div class="brs-act">
+                    <span class="ico"><i class="fas {{icon}}"></i></span>
+                    <span class="tx"><b>{{label}}{{#if default}} <small>({{localize "beaversCrafting.recipeSheet.activationDefault"}})</small>{{/if}}</b><small>{{hint}}</small>
+                        {{#if warning}}<small class="warn"><i class="fas fa-triangle-exclamation"></i>{{warning}}</small>{{/if}}</span>
+                    {{#if (and @root.editable (not default))}}
+                        <button type="button" class="brs-ic del activation-delete" data-activation="{{type}}"
+                                title="{{localize "beaversCrafting.recipeSheet.remove"}}"><i class="fas fa-trash"></i></button>
+                    {{/if}}
+                </div>
+            {{/each}}
+            {{#if editable}}
+                {{#each activation.addable}}
+                    <button type="button" class="brs-add activation-add" data-activation="{{type}}"><i class="fas fa-plus"></i><i class="fas {{icon}}"></i>{{label}}</button>
+                {{/each}}
+            {{/if}}
+        </div>
+    {{/brs-section}}
+
     {{#> brs-section id="macro" icon="fa-code" label=(localize "beaversCrafting.recipeSheet.macro") folded=folded.macro summary=macroSummary}}
         <div class="brs-code">
             <div class="hd"><i class="fa-regular fa-circle-info"></i>{{localize "beaversCrafting.recipeSheet.macroHint"}} <code>result</code><code>actor</code><code>recipeData</code>

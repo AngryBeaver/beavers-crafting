@@ -1,4 +1,5 @@
-import { isActorComponent } from "../NearbyActor.js";
+import { isActorComponent, tokenCandidate } from "../NearbyActor.js";
+import { getActorContentPool } from "../ContainerHandler.js";
 import {FilterType, RecipeCompendium} from "./RecipeCompendium.js";
 import {Crafting, getCurrencyComponent} from "../Crafting.js";
 import {getDataFrom, sanitizeUuid} from "../helpers/Utility.js";
@@ -98,6 +99,8 @@ export class CraftingApp extends Application {
         anyOfCandidates: Map<string, Component[]>,
         /** key of the AnyOf slot whose candidates are shown inline */
         anyOfOpen?: string,
+        /** started from a token (token context): this recipe, with the token filled into these AnyOf lines */
+        preset?: { recipe: string, token, anyOfs: { group: string, key: string }[] },
     };
 
     constructor(actor, options: any = {}) {
@@ -161,6 +164,17 @@ export class CraftingApp extends Application {
             const search = this.data.search.toLowerCase();
             recipes = recipes.filter(r => r.name.toLowerCase().includes(search));
         }
+        // only recipes started here; one started from a token is shown even when another filter hides it
+        const preset = this.data.preset;
+        recipes = recipes.filter(r => r.isActivatedBy("craftingWindow") || r.uuid === preset?.recipe);
+        if (preset && !recipes.some(r => r.uuid === preset.recipe)) {
+            const recipe = RecipeCompendium.getAll(this.data.actor).find(r => r.uuid === preset.recipe);
+            if (recipe) {
+                const status = await RecipeCompendium.evaluateForActor(this.data.actor, recipe, getActorContentPool(this.data.actor));
+                craftable.set(recipe.uuid, status.usable && await RecipeCompendium._canPay(recipe, this.data.actor));
+                recipes.push(recipe);
+            }
+        }
         this.data.recipes = recipes;
         this.data.craftable = craftable;
         if (!this.data.selected || !recipes.find(r => r.uuid === this.data.selected)) {
@@ -219,7 +233,30 @@ export class CraftingApp extends Application {
         const recipe = this.data.recipes.find(r => r.uuid === uuid);
         if (recipe) {
             this.data.recipe = Recipe.clone(recipe);
+            this._applyPreset(this.data.recipe);
         }
+    }
+
+    /** started from a token: it fills the AnyOf lines it fits (an actor next to you is checked by itself) */
+    _applyPreset(recipe: Recipe) {
+        const preset = this.data.preset;
+        if (!preset || preset.recipe !== recipe.uuid || !preset.token?.actor || preset.token.destroyed) return;
+        for (const {group, key} of preset.anyOfs) {
+            const component = recipe.required?.[group]?.[key];
+            if (component) {
+                RecipeCompendium.resolveAnyOf("required", recipe, group, key, tokenCandidate(preset.token, component));
+            }
+        }
+    }
+
+    /** token context: the crafting window of the actor, with the recipe selected and the token filled in */
+    static openFor(actor, recipeUuid: string, token, anyOfs: { group: string, key: string }[] = []) {
+        const open = Object.values(ui.windows).find(app => app instanceof CraftingApp && app.data.actor?.id === actor.id) as CraftingApp | undefined;
+        const app = open || new CraftingApp(actor);
+        app.data.preset = {recipe: recipeUuid, token, anyOfs};
+        app.data.selected = recipeUuid;
+        app.render(true);
+        if (open) open.bringToTop();
     }
 
     async renderRecipeSheet() {

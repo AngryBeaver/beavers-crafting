@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.20.0
+### Activation: start a recipe from a token
+A recipe has a new section **Activation**: where it is started. Nothing set is the **crafting window**, as before.
+The first new way is **Token context**: right-click a token next to you, e.g. a dead wolf, and the recipes you can
+start on it are listed next to it with their name and image. A click opens the crafting window with the recipe selected
+and the token filled in.
+
+![tokenContext.png](pictures/tokenContext.png)
+
+The section is above Macro and folded; add a way with the buttons below the list, remove it with the bin.
+
+![activation.png](pictures/activation.png)
+
+- a recipe is listed on a token when the token fits an actor in Required (an actor next to you, or an AnyOf of
+  actors), is in reach and no wall is in between
+- who crafts: your selected token, otherwise your character
+- players can right-click tokens they do not own; the GM sees the list next to the token HUD
+- a recipe with only Token context is not listed in the crafting window
+- more in the README: [Activation](README.md#activation)
+
 ## 4.19.0
 ### AnyOf for actors
 An AnyOf can now stand for **any actor next to the crafter** instead of an item: any dead creature to loot, any NPC to

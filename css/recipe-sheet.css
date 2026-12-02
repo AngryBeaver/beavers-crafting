@@ -1071,3 +1071,57 @@ body.theme-dark .application.beavers-crafting:is(.recipe-item-sheet, .subtype-it
 .beavers-crafting.brs i[class*="fa-"]::before {
     --fa-style: 400;
 }
+
+/* ---------- activation: where the recipe is started ---------- */
+.beavers-crafting.brs .brs-acts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.beavers-crafting.brs .brs-act {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 8px;
+    border: 1px solid var(--brs-line);
+    border-radius: 5px;
+    background: var(--brs-card);
+}
+.beavers-crafting.brs .brs-act .ico {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    background: var(--brs-acc-soft);
+    color: var(--brs-acc);
+}
+.beavers-crafting.brs .brs-act .tx {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.25;
+}
+.beavers-crafting.brs .brs-act b {
+    display: block;
+    font-weight: 600;
+}
+.beavers-crafting.brs .brs-act b small {
+    font-weight: 400;
+    color: var(--brs-muted);
+}
+.beavers-crafting.brs .brs-act .tx > small {
+    display: block;
+    margin-top: 2px;
+    font-size: .82em;
+    color: var(--brs-muted);
+}
+.beavers-crafting.brs .brs-act .tx > small.warn {
+    color: var(--brs-bad);
+}
+.beavers-crafting.brs .brs-act .warn i {
+    margin-right: 5px;
+}
+.beavers-crafting.brs .brs-act:hover .brs-ic.del {
+    opacity: 1;
+}

@@ -11,6 +11,12 @@ export const RECIPE_KIND_ICONS: { [kind in RecipeKind]: string } = {
     blueprint: "fa-compass-drafting",
 };
 
+/** where a recipe can be started, with its icon; none set: the crafting window */
+export const ACTIVATION_ICONS: { [type in ActivationType]: string } = {
+    craftingWindow: "fa-hammer",
+    tokenContext: "fa-street-view",
+};
+
 export class Recipe implements RecipeData {
     uuid: string;
     id: string;
@@ -40,6 +46,8 @@ export class Recipe implements RecipeData {
     folder?: string;
     instruction?: string;
     kind: RecipeKind;
+    /** where it can be started; empty: the crafting window, as before */
+    activation: ActivationType[];
 
     /** our flag marks a recipe, whatever item type the system uses for it */
     static isRecipe(item) {
@@ -109,7 +117,27 @@ export class Recipe implements RecipeData {
         this.folder = data.folder;
         this.instruction = data.instruction;
         this.kind = data.kind === "blueprint" ? "blueprint" : "recipe";
+        this.activation = (Array.isArray(data.activation) ? data.activation : Object.values(data.activation || {}))
+            .filter((a: any): a is ActivationType => a in ACTIVATION_ICONS);
         recipeTestsToBeaversTests(this)
+    }
+
+    /** the ways it is started: what is set, the crafting window when nothing is */
+    get activations(): ActivationType[] {
+        return this.activation.length ? this.activation : ["craftingWindow"];
+    }
+
+    isActivatedBy(type: ActivationType): boolean {
+        return this.activations.includes(type);
+    }
+
+    /** adds to what is in effect: added to "nothing set", the crafting window stays */
+    addActivation(type: ActivationType) {
+        if (!this.activation.includes(type)) this.activation = [...this.activations.filter(a => a !== type), type];
+    }
+
+    removeActivation(type: ActivationType) {
+        this.activation = this.activation.filter(a => a !== type);
     }
 
     /** a blueprint can only be crafted by an actor that has learned it */
@@ -147,6 +175,9 @@ export class Recipe implements RecipeData {
         }
         if (this.mustBeLearned) {
             serialized.kind = this.kind;
+        }
+        if (this.activation.length) {
+            serialized.activation = [...this.activation];
         }
         return serialized;
     }

@@ -1,4 +1,4 @@
-import { Recipe, RECIPE_KIND_ICONS } from "../Recipe.js";
+import { ACTIVATION_ICONS, Recipe, RECIPE_KIND_ICONS } from "../Recipe.js";
 import { Settings } from "../Settings.js";
 import { getDataFrom } from "../helpers/Utility.js";
 import { AnyOf } from "../AnyOf.js";
@@ -120,8 +120,8 @@ export class RecipeSheet {
   get folded(): Set<string> {
     let set = foldedSections.get(this.item.uuid);
     if (!set) {
-      //start with empty instruction / macro folded
-      set = new Set();
+      //start with empty instruction / macro and the activation folded
+      set = new Set(["activation"]);
       if (!this.recipe.instruction) set.add("instruction");
       if (!this.recipe.macro) set.add("macro");
       foldedSections.set(this.item.uuid, set);
@@ -266,6 +266,24 @@ export class RecipeSheet {
       summary: steps.length ? f(tests?.failsInARow ? "summary.checksInARow" : "summary.checks", {steps: steps.length, hits: maxHits, fails}) : t("noChecks"),
     };
 
+    // activation: where the recipe is started; nothing set is the crafting window
+    const activationLabel = (type: ActivationType) => game["i18n"].localize(`beaversCrafting.activation.${type}.label`);
+    const hasActorRequired = Object.values(recipe.required || {}).some(group => Object.values(group)
+      .some(c => isActorComponent(c) || AnyOf.isActorAnyOfSync(c)));
+    const activation = {
+      rows: recipe.activations.map(type => ({
+        type,
+        icon: ACTIVATION_ICONS[type],
+        label: activationLabel(type),
+        hint: game["i18n"].localize(`beaversCrafting.activation.${type}.hint`),
+        default: recipe.activation.length === 0,
+        warning: type === "tokenContext" && !hasActorRequired ? game["i18n"].localize("beaversCrafting.activation.tokenContext.noActor") : "",
+      })),
+      addable: (Object.keys(ACTIVATION_ICONS) as ActivationType[]).filter(type => !recipe.isActivatedBy(type))
+        .map(type => ({type, icon: ACTIVATION_ICONS[type], label: activationLabel(type)})),
+      summary: recipe.activations.map(activationLabel).join(" · "),
+    };
+
     const folded = Object.fromEntries([...this.folded].map(id => [id, true]));
     const macroLines = recipe.macro ? recipe.macro.split("\n").length : 0;
     return {
@@ -286,6 +304,7 @@ export class RecipeSheet {
       cost,
       results: {entries: output, summary: itemSummary(output)},
       checks,
+      activation,
     };
   }
 
@@ -514,6 +533,16 @@ export class RecipeSheet {
     this.recipeElement.find(".add-money").on("click", e => {
       const {type, group} = e.currentTarget.dataset;
       this._onAddMoney(type as DataType, group || "");
+    });
+    this.recipeElement.find(".activation-add").on("click", async e => {
+      this.recipe.addActivation(e.currentTarget.dataset.activation as ActivationType);
+      await this.render();
+      void this.update();
+    });
+    this.recipeElement.find(".activation-delete").on("click", async e => {
+      this.recipe.removeActivation(e.currentTarget.dataset.activation as ActivationType);
+      await this.render();
+      void this.update();
     });
     this.recipeElement.find(".test-and").on("click", () => {
       this.recipe.addTestAnd();

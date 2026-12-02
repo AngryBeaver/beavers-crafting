@@ -82,6 +82,9 @@
       "addStep": "Adicionar etapa",
       "noChecks": "Sem testes",
       "macro": "Macro",
+      "activation": "Ativação",
+      "activationHint": "como é iniciada",
+      "activationDefault": "padrão",
       "macroHint": "Código simples executa quando a fabricação começa, ou uma função por momento (veja o exemplo). Disponível:",
       "tag": {
         "anyOf": "qualquer",
@@ -244,6 +247,17 @@
         "processed": "<code>data.recipe</code>, <code>data.result</code> e <code>data.processed</code> (as mudanças de itens) da fabricação terminada.",
         "preLearn": "<code>actor</code> e <code>item</code>, a receita que o ator vai aprender.",
         "forget": "<code>actor</code> e <code>item</code>, a receita que o ator esqueceu."
+      }
+    },
+    "activation": {
+      "craftingWindow": {
+        "label": "Janela de criação",
+        "hint": "listada na janela de criação"
+      },
+      "tokenContext": {
+        "label": "Menu do token",
+        "hint": "clique direito em um token ao seu lado: listada quando o token corresponde a um ator em Requerido, ao alcance e sem parede entre vocês",
+        "noActor": "Precisa de um ator ou de um AnyOf de atores em Requerido, senão nenhum token corresponde."
       }
     },
     "nearby": {
