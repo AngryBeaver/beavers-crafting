@@ -104,6 +104,12 @@
                     <input type="text" class="brs-folder-in" name="flags.beavers-crafting.recipe.folder" value="{{folder}}"
                            placeholder="{{localize "beaversCrafting.recipe.folderPlaceHolder"}}" {{#unless editable}}readonly{{/unless}}>
                 </div>
+                {{#if activation.notInWindow}}
+                    <button type="button" class="brs-act-badge" title="{{activation.notInWindow.hint}}">
+                        {{#each activation.notInWindow.icons}}<i class="fa-solid {{this}}"></i>{{/each}}
+                        <span>{{localize "beaversCrafting.recipeSheet.notInWindow"}}</span>
+                    </button>
+                {{/if}}
             </div>
         </div>
         <button type="button" class="brs-hbtn" data-action="systemSheet" title="{{localize "beaversCrafting.recipeSheet.systemSheetHint"}}">

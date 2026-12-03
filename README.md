@@ -17,7 +17,7 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-Last tested on 2026-12-02 in 13 systems, see [Compatibility](#compatibility).
+Last tested on 2026-12-03 in 13 systems, see [Compatibility](#compatibility).
 
 **Ready-made content:** [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e) as a module of their own,
 a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box (dnd5e), and
@@ -162,7 +162,10 @@ Where the recipe is started. The section is folded; nothing set means the crafti
 
   ![tokenContext.png](pictures/tokenContext.png)
 - Add as many as you like with the buttons below the list; remove them all and it is the crafting window again.
-  A recipe with only Token context is not listed in the crafting window.
+  A recipe with only Token context is not listed in the crafting window: its sheet shows the badge **Not in the
+  crafting window** next to the kind and folder, a click on it opens this section.
+
+  ![notInWindow.png](pictures/notInWindow.png)
 - Who crafts: your selected token, otherwise your character. Players can right-click tokens they do not own (e.g. the
   GM's dead wolf); the recipe must be visible to them, like any recipe.
 
@@ -562,7 +565,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-02, beavers-crafting 4.20.0, Beaver's System Interface 2.5.0): create recipes of every check
+**Tested in** (2026-12-03, beavers-crafting 4.20.1, Beaver's System Interface 2.5.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |

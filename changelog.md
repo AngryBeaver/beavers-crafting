@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.20.1
+### A badge for recipes outside the crafting window
+A recipe that is only started another way (e.g. *Token context*) is not listed in the crafting window, which is easy
+to miss when you edit it. Its sheet now shows a badge **Not in the crafting window** next to the kind and folder; a
+click on it opens the section *Activation* and shows it.
+
+![notInWindow.png](pictures/notInWindow.png)
+
+See [Activation](README.md#activation).
+
 ## 4.20.0
 ### Activation: start a recipe from a token
 A recipe has a new section **Activation**: where it is started. Nothing set is the **crafting window**, as before.

@@ -282,6 +282,11 @@ export class RecipeSheet {
       addable: (Object.keys(ACTIVATION_ICONS) as ActivationType[]).filter(type => !recipe.isActivatedBy(type))
         .map(type => ({type, icon: ACTIVATION_ICONS[type], label: activationLabel(type)})),
       summary: recipe.activations.map(activationLabel).join(" · "),
+      // easy to miss: the recipe is not listed in the crafting window, a badge next to the name says so
+      notInWindow: recipe.isActivatedBy("craftingWindow") ? undefined : {
+        icons: recipe.activations.map(type => ACTIVATION_ICONS[type]),
+        hint: f("notInWindowHint", {activations: recipe.activations.map(activationLabel).join(", ")}),
+      },
     };
 
     const folded = Object.fromEntries([...this.folded].map(id => [id, true]));
@@ -316,6 +321,25 @@ export class RecipeSheet {
       const section = $(e.currentTarget).closest(".brs-sec");
       section.toggleClass("folded");
       if (section.hasClass("folded")) this.folded.add(section.data("sec")); else this.folded.delete(section.data("sec"));
+    });
+    // the badge "not in the crafting window": unfolds the section Activation and shows it
+    this.recipeElement.find(".brs-act-badge").on("click", () => {
+      const section = this.recipeElement.find(".brs-sec[data-sec=activation]");
+      section.removeClass("folded");
+      this.folded.delete("activation");
+      // only the sheet scrolls (scrollIntoView would also move Foundry's page)
+      const sec = section[0] as HTMLElement | undefined;
+      let scroller = sec?.parentElement;
+      while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) {
+        scroller = scroller.parentElement;
+      }
+      if (sec && scroller) {
+        const top = sec.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 8;
+        scroller.scrollTo({top, behavior: "smooth"});
+      }
+      section.removeClass("brs-flash");
+      void section[0]?.offsetWidth; // restarts the animation
+      section.addClass("brs-flash");
     });
     this.handleSelects();
     this.handleMainEvents();

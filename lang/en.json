@@ -87,6 +87,8 @@
       "activation": "Activation",
       "activationHint": "how it is started",
       "activationDefault": "default",
+      "notInWindow": "Not in the crafting window",
+      "notInWindowHint": "Started only by: {activations}. Click to see the activation.",
       "macroHint": "Plain code runs when crafting starts, or one function per moment (see example). Available:",
       "tag": {
         "anyOf": "any of",

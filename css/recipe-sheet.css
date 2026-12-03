@@ -1003,6 +1003,35 @@ body.theme-dark .application.beavers-crafting:is(.recipe-item-sheet, .subtype-it
     background: var(--brs-hover);
     color: inherit;
 }
+/* the recipe is not in the crafting window: a badge, a click shows the section Activation */
+.beavers-crafting.brs .brs-act-badge {
+    flex: 0 0 auto;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid color-mix(in srgb, var(--brs-acc) 55%, transparent);
+    border-radius: 11px;
+    background: var(--brs-acc-soft);
+    color: var(--brs-acc);
+    font-size: .8em;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.beavers-crafting.brs .brs-act-badge:hover {
+    background: color-mix(in srgb, var(--brs-acc) 28%, transparent);
+}
+.beavers-crafting.brs .brs-act-badge i {
+    font-size: .95em;
+}
+@keyframes brs-flash {
+    0%, 100% { box-shadow: 0 0 0 0 transparent; }
+    30% { box-shadow: 0 0 0 3px var(--brs-acc); }
+}
+.beavers-crafting.brs .brs-sec.brs-flash {
+    border-radius: 6px;
+    animation: brs-flash 1.4s ease-out 2;
+}
 .beavers-crafting.brs .brs-folder-show span {
     white-space: nowrap;
 }

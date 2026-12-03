@@ -85,6 +85,8 @@
       "activation": "Activation",
       "activationHint": "comment elle est lancée",
       "activationDefault": "par défaut",
+      "notInWindow": "Pas dans la fenêtre d'artisanat",
+      "notInWindowHint": "Lancée seulement par : {activations}. Cliquez pour voir l'activation.",
       "macroHint": "Du code simple s'exécute au début de la fabrication, ou une fonction par moment (voir l'exemple). Disponible :",
       "tag": {
         "anyOf": "au choix",

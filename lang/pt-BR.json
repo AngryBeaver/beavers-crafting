@@ -85,6 +85,8 @@
       "activation": "Ativação",
       "activationHint": "como é iniciada",
       "activationDefault": "padrão",
+      "notInWindow": "Fora da janela de criação",
+      "notInWindowHint": "Iniciada apenas por: {activations}. Clique para ver a ativação.",
       "macroHint": "Código simples executa quando a fabricação começa, ou uma função por momento (veja o exemplo). Disponível:",
       "tag": {
         "anyOf": "qualquer",
