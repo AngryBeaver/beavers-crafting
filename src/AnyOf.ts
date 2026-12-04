@@ -85,8 +85,7 @@ export class AnyOf {
             const fn = new AsyncFunction("item", this.macro);
             result.value = await fn(item);
         } catch (err) {
-            // @ts-ignore
-            logger.error(err);
+            console.error("Beavers Crafting | AnyOf " + this.name + ":", err);
             result.error = err;
         }
         return result;

@@ -261,7 +261,7 @@ export class CraftingApp extends Application {
 
     /** token context: the crafting window of the actor, with the recipe selected and the token filled in */
     static openFor(actor, recipeUuid: string, token, anyOfs: { group: string, key: string }[] = []) {
-        const open = Object.values(ui.windows).find(app => app instanceof CraftingApp && app.data.actor?.id === actor.id) as CraftingApp | undefined;
+        const open = Object.values(ui.windows).find(app => app instanceof CraftingApp && app.data.actor?.uuid === actor.uuid) as CraftingApp | undefined;
         const app = open || new CraftingApp(actor);
         app.data.preset = {recipe: recipeUuid, token, anyOfs};
         app.data.selected = recipeUuid;
@@ -286,7 +286,7 @@ export class CraftingApp extends Application {
             const error = await Crafting.runChosenMacros(recipe, Result.from(recipe, this.data.actor), this.data.actor, true);
             if (error) console.warn("Beavers Crafting | recipe macro (preview):", error);
         }
-        const crafting = await Crafting.fromRecipe(this.data.actor.id, recipe);
+        const crafting = await Crafting.fromRecipe(this.data.actor, recipe);
         await crafting.validate((c) => c.type === "Item");
         this.data.result = crafting.result;
         const content = await renderTemplate('modules/beavers-crafting/templates/crafting-app-main.hbs',
@@ -612,7 +612,7 @@ export class CraftingApp extends Application {
                 pending[0].scrollIntoView({block: "nearest", behavior: "smooth"});
                 return;
             }
-            Crafting.fromRecipe(this.data.actor.id, this._withPickedChecks(this.data.recipe))
+            Crafting.fromRecipe(this.data.actor, this._withPickedChecks(this.data.recipe))
                 .then(crafting => crafting.craft())
                 .then(() => this.close());
         });
@@ -697,7 +697,7 @@ export class CraftingApp extends Application {
     /** an open crafting window of the actor shows the current state */
     static refreshFor(actor) {
         Object.values(ui.windows)
-            .filter(app => app instanceof CraftingApp && app.data.actor?.id === actor.id)
+            .filter(app => app instanceof CraftingApp && app.data.actor?.uuid === actor.uuid)
             .forEach(app => app.render());
     }
 

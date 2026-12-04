@@ -348,8 +348,7 @@ export class Recipe implements RecipeData {
             const fn = new AsyncFunction("result", "actor", "recipeData", this.macro);
             macroResult.value = await fn(result, actor, recipeData);
         } catch (err) {
-            // @ts-ignore
-            logger.error(err);
+            console.error("Beavers Crafting | recipe macro:", err);
             macroResult.error = err;
         }
         return macroResult;

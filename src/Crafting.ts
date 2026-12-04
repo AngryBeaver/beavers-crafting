@@ -71,18 +71,24 @@ export class Crafting implements CraftingData {
     return crafting;
   }
 
-  static async fromRecipe(actorId, recipe: Recipe) {
-    const actor = await fromUuid("Actor." + actorId);
-    return Crafting.fromActorRecipe(actor, recipe);
+  /** actor: the actor document, its uuid (needed for an unlinked token) or the id of a world actor */
+  static async fromRecipe(actor, recipe: Recipe) {
+    return Crafting.fromActorRecipe(await Crafting._resolveActor(actor), recipe);
+  }
+
+  static async _resolveActor(actor) {
+    if (typeof actor !== "string") return actor;
+    return fromUuid(actor.includes(".") ? actor : "Actor." + actor);
   }
 
   static fromOwned(item): Crafting {
     return Crafting.fromActorRecipe(item.parent, Recipe.fromItem(item));
   }
 
-  static async from(actorId, uuid: string): Promise<Crafting> {
+  /** actor: see fromRecipe */
+  static async from(actor, uuid: string): Promise<Crafting> {
     const item = await fromUuid(uuid);
-    return Crafting.fromRecipe(actorId, Recipe.fromItem(item));
+    return Crafting.fromRecipe(actor, Recipe.fromItem(item));
   }
 
   get nextTest(): string {
@@ -120,11 +126,14 @@ export class Crafting implements CraftingData {
     await RecipeCompendium.validateRequired(this.recipe, this.result);
   }
 
-  /** pays the costs and records the crafting on the actor, see prepareCrafting */
+  /**
+   * pays the costs and records the crafting on the actor, see prepareCrafting.
+   * The recipe macro runs before anything is paid: when it fails, nothing is taken.
+   */
   async startCrafting() {
-    await this.payCurrency();
     await this.addOutput();
     await this.executeMacro();
+    await this.payCurrency();
     await this.processInput();
     await this._addToActor();
     return this.result;
@@ -164,6 +173,11 @@ export class Crafting implements CraftingData {
       return this._refuse(game["i18n"].format("beaversCrafting.crafting-app.notEnough", { ...names, items: missing.join(", ") }));
     }
     await this.startCrafting();
+    if (this.result._hasException) {
+      // the recipe macro failed: nothing was paid, no check is rolled, the crafting ends as failed
+      await this.endCrafting();
+      return this.result;
+    }
     const timeToCraft = this.recipe.effectiveTimeToCraft;
     if (timeToCraft === "instantly") {
       let moreChecks = await this.checkTests();

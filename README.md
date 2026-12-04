@@ -586,7 +586,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-04, beavers-crafting 4.21.1, Beaver's System Interface 2.5.0): create recipes of every check
+**Tested in** (2026-12-05, beavers-crafting 4.21.2, Beaver's System Interface 2.5.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
@@ -599,7 +599,7 @@ type, craft them from the crafting window, advance them on the actor sheet, resu
 | Fallout: The Roleplaying Game (fallout) | 11.17.1 | 14.368 | bsa-fallout 2.1.0 |
 | Pathfinder 1e (pf1) | 11.11 | 13.351 | bsa-pf1 1.2.1 |
 | Pathfinder Second Edition (pf2e) | 7.12.2 | 13.351 | bsa-pf2e 1.2.2 |
-| Fabula Ultima (projectfu) | 5.0.0 | 14.368 | built in |
+| Fabula Ultima (projectfu) | 5.0.1 | 14.368 | built in |
 | Starfinder First Edition (sfrpg) | 14.0.2 | 14.368 | bsa-sfrpg 1.2.0 |
 | Savage Worlds Adventure Edition (swade) | 6.0.4 | 14.368 | bsa-swade 1.3.1 |
 | Systems Without Number (swnr) | 2.3.3 | 14.368 | built in |

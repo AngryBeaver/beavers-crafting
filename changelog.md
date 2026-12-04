@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.21.2
+### Fixes
+- A recipe macro (old form) that failed threw a second error: the money was already paid and the crafting was lost.
+  Now the macro runs before anything is paid; when it fails, nothing is taken, no check is rolled and the crafting
+  ends as failed. The same error is fixed for the macro of an AnyOf.
+- **Required** with an AnyOf that matches nothing skipped all other requirements: the recipe showed as craftable while
+  tools were missing. Now every requirement is checked, and an AnyOf requirement without a match makes the recipe not
+  usable.
+- Several AnyOf costs: one match was enough for the filter *usable*. Now each one must match; AnyOf alternatives of one
+  "one of" group need only one.
+- Crafting for an **unlinked token** crafted for its world actor. The crafting window now crafts for the token's actor.
+  `Crafting.from` and `Crafting.fromRecipe` take the actor, its uuid or (as before) the id of a world actor.
+
 ## 4.21.1
 ### Pick the check before an instant crafting
 A recipe crafted **instantly** rolls all its checks at once. A step with alternative checks (e.g. *Nature* or

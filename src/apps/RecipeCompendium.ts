@@ -115,15 +115,15 @@ export class RecipeCompendium {
         if (!RecipeKnowledge.mayCraft(actor, recipe)) {
             return {available: false, usable: false};
         }
-        const listOfAnyOfIngredients = this._filterData(recipe.input, component => component.type === Settings.ANYOF_SUBTYPE);
-        if (!await this.isAnyAnyOfInList(listOfAnyOfIngredients, pool)) { //isAvailable or usable ! when any item matches anyOf has the given quantity
+        const anyOfCosts = await this.matchAnyOfs(recipe.input, pool);
+        if (!anyOfCosts.any) { // not one AnyOf cost is in the inventory: neither available nor usable
             return {available: false, usable: false};
         }
         const listOfIngredientsWithoutAnyOf = this._filterData(recipe.input, component => component.type !== Settings.ANYOF_SUBTYPE);
         const result = RecipeCompendium.validateRecipeToItemList(listOfIngredientsWithoutAnyOf, Result.from(recipe, actor));
         await RecipeCompendium.validateScriptCosts(recipe, result);
-        await RecipeCompendium.filterRequired(actor, recipe, result);
-        return {available: result._isAnyConsumedAvailable(), usable: !result.hasError()};
+        const requiredMet = await RecipeCompendium.filterRequired(actor, recipe, result);
+        return {available: result._isAnyConsumedAvailable(), usable: !result.hasError() && anyOfCosts.all && requiredMet};
     }
 
     static async _canPay(recipe: Recipe, actor): Promise<boolean> {
@@ -135,39 +135,60 @@ export class RecipeCompendium {
         return !result._currencyResult?.hasError;
     }
 
-    static async filterRequired(actor: Actor, recipe: Recipe,result:Result) {
-        if (Settings.get(Settings.USE_ATTENDANTS)) {
-            const listOfAnyOfRequired: Component[] = [];
-            for (const component of this._filterData(recipe.required, component => component.type === Settings.ANYOF_SUBTYPE)) {
-                // an AnyOf of actors is checked in validateRequired, it matches tokens, not items
-                if (!await AnyOf.isActorAnyOf(component)) listOfAnyOfRequired.push(component);
-            }
-            const pool = getActorContentPool(actor);
-            if (await this.isAnyAnyOfInList(listOfAnyOfRequired, pool)) {
-                await RecipeCompendium.validateRequired(recipe, result);
-            }
-        }
-    }
-
-    static async isAnyAnyOfInList(listOfAnyOfIngredients: Component[], listOfItems) {
-        if (listOfAnyOfIngredients.length === 0) {
+    /**
+     * checks the requirements into result; the AnyOf requirements of items are not in the result, they are returned.
+     * @returns false when a group of AnyOf requirements has no matching item in the inventory
+     */
+    static async filterRequired(actor: Actor, recipe: Recipe, result: Result): Promise<boolean> {
+        if (!Settings.get(Settings.USE_ATTENDANTS)) {
             return true;
         }
-        for (const component of listOfAnyOfIngredients) {
-            if (component.type === Settings.ANYOF_SUBTYPE) {
-                try {
-                    const item = await component.getEntity();
-                    const anyOf = new AnyOf(item);
-                    const results = await anyOf.filter(listOfItems);
-                    if (results.filter(c => c.quantity >= component.quantity).length > 0) {
-                        return true;
-                    }
-                } catch (error) {
-                    console.warn(error);
+        await RecipeCompendium.validateRequired(recipe, result);
+        // an AnyOf of actors is checked in validateRequired, it matches tokens, not items
+        const required = await this.matchAnyOfs(recipe.required, getActorContentPool(actor), async c => !await AnyOf.isActorAnyOf(c));
+        return required.all;
+    }
+
+    /**
+     * which AnyOf components have an item with the needed quantity in listOfItems.
+     * A group with several entries is a choice ("one of"): it is met when one of its AnyOf matches,
+     * a group that also offers something else than an AnyOf is left to the other checks.
+     * @returns any: at least one AnyOf matches (true without AnyOf); all: every group with AnyOf is met
+     */
+    static async matchAnyOfs(data: { [key: string]: { [key: string]: Component } }, listOfItems,
+                             include: (component: Component) => Promise<boolean> = async () => true): Promise<{ any: boolean, all: boolean }> {
+        let anyOfCount = 0;
+        let matched = 0;
+        let all = true;
+        for (const group of Object.values(data || {})) {
+            const components = Object.values(group);
+            const anyOfs: Component[] = [];
+            for (const component of components) {
+                if (component.type === Settings.ANYOF_SUBTYPE && await include(component)) anyOfs.push(component);
+            }
+            if (anyOfs.length === 0) continue;
+            anyOfCount += anyOfs.length;
+            let groupMet = false;
+            for (const component of anyOfs) {
+                if (await this._anyOfMatches(component, listOfItems)) {
+                    matched++;
+                    groupMet = true;
                 }
             }
+            if (!groupMet && anyOfs.length === components.length) all = false;
         }
-        return false;
+        return {any: anyOfCount === 0 || matched > 0, all};
+    }
+
+    static async _anyOfMatches(component: Component, listOfItems): Promise<boolean> {
+        try {
+            const anyOf = new AnyOf(await component.getEntity());
+            const results = await anyOf.filter(listOfItems);
+            return results.some(c => c.quantity >= component.quantity);
+        } catch (error) {
+            console.warn(error);
+            return false;
+        }
     }
 
     static async validateRequired(recipe: Recipe, result: Result): Promise<Result> {
