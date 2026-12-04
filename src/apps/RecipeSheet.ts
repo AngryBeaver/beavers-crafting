@@ -1,4 +1,4 @@
-import { ACTIVATION_ICONS, Recipe, RECIPE_KIND_ICONS } from "../Recipe.js";
+import { ACTIVATION_ICONS, Recipe, RECIPE_KIND_ICONS, TIME_TO_CRAFT_ICONS } from "../Recipe.js";
 import { Settings } from "../Settings.js";
 import { getDataFrom } from "../helpers/Utility.js";
 import { AnyOf } from "../AnyOf.js";
@@ -28,6 +28,26 @@ function kindView(kind: RecipeKind) {
     kindChoices: Object.entries(RECIPE_KIND_ICONS).map(([value, icon]) => ({
       value, icon, label: label(value), hint: hint(value), on: value === kind,
     })),
+  };
+}
+
+/** the time to craft select of the section Activation: the world setting (default), instantly or by interaction */
+function timeToCraftView(recipe: Recipe) {
+  const t = (key: string) => game["i18n"].localize(`beaversCrafting.timeToCraft.${key}`);
+  const world = Settings.get(Settings.TIME_TO_CRAFT) === "instantly" ? "instantly" : "interaction";
+  const choices = [
+    {value: "", icon: "fa-globe", label: t("world.label"),
+      hint: game["i18n"].format("beaversCrafting.timeToCraft.world.hint", {setting: t(`${world}.label`)})},
+    ...(Object.entries(TIME_TO_CRAFT_ICONS) as [TimeToCraft, string][]).map(([value, icon]) => ({
+      value, icon, label: t(`${value}.label`), hint: t(`${value}.hint`)})),
+  ].map(c => ({...c, on: c.value === (recipe.timeToCraft ?? "")}));
+  const current = choices.find(c => c.on)!;
+  return {
+    value: recipe.timeToCraft ?? "",
+    choices,
+    // the world setting shows what it means now
+    current: recipe.timeToCraft ? current : {...current, label: `${current.label}: ${t(`${world}.label`)}`},
+    summary: recipe.timeToCraft ? t(`${recipe.timeToCraft}.label`) : "",
   };
 }
 
@@ -270,6 +290,7 @@ export class RecipeSheet {
     const activationLabel = (type: ActivationType) => game["i18n"].localize(`beaversCrafting.activation.${type}.label`);
     const hasActorRequired = Object.values(recipe.required || {}).some(group => Object.values(group)
       .some(c => isActorComponent(c) || AnyOf.isActorAnyOfSync(c)));
+    const timeToCraft = timeToCraftView(recipe);
     const activation = {
       rows: recipe.activations.map(type => ({
         type,
@@ -281,7 +302,8 @@ export class RecipeSheet {
       })),
       addable: (Object.keys(ACTIVATION_ICONS) as ActivationType[]).filter(type => !recipe.isActivatedBy(type))
         .map(type => ({type, icon: ACTIVATION_ICONS[type], label: activationLabel(type)})),
-      summary: recipe.activations.map(activationLabel).join(" · "),
+      summary: [...recipe.activations.map(activationLabel), timeToCraft.summary].filter(s => s).join(" · "),
+      timeToCraft,
       // easy to miss: the recipe is not listed in the crafting window, a badge next to the name says so
       notInWindow: recipe.isActivatedBy("craftingWindow") ? undefined : {
         icons: recipe.activations.map(type => ACTIVATION_ICONS[type]),
@@ -379,6 +401,8 @@ export class RecipeSheet {
       if (!(step as any)?.ors || Object.keys((step as any).ors).length === 0) delete merged.beaversTests.ands[key];
     }
     if (merged.beaversTests && Object.keys(merged.beaversTests.ands || {}).length === 0) delete merged.beaversTests;
+    //time to craft "world setting" is no value of its own
+    if (!merged.timeToCraft) delete merged.timeToCraft;
     //replace instead of merge so removed parts do not survive
     update.flags[Settings.NAMESPACE] = markReplaced({}, "recipe", merged);
     // name and other fields of the item itself

@@ -164,14 +164,15 @@ export class Crafting implements CraftingData {
       return this._refuse(game["i18n"].format("beaversCrafting.crafting-app.notEnough", { ...names, items: missing.join(", ") }));
     }
     await this.startCrafting();
-    if (Settings.get(Settings.TIME_TO_CRAFT) === "instantly") {
+    const timeToCraft = this.recipe.effectiveTimeToCraft;
+    if (timeToCraft === "instantly") {
       let moreChecks = await this.checkTests();
       while (moreChecks) {
         moreChecks = await this.checkTests();
       }
       await this.endCrafting();
     }
-    if (Settings.get(Settings.TIME_TO_CRAFT) === "interaction") {
+    if (timeToCraft === "interaction") {
       if (this.result.hasError()) {
         await this.endCrafting();
       }

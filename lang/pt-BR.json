@@ -85,6 +85,8 @@
       "activation": "Ativação",
       "activationHint": "como é iniciada",
       "activationDefault": "padrão",
+      "timeToCraft": "Tempo de fabricação",
+      "timeToCraftHint": "como os testes são rolados e os resultados chegam",
       "notInWindow": "Fora da janela de criação",
       "notInWindowHint": "Iniciada apenas por: {activations}. Clique para ver a ativação.",
       "macroHint": "Código simples executa quando a fabricação começa, ou uma função por momento (veja o exemplo). Disponível:",
@@ -260,6 +262,20 @@
         "label": "Menu do token",
         "hint": "clique direito em um token ao seu lado: listada quando o token corresponde a um ator em Requerido, ao alcance e sem parede entre vocês",
         "noActor": "Precisa de um ator ou de um AnyOf de atores em Requerido, senão nenhum token corresponde."
+      }
+    },
+    "timeToCraft": {
+      "world": {
+        "label": "Configuração do mundo",
+        "hint": "o que diz a configuração \"Tempo de fabricação\", agora: {setting}"
+      },
+      "instantly": {
+        "label": "Instantâneo",
+        "hint": "tudo de uma vez: os testes são rolados na hora, os resultados chegam"
+      },
+      "interaction": {
+        "label": "Por interação",
+        "hint": "a fabricação espera na aba de fabricação: cada clique no progresso rola o próximo teste"
       }
     },
     "nearby": {

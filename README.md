@@ -18,11 +18,12 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-Last tested on 2026-12-03 in 13 systems, see [Compatibility](#compatibility).
+Last tested on 2026-12-04 in 13 systems, see [Compatibility](#compatibility).
 
 **Ready-made content:** [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e) as a module of their own,
 a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box (dnd5e), and
-[Artificer recipes](#artificer-recipes-dnd5e) as a module of their own (dnd5e). See [Ready-made content](#ready-made-content).
+[Artificer recipes](#artificer-recipes-dnd5e) and [looting and harvesting](#looting-and-harvesting-dnd5e) of dead
+creatures as modules of their own (dnd5e). See [Ready-made content](#ready-made-content).
 
 ## Features
 ### Crafting
@@ -160,6 +161,7 @@ Where the recipe is started. The section is folded; nothing set means the crafti
   It is listed when the token fits an actor in Required ([an actor next to you](#required) or an
   [AnyOf of actors](#any-actor-next-to-you)), is in reach and no wall is in between. A click opens the crafting window
   with the recipe selected and the token filled in: check the costs and start it.
+  See it in use: [Beaver's Looting](#looting-and-harvesting-dnd5e) searches and harvests dead creatures this way.
 
   ![tokenContext.png](pictures/tokenContext.png)
 - Add as many as you like with the buttons below the list; remove them all and it is the crafting window again.
@@ -167,6 +169,10 @@ Where the recipe is started. The section is folded; nothing set means the crafti
   crafting window** next to the kind and folder, a click on it opens this section.
 
   ![notInWindow.png](pictures/notInWindow.png)
+- **Time to craft**: below the activations. **World setting** (default) uses the setting *Time to craft*;
+  **Instantly** rolls the checks right away and gives the results at once; **By interaction** puts the crafting into
+  the Crafting tab of the actor, each click on its progress rolls the next check. A quick action (search a body) can
+  be instant while long craftings wait in the Crafting tab, whatever the world setting says.
 - Who crafts: your selected token, otherwise your character. Players can right-click tokens they do not own (e.g. the
   GM's dead wolf); the recipe must be visible to them, like any recipe.
 
@@ -530,6 +536,15 @@ The D&D 2024 Artificer recipes are a module of their own:
   [official Foundry module](https://foundryvtt.com/packages/dnd-forge-artificer), or your copy on D&D Beyond imported
   with [Beaver's Beyond Parser](https://github.com/AngryBeaver/beavers-beyond-parser).
 
+### Looting and Harvesting (dnd5e)
+Searching and harvesting dead creatures is a module of its own:
+[Beaver's Looting](https://github.com/AngryBeaver/beavers-looting). Right-click a dead creature next to your token:
+- **Search the Body**: coins by challenge rating, sometimes a gem or a curio.
+- **Butcher**, **Skin**, **Take Trophies**, **Extract Venom**, **Draw Essence**: meat, hides, scales, bones, venom,
+  motes of the elements and the trophies of 111 special monsters, each with a check and one try.
+- Only what fits the creature is offered; each body can be searched once. The recipes use
+  [Token context](#activation) and an [AnyOf of actors](#any-actor-next-to-you).
+
 ### Lucky (dnd5e)
 If the actor has the Lucky feat, a failed crafting check can be retried once for a Luck Point: the player gets 15
 seconds to choose Retry or Cancel, then the result is kept. A retry that fails again cannot be retried. It is the
@@ -566,7 +581,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-03, beavers-crafting 4.20.1, Beaver's System Interface 2.5.0): create recipes of every check
+**Tested in** (2026-12-04, beavers-crafting 4.21.0, Beaver's System Interface 2.5.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |

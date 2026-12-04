@@ -85,6 +85,8 @@
       "activation": "Activation",
       "activationHint": "comment elle est lancée",
       "activationDefault": "par défaut",
+      "timeToCraft": "Temps de fabrication",
+      "timeToCraftHint": "comment les tests sont lancés et les résultats arrivent",
       "notInWindow": "Pas dans la fenêtre d'artisanat",
       "notInWindowHint": "Lancée seulement par : {activations}. Cliquez pour voir l'activation.",
       "macroHint": "Du code simple s'exécute au début de la fabrication, ou une fonction par moment (voir l'exemple). Disponible :",
@@ -260,6 +262,20 @@
         "label": "Menu du jeton",
         "hint": "clic droit sur un jeton à côté de vous : listée quand le jeton correspond à un acteur dans Requis, à portée et sans mur entre vous",
         "noActor": "Il faut un acteur ou un AnyOf d’acteurs dans Requis, sinon aucun jeton ne correspond."
+      }
+    },
+    "timeToCraft": {
+      "world": {
+        "label": "Paramètre du monde",
+        "hint": "ce que dit le paramètre « Temps de fabrication », actuellement : {setting}"
+      },
+      "instantly": {
+        "label": "Instantané",
+        "hint": "tout d'un coup : les tests sont lancés tout de suite, les résultats arrivent"
+      },
+      "interaction": {
+        "label": "Par interaction",
+        "hint": "la fabrication attend dans l'onglet de fabrication : chaque clic sur sa progression lance le test suivant"
       }
     },
     "nearby": {

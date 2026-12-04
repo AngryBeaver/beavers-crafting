@@ -87,6 +87,8 @@
       "activation": "Activation",
       "activationHint": "how it is started",
       "activationDefault": "default",
+      "timeToCraft": "Time to craft",
+      "timeToCraftHint": "how the checks are rolled and the results arrive",
       "notInWindow": "Not in the crafting window",
       "notInWindowHint": "Started only by: {activations}. Click to see the activation.",
       "macroHint": "Plain code runs when crafting starts, or one function per moment (see example). Available:",
@@ -303,6 +305,20 @@
         "label": "Token context",
         "hint": "right-click a token next to you: listed when the token fits an actor in Required, in reach and with no wall in between",
         "noActor": "Needs an actor or an AnyOf of actors in Required, otherwise no token fits."
+      }
+    },
+    "timeToCraft": {
+      "world": {
+        "label": "World setting",
+        "hint": "what the setting \"Time to craft\" says, now: {setting}"
+      },
+      "instantly": {
+        "label": "Instantly",
+        "hint": "everything at once: the checks are rolled right away, the results arrive"
+      },
+      "interaction": {
+        "label": "By interaction",
+        "hint": "the crafting waits in the crafting tab: each click on its progress rolls the next check"
       }
     },
     "nearby": {

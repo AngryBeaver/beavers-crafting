@@ -236,6 +236,11 @@
                     <button type="button" class="brs-add activation-add" data-activation="{{type}}"><i class="fas fa-plus"></i><i class="fas {{icon}}"></i>{{label}}</button>
                 {{/each}}
             {{/if}}
+            <div class="brs-act brs-time">
+                <span class="ico"><i class="fas fa-clock"></i></span>
+                <span class="tx"><b>{{localize "beaversCrafting.recipeSheet.timeToCraft"}}</b><small>{{localize "beaversCrafting.recipeSheet.timeToCraftHint"}}</small></span>
+                {{> brs-select cls="time" name="flags.beavers-crafting.recipe.timeToCraft" value=activation.timeToCraft.value current=activation.timeToCraft.current choices=activation.timeToCraft.choices filter=false}}
+            </div>
         </div>
     {{/brs-section}}
 

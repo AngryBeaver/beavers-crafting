@@ -125,6 +125,12 @@
         "reason": "D&D 2024 Artificer recipes: Tinker's Magic and the plans of Replicate Magic Item (dnd5e)"
       },
       {
+        "id": "beavers-looting",
+        "type": "module",
+        "manifest": "https://github.com/AngryBeaver/beavers-looting/releases/latest/download/module.json",
+        "reason": "Search and harvest dead creatures: coins, gems, meat, hides, venom and the trophies of 111 monsters (dnd5e)"
+      },
+      {
         "id": "beavers-potions",
         "type": "module",
         "manifest": "https://github.com/AngryBeaver/beavers-potions/releases/latest/download/module.json",

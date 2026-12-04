@@ -17,6 +17,12 @@ export const ACTIVATION_ICONS: { [type in ActivationType]: string } = {
     tokenContext: "fa-street-view",
 };
 
+/** time to craft of a recipe, with its icon; none set: the world setting */
+export const TIME_TO_CRAFT_ICONS: { [time in TimeToCraft]: string } = {
+    instantly: "fa-bolt",
+    interaction: "fa-hourglass-half",
+};
+
 export class Recipe implements RecipeData {
     uuid: string;
     id: string;
@@ -48,6 +54,8 @@ export class Recipe implements RecipeData {
     kind: RecipeKind;
     /** where it can be started; empty: the crafting window, as before */
     activation: ActivationType[];
+    /** instantly or by interaction; undefined: the world setting */
+    timeToCraft?: TimeToCraft;
 
     /** our flag marks a recipe, whatever item type the system uses for it */
     static isRecipe(item) {
@@ -119,6 +127,7 @@ export class Recipe implements RecipeData {
         this.kind = data.kind === "blueprint" ? "blueprint" : "recipe";
         this.activation = (Array.isArray(data.activation) ? data.activation : Object.values(data.activation || {}))
             .filter((a: any): a is ActivationType => a in ACTIVATION_ICONS);
+        this.timeToCraft = data.timeToCraft && data.timeToCraft in TIME_TO_CRAFT_ICONS ? data.timeToCraft : undefined;
         recipeTestsToBeaversTests(this)
     }
 
@@ -138,6 +147,11 @@ export class Recipe implements RecipeData {
 
     removeActivation(type: ActivationType) {
         this.activation = this.activation.filter(a => a !== type);
+    }
+
+    /** what is in effect: the recipe's own, otherwise the world setting */
+    get effectiveTimeToCraft(): TimeToCraft {
+        return this.timeToCraft ?? (Settings.get(Settings.TIME_TO_CRAFT) === "instantly" ? "instantly" : "interaction");
     }
 
     /** a blueprint can only be crafted by an actor that has learned it */
@@ -178,6 +192,9 @@ export class Recipe implements RecipeData {
         }
         if (this.activation.length) {
             serialized.activation = [...this.activation];
+        }
+        if (this.timeToCraft) {
+            serialized.timeToCraft = this.timeToCraft;
         }
         return serialized;
     }

@@ -165,9 +165,13 @@ interface RecipeData {
     kind?: RecipeKind
     /** where it can be started; none: the crafting window */
     activation?: ActivationType[]
+    /** instantly or by interaction; none: the world setting "Time to craft" */
+    timeToCraft?: TimeToCraft
 }
 
 type RecipeKind = "recipe" | "blueprint";
+/** instantly: everything at once; interaction: the crafting waits in the crafting tab for the player's clicks */
+type TimeToCraft = "instantly" | "interaction";
 /** craftingWindow: listed in the crafting window; tokenContext: right-click a token that fits an actor in Required */
 type ActivationType = "craftingWindow" | "tokenContext";
 

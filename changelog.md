@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.21.0
+### Time to craft per recipe
+A recipe decides itself whether it is crafted instantly or by interaction. The section **Activation** has a new row
+**Time to craft**:
+- **World setting** (default): as before, the setting *Time to craft* decides.
+- **Instantly**: the checks are rolled right away and the results arrive at once.
+- **By interaction**: the crafting waits in the Crafting tab of the actor; each click on its progress rolls the next
+  check.
+
+A quick action, like searching a body, can be instant while long craftings wait in the Crafting tab, whatever the
+world setting says.
+
+![activation.png](pictures/activation.png)
+
+### Beaver's Looting
+[Beaver's Looting](https://github.com/AngryBeaver/beavers-looting) is recommended: search and harvest dead creatures
+(dnd5e), see [Looting and Harvesting](README.md#looting-and-harvesting-dnd5e).
+
+See [Activation](README.md#activation).
+
 ## 4.20.1
 ### A badge for recipes outside the crafting window
 A recipe that is only started another way (e.g. *Token context*) is not listed in the crafting window, which is easy

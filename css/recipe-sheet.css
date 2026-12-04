@@ -521,6 +521,9 @@
 }
 .beavers-crafting.brs .brs-opt .tx {
     flex: 1;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.25;
 }
 .beavers-crafting.brs .brs-opt b {
     display: block;
@@ -1150,6 +1153,18 @@ body.theme-dark .application.beavers-crafting:is(.recipe-item-sheet, .subtype-it
 }
 .beavers-crafting.brs .brs-act .warn i {
     margin-right: 5px;
+}
+/* time to craft: a row of its own below the activations, with its select */
+.beavers-crafting.brs .brs-act.brs-time {
+    margin-top: 4px;
+}
+.beavers-crafting.brs .brs-time .brs-sel {
+    flex: none;
+    width: 210px;
+}
+.beavers-crafting.brs .brs-time .brs-sel-btn .ico {
+    width: 20px;
+    height: 20px;
 }
 .beavers-crafting.brs .brs-act:hover .brs-ic.del {
     opacity: 1;
