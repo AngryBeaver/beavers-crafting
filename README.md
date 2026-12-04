@@ -229,6 +229,8 @@ Click **Craft…** to open the crafting window.
   Blueprints you have not learned are greyed, see [Recipes and blueprints](#recipes-and-blueprints-1).
 - The recipe shows what you have and what is missing.
 - Where a recipe offers a choice ("one of", AnyOf), make it in the window; it can be undone.
+- A recipe crafted **instantly** with alternative checks: click the check to roll in each step (the first is picked).
+  All checks are rolled at once, so nothing asks while it rolls.
 - **Start** begins the crafting.
 
 ### Progress
@@ -237,6 +239,9 @@ The tab lists everything you are working on, grouped by folder; click a name for
 If the recipe has checks, the needed resources are locked and you advance by clicking the progress:
 
 ![advance.png](pictures/advance.png)
+
+A step with alternative checks asks which one to roll. Closing that dialog means "not now": nothing is rolled or
+counted, the next click asks again.
 
 At 100% you get the results. If the crafting fails, you get nothing.
 
@@ -581,7 +586,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-04, beavers-crafting 4.21.0, Beaver's System Interface 2.5.0): create recipes of every check
+**Tested in** (2026-12-04, beavers-crafting 4.21.1, Beaver's System Interface 2.5.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |

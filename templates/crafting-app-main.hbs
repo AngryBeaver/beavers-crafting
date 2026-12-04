@@ -180,11 +180,17 @@
           <div class="bc-sec checks">
             <div class="bc-sh"><i class="fas fa-dice-d20 fa-fw"></i>{{localize "beaversCrafting.crafting-app.checks"}}</div>
             <div class="bc-checks">
-              {{#each tests.ands}}
+              {{#each checkSteps}}
                 <div class="bc-and">
                   {{#if (gt hits 1)}}<span class="bc-hits">{{hits}}×</span>{{/if}}
-                  {{#each this.ors}}
-                    <div class="bc-chk">{{{beavers-test this (beavers-object "disabled" true "minimized" true)}}}</div>
+                  {{#each alts}}
+                    {{#if ../pickable}}
+                      <button type="button" class="bc-chk bc-pick{{#if picked}} picked{{/if}}" data-and="{{../stepKey}}" data-or="{{checkKey}}"
+                              aria-pressed="{{#if picked}}true{{else}}false{{/if}}"
+                              data-tooltip="{{localize 'beaversCrafting.crafting-app.pickCheck'}}">{{{beavers-test test (beavers-object "disabled" true "minimized" true)}}}</button>
+                    {{else}}
+                      <div class="bc-chk">{{{beavers-test test (beavers-object "disabled" true "minimized" true)}}}</div>
+                    {{/if}}
                     {{#unless @last}}<span class="bc-or">/</span>{{/unless}}
                   {{/each}}
                 </div>

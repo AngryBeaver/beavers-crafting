@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.21.1
+### Pick the check before an instant crafting
+A recipe crafted **instantly** rolls all its checks at once. A step with alternative checks (e.g. *Nature* or
+*Poisoner's Kit*) is now picked in the crafting window: click the check you want, the first one is picked. Nothing asks
+while the checks are rolled.
+
+### Fix: closing the choice of a check
+In the Crafting tab, a step with alternative checks asks which one to roll. Closing that dialog threw an error; now it
+means "not now": nothing is rolled or counted, the next click on the progress asks again.
+
+See [Choose a recipe](README.md#choose-a-recipe) and [Progress](README.md#progress).
+
 ## 4.21.0
 ### Time to craft per recipe
 A recipe decides itself whether it is crafted instantly or by interaction. The section **Activation** has a new row

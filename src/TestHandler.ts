@@ -76,9 +76,15 @@ export class TestHandler{
     }
 
 
-    /** rolls the current check; listeners of the hook "beavers-crafting.checkResult" may change it before it counts */
-    async test(crafting: Crafting){
+    /**
+     * rolls the current check; listeners of the hook "beavers-crafting.checkResult" may change it before it counts.
+     * @returns false when the choice of the check was closed: "not now", nothing is rolled or counted
+     */
+    async test(crafting: Crafting): Promise<boolean>{
         const check = await this.selectTestChoice();
+        if (check === undefined) {
+            return false;
+        }
         const test = this.getTest(check);
         const progress = {...this.result._tests};
         const result = await callCheckResultHook(
@@ -87,17 +93,19 @@ export class TestHandler{
         // more successes than the step still needs do not count for the next step
         const hits = Math.min(result.success, this._currentTestAnd().missingHits);
         this.result.updateTests(hits,result.fail,!!this.beaversTests.failsInARow);
+        return true;
     }
 
-    async selectTestChoice():Promise<SerializedTest<any>>{
+    /** the check to roll; undefined when the dialog was closed without a choice */
+    async selectTestChoice():Promise<SerializedTest<any> | undefined>{
         const choices = {};
         const testAnd = this.getCurrentTestAnd();
         //fix name for tool uuid !
         for(const [id,or] of  Object.entries(testAnd.ors)){
             choices[id] = {text:this.getTest(or).render()}
         }
-        const choice = parseInt(await beaversSystemInterface.uiDialogSelect({choices:choices}));
-        return testAnd.ors[choice];
+        const choice = await beaversSystemInterface.uiDialogSelect({choices:choices});
+        return choice ? testAnd.ors[choice] : undefined;
     }
 
     getTest(serializedTest: SerializedTest<any>):Test<any>{

@@ -133,7 +133,7 @@ export class Crafting implements CraftingData {
   async continueCrafting() {
     const moreChecks = await this.checkTests();
     if (moreChecks === false) {
-      this.endCrafting();
+      await this.endCrafting();
     }
   }
 
@@ -167,20 +167,29 @@ export class Crafting implements CraftingData {
     const timeToCraft = this.recipe.effectiveTimeToCraft;
     if (timeToCraft === "instantly") {
       let moreChecks = await this.checkTests();
-      while (moreChecks) {
+      while (moreChecks === true) {
         moreChecks = await this.checkTests();
       }
-      await this.endCrafting();
+      if (moreChecks === "waiting") {
+        // a choice was closed: the crafting waits in the Crafting tab like one by interaction
+        await this._showCraftingTab();
+      } else {
+        await this.endCrafting();
+      }
     }
     if (timeToCraft === "interaction") {
       if (this.result.hasError()) {
         await this.endCrafting();
       }
-      this.actor.sheet.activeTab = Settings.ACTOR_TAB_ID;
-      await this.actor.sheet.render(true);
-      bringToFront(this.actor.sheet);
+      await this._showCraftingTab();
     }
     return this.result;
+  }
+
+  private async _showCraftingTab() {
+    this.actor.sheet.activeTab = Settings.ACTOR_TAB_ID;
+    await this.actor.sheet.render(true);
+    bringToFront(this.actor.sheet);
   }
 
   /** the crafting does not start: nothing is paid, nothing is recorded on the actor */
@@ -193,13 +202,16 @@ export class Crafting implements CraftingData {
   }
 
   /**
-   * returns true if there are further tests.
+   * rolls the next check. true: there are further checks; false: none left;
+   * "waiting": the choice of the check was closed, nothing was rolled, the next try asks again.
    */
-  async checkTests() {
+  async checkTests(): Promise<boolean | "waiting"> {
     if (this.recipe.beaversTests) {
       const testHandler = new TestHandler(this.recipe.beaversTests, this.result, this.actor);
       if (testHandler.hasAdditionalTests()) {
-        await testHandler.test(this);
+        if (!await testHandler.test(this)) {
+          return "waiting";
+        }
         this.lastAt = game["time"].worldTime;
         await this._addToActor();
       }

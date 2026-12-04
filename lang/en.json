@@ -198,6 +198,7 @@
       "pass": "pass",
       "before": "before",
       "inARow": "in a row",
+      "pickCheck": "click: roll this check",
       "fails": "fails",
       "checks": "Checklist",
       "searchPlaceholder": "Search recipes…",

@@ -182,6 +182,7 @@
       "pass": "succès",
       "before": "avant",
       "inARow": "d’affilée",
+      "pickCheck": "clic : lancer ce test",
       "fails": "échecs",
       "checks": "Liste de vérification",
       "searchPlaceholder": "Rechercher des recettes…",

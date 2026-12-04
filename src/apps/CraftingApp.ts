@@ -99,6 +99,10 @@ export class CraftingApp extends Application {
         anyOfCandidates: Map<string, Component[]>,
         /** key of the AnyOf slot whose candidates are shown inline */
         anyOfOpen?: string,
+        /** recipes crafted instantly: the check picked per step (and -> or), the first one when not picked */
+        checkPicks: Map<string, string>,
+        /** the recipe the picked checks belong to */
+        checkPicksRecipe?: string,
         /** started from a token (token context): this recipe, with the token filled into these AnyOf lines */
         preset?: { recipe: string, token, anyOfs: { group: string, key: string }[] },
     };
@@ -115,6 +119,7 @@ export class CraftingApp extends Application {
             instructionOpen: false,
             filterItems: {},
             anyOfCandidates: new Map(),
+            checkPicks: new Map(),
         };
         if (this.element.length > 0) {
             this.bringToTop();
@@ -226,6 +231,11 @@ export class CraftingApp extends Application {
     }
 
     selectRecipe(uuid: string) {
+        // the picked checks stay while the same recipe is shown again (the window re-renders, e.g. a token moved)
+        if (uuid !== this.data.checkPicksRecipe) {
+            this.data.checkPicks = new Map();
+            this.data.checkPicksRecipe = uuid;
+        }
         this.data.selected = uuid;
         this.data.recipe = undefined;
         this.data.anyOfCandidates = new Map();
@@ -419,6 +429,19 @@ export class CraftingApp extends Application {
 
         const tests = recipe.beaversTests;
         const maxHits = tests ? TestHandler.getMaxHits(tests) : 0;
+        // crafted instantly: the checks are rolled at once, so an alternative is picked here, not in a dialog
+        const pickChecks = recipe.effectiveTimeToCraft === "instantly";
+        const checkSteps = Object.entries(tests?.ands || {}).map(([and, step]) => {
+            const ors = Object.entries(step.ors || {});
+            const picked = this._checkPick(and, ors.map(([or]) => or));
+            // not "and" / "or": handlebars has helpers of these names
+            return {
+                stepKey: and,
+                hits: step.hits,
+                pickable: pickChecks && ors.length > 1,
+                alts: ors.map(([or, test]) => ({checkKey: or, test, picked: or === picked})),
+            };
+        });
 
         // header: kind + "Folder › Sub", then summary tags
         const plural = (key: string, count: number) =>
@@ -460,6 +483,7 @@ export class CraftingApp extends Application {
             output,
             hasOutput: output.length > 0,
             tests,
+            checkSteps,
             maxHits,
             showFails: !!tests && tests.fails > 1,
             instruction: recipe.instruction,
@@ -588,9 +612,17 @@ export class CraftingApp extends Application {
                 pending[0].scrollIntoView({block: "nearest", behavior: "smooth"});
                 return;
             }
-            Crafting.fromRecipe(this.data.actor.id, this.data.recipe)
+            Crafting.fromRecipe(this.data.actor.id, this._withPickedChecks(this.data.recipe))
                 .then(crafting => crafting.craft())
                 .then(() => this.close());
+        });
+
+        html.find(".bc-pick").on("click", e => {
+            const {and, or} = e.currentTarget.dataset;
+            if (and === undefined || or === undefined) return;
+            this.data.checkPicks.set(and, or);
+            html.find(`.bc-pick[data-and="${and}"]`).removeClass("picked").attr("aria-pressed", "false");
+            $(e.currentTarget).addClass("picked").attr("aria-pressed", "true");
         });
 
         html.find(".bc-learn").on("click", () => void this._learnSelected());
@@ -697,6 +729,24 @@ export class CraftingApp extends Application {
             this.data.anyOfOpen = anyOfKey;
         }
         await this.renderRecipeSheet();
+    }
+
+    /** the picked alternative of a check step: the one clicked, otherwise the first */
+    _checkPick(and: string, ors: string[]): string | undefined {
+        const picked = this.data.checkPicks.get(and);
+        return picked !== undefined && ors.includes(picked) ? picked : ors[0];
+    }
+
+    /** crafted instantly: a copy that keeps only the picked check per step, so no dialog asks while it rolls */
+    _withPickedChecks(recipe: Recipe): Recipe {
+        if (recipe.effectiveTimeToCraft !== "instantly" || !recipe.beaversTests) return recipe;
+        const copy = Recipe.clone(recipe);
+        for (const [and, step] of Object.entries(copy.beaversTests?.ands || {})) {
+            const ors = Object.keys(step.ors || {});
+            const picked = this._checkPick(and, ors);
+            if (ors.length > 1 && picked !== undefined) step.ors = {[picked]: step.ors[picked]};
+        }
+        return copy;
     }
 
     /** bring back the options of a group as the recipe defines them */
