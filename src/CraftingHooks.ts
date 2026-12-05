@@ -1,5 +1,6 @@
 import { Settings } from "./Settings.js";
 import { CraftingHooksConfig } from "./apps/CraftingHooksConfig.js";
+import { compileFunction } from "./helpers/UserCode.js";
 
 /** a macro that runs on a crafting hook, configured in the settings "Crafting hooks" */
 export interface CraftingHookRow {
@@ -29,7 +30,6 @@ export const CRAFTING_HOOKS: Record<string, { params: string[] }> = {
 const SETTING = "craftingHooks";
 const MENU = "craftingHooksMenu";
 const builtins: CraftingHookRow[] = [];
-const AsyncFunction = (async function () {}).constructor as any;
 
 /**
  * a row shipped with a module, e.g. Lucky for dnd5e; active unless the GM disabled it.
@@ -130,7 +130,8 @@ function runHookRows(key: string, args: unknown[]) {
 
 async function runRow(row: CraftingHookRow, args: unknown[]) {
   try {
-    await new AsyncFunction(...CRAFTING_HOOKS[row.hook].params, row.code)(...args);
+    // a world setting (only a Gamemaster writes it) or a module's row: no check of the author
+    await compileFunction(CRAFTING_HOOKS[row.hook].params, row.code)(...args);
   } catch (e) {
     console.error(`Beavers Crafting | crafting hook "${row.name}":`, e);
     ui.notifications?.error(game["i18n"].format("beaversCrafting.craftingHooks.failed", { name: row.name, error: e.message }));

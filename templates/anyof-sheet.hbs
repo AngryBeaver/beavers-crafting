@@ -1,4 +1,8 @@
 <div class="flexcol anyOf">
+{{#if needsTrust}}
+    <div class="bc-trust"><i class="fas fa-shield-halved"></i><span>{{localize "beaversCrafting.userCode.trustHint"}}</span>
+        <button type="button" class="trust-code">{{localize "beaversCrafting.userCode.trust"}}</button></div>
+{{/if}}
     <div class="flexrow target">
         <label>{{localize "beaversCrafting.anyOf.target.label"}}</label>
         <select name="flags.beavers-crafting.anyOf.target" {{#unless editable}}disabled{{/unless}}>

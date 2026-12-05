@@ -6,6 +6,7 @@ import { Container } from "../Container.js";
 import { AnyOf } from "../AnyOf.js";
 import { Script } from "../Script.js";
 import { editImage, openSystemSheet } from "../helpers/ItemSheetActions.js";
+import { mayEditRecipes } from "../helpers/UserCode.js";
 
 const DocumentSheetV2 = (foundry as any).applications.api.DocumentSheetV2 as any;
 
@@ -39,6 +40,11 @@ export class RecipeItemSheet extends DocumentSheetV2 {
 
     get title() {
         return this.document.name;
+    }
+
+    /** setting "Player editing of recipes": locked, players only read */
+    get isEditable() {
+        return super.isEditable && mayEditRecipes();
     }
 
     async _renderHTML(context, options) {

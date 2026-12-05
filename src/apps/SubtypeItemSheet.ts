@@ -3,6 +3,7 @@ import { ScriptSheet } from "./ScriptSheet.js";
 import { ContainerSheet } from "./ContainerSheet.js";
 import { editImage, openSystemSheet } from "../helpers/ItemSheetActions.js";
 import { renderTemplate } from "../helpers/Compat.js";
+import { mayEditCode } from "../helpers/UserCode.js";
 
 const DocumentSheetV2 = (foundry as any).applications.api.DocumentSheetV2 as any;
 
@@ -71,6 +72,11 @@ export class AnyOfItemSheet extends SubtypeItemSheet {
         super(options);
         this.content = new AnyOfSheet(this);
     }
+
+    /** an AnyOf is code: setting "Player editing of recipes" */
+    get isEditable() {
+        return super.isEditable && mayEditCode();
+    }
 }
 
 export class ScriptItemSheet extends SubtypeItemSheet {
@@ -81,6 +87,11 @@ export class ScriptItemSheet extends SubtypeItemSheet {
     constructor(options) {
         super(options);
         this.content = new ScriptSheet(this);
+    }
+
+    /** a Script is code: setting "Player editing of recipes" */
+    get isEditable() {
+        return super.isEditable && mayEditCode();
     }
 }
 

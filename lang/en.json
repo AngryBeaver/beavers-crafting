@@ -142,6 +142,13 @@
       "folderHint": "You can create subfolder by separating words with '.' e.g. Folder.Subfolder",
       "folderPlaceHolder": "Folder.Subfolder"
     },
+    "userCode": {
+      "untrusted": "Beavers Crafting | the code of \"{name}\" was changed by a player and does not run. A Gamemaster opens it and trusts it.",
+      "refused": "Beavers Crafting | players may not change \"{name}\" (setting \"Player editing of recipes\").",
+      "trust": "Trust this code",
+      "trustHint": "A player changed this code last: it does not run for others until a Gamemaster trusts it.",
+      "readOnlyCode": "Only a Gamemaster changes code (setting \"Player editing of recipes\")."
+    },
     "script": {
       "hint": "For recipes. In \"Required\": check() returns true when the requirement is met, otherwise false or a text with the reason. In \"Cost\": pay() pays it, check() (optional) says whether it can be paid, refund() (optional) gives it back when a failed crafting returns its costs. Each gets the quantity of the recipe. Available: actor and recipe.",
       "placeholder": "{ check() { return true; } }",
@@ -385,6 +392,15 @@
         "choices": {
           "approve": "Gamemaster approves",
           "direct": "Players learn directly"
+        }
+      },
+      "recipeEditing": {
+        "name": "Player editing of recipes",
+        "hint": "What players may change on their recipes, AnyOf and Scripts. Code a player changed runs for others only after a Gamemaster trusted it, unless unlocked.",
+        "choices": {
+          "locked": "Locked: players only read",
+          "data": "Without code: players change costs, results and checks",
+          "unlocked": "Unlocked: players change everything, their code runs for everyone"
         }
       },
       "dnd5eCrafterDiscount": {

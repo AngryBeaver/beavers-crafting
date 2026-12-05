@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.21.3
+### Player editing of recipes
+A new setting decides what players may change on recipes, AnyOf and Scripts: **Locked** (default, players only read),
+**Without code** (costs, results and checks, not the macro) or **Unlocked** (as before). The sheets are read-only
+accordingly, and changes a player makes otherwise (e.g. by a macro) are refused.
+
+Code of recipes, AnyOf and Scripts now runs only when a Gamemaster wrote it, or it is the code of the recipe it was
+learned from (or the setting is unlocked). Before, a player could change the macro of a learned recipe and it ran on
+the Gamemaster's computer when the Gamemaster crafted with that actor or only opened its crafting window. Code a
+player changed shows **Trust this code** to the Gamemaster. See [Player editing of recipes](README.md#player-editing-of-recipes).
+
+### Fixes
+- Migration of old worlds (data version 2): the step to version 3 was skipped, and every client ran the migrations.
+  Now only the Gamemaster migrates, step by step.
+
 ## 4.21.2
 ### Fixes
 - A recipe macro (old form) that failed threw a second error: the money was already paid and the crafting was lost.

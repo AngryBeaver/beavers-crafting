@@ -27,6 +27,7 @@ export class Settings {
     static CONTAINER_CONTENT_HANDLING = "containerContentHandling";
     static LAST_CLEANUP_TIMESTAMP = "lastCleanupTimestamp";
     static LEARN_MODE = "learnMode";
+    static RECIPE_EDITING = "recipeEditing";
     static init() {
         game.settings.register(this.NAMESPACE, this.CREATE_ITEM_TITLE, {
             name: game.i18n.localize('beaversCrafting.settings.createItemTitle.name'),
@@ -154,6 +155,21 @@ export class Settings {
                 approve: game.i18n.localize('beaversCrafting.settings.learnMode.choices.approve'),
                 direct: game.i18n.localize('beaversCrafting.settings.learnMode.choices.direct'),
             }
+        });
+        game.settings.register(this.NAMESPACE, this.RECIPE_EDITING, {
+            name: game.i18n.localize('beaversCrafting.settings.recipeEditing.name'),
+            hint: game.i18n.localize('beaversCrafting.settings.recipeEditing.hint'),
+            scope: "world",
+            config: true,
+            default: "locked",
+            type: String,
+            choices: {
+                locked: game.i18n.localize('beaversCrafting.settings.recipeEditing.choices.locked'),
+                data: game.i18n.localize('beaversCrafting.settings.recipeEditing.choices.data'),
+                unlocked: game.i18n.localize('beaversCrafting.settings.recipeEditing.choices.unlocked'),
+            },
+            // the sheets show read-only or editable fields
+            onChange: () => Object.values(ui.windows).forEach((app) => app.render?.()),
         });
         game.settings.register(this.NAMESPACE, this.SEPARATE_CRAFTED_ITEMS, {
             name: game.i18n.localize('beaversCrafting.settings.separateItems.name'),

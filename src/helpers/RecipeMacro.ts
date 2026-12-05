@@ -5,7 +5,8 @@
  *    { start(){}, requiredChosen(component){}, inputChosen(component){}, resultChosen(component){}, finish(success){} }
  * In both, result, actor and recipeData can be used.
  */
-const AsyncFunction = (async function () {}).constructor as any;
+import { compileObject } from "./UserCode.js";
+
 const PARAMS = ["result", "actor", "recipeData"];
 
 export type MacroPhase = "start" | "requiredChosen" | "inputChosen" | "resultChosen" | "finish";
@@ -16,7 +17,7 @@ export function isHandlerMacro(code: string | undefined): boolean {
     const withoutComments = code.replace(/^(\s*(\/\/[^\n]*(\n|$)|\/\*[\s\S]*?\*\/))*\s*/, "");
     if (!withoutComments.startsWith("{")) return false;
     try {
-        new AsyncFunction(...PARAMS, `return (\n${code}\n);`);
+        compileObject(PARAMS, code);
         return true;
     } catch (e) {
         // a block of statements, the old form
@@ -27,7 +28,8 @@ export function isHandlerMacro(code: string | undefined): boolean {
 /** runs one handler of the new form; does nothing for the old form or when the handler is missing */
 export async function runMacroHandler(code: string, phase: MacroPhase, context: { result, actor, recipeData }, ...args): Promise<void> {
     if (!isHandlerMacro(code)) return;
-    const handlers = await new AsyncFunction(...PARAMS, `return (\n${code}\n);`)(context.result, context.actor, context.recipeData);
+    // whether it may run is decided by the caller (Recipe.runMacro)
+    const handlers = await compileObject(PARAMS, code)(context.result, context.actor, context.recipeData);
     if (typeof handlers?.[phase] === "function") {
         await handlers[phase](...args);
     }

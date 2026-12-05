@@ -97,6 +97,8 @@ The header shows the image, the name, the kind and the folder of the recipe.
 - The folder groups the recipes in the crafting window and on the actor tab; click it to change it, e.g. `Smithing/Weapons`.
 
 The sheet follows Foundry's light and dark mode. Every section can be folded; players without edit rights see a read-only version.
+What players may change on their own recipes (a learned recipe is an item on their actor) is up to the setting
+[Player editing of recipes](#player-editing-of-recipes): by default they only read.
 
 ### Instruction
 Flavour text or instructions for the players, e.g. how long the work takes.
@@ -474,6 +476,20 @@ Hooks.once("beavers-crafting.ready", (api) => {
 The macro gets the parameters of its hook by name (for `start`: `recipe`, `actor`). A second row with the same name
 replaces the first.
 
+### Player editing of recipes
+A learned recipe is an item on the player's actor, so Foundry lets the player change it. This setting decides what
+players may change on recipes, AnyOf and Scripts:
+- **Locked** (default): players only read them.
+- **Without code**: players change their recipes (costs, results, checks, folder), not the macro; AnyOf and Scripts
+  stay read-only, they are code.
+- **Unlocked**: players change everything.
+
+Code of a recipe, an AnyOf or a Script runs on the computer of whoever crafts or opens the crafting window, also on the
+Gamemaster's. So unless the setting is *unlocked*, code runs only when it was last changed by a Gamemaster (or by the
+user it runs for), or when it is the same code as the recipe it was learned from. Code a player changed anyway (e.g.
+while the setting was unlocked) does not run for others: a warning names it, and its sheet shows **Trust this code**
+for the Gamemaster. Code from compendiums always runs.
+
 ### Create Beaver's Item Button
 Adds a button to the Item Directory to create Beaver's Crafting items (Recipe, AnyOf) directly (Foundry v12+).
 Enable **Add Beaver's Item Button** in the module settings.
@@ -586,7 +602,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-05, beavers-crafting 4.21.2, Beaver's System Interface 2.5.0): create recipes of every check
+**Tested in** (2026-12-05, beavers-crafting 4.21.3, Beaver's System Interface 2.5.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |

@@ -1,4 +1,8 @@
 <div class="flexcol script-sheet anyOf">
+{{#if needsTrust}}
+    <div class="bc-trust"><i class="fas fa-shield-halved"></i><span>{{localize "beaversCrafting.userCode.trustHint"}}</span>
+        <button type="button" class="trust-code">{{localize "beaversCrafting.userCode.trust"}}</button></div>
+{{/if}}
     <p class="hint" style="flex:0">{{localize "beaversCrafting.script.hint"}}</p>
     <textarea placeholder="{{localize "beaversCrafting.script.placeholder"}}"
               {{#unless editable}}disabled{{/unless}}

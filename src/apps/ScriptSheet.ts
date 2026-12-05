@@ -1,6 +1,7 @@
 import {Script, SCRIPT_EXAMPLE, ScriptCheckResult} from "../Script.js";
 import {getDataFrom} from "../helpers/Utility.js";
 import {createDragDrop, renderTemplate} from "../helpers/Compat.js";
+import {needsTrust, trustCode} from "../helpers/UserCode.js";
 
 /**
  * Content of the Script sheet (ScriptItemSheet): the code and a drop area to test its check with an actor.
@@ -38,12 +39,14 @@ export class ScriptSheet {
             usable: hasCheck || hasPay,
             checkActor: this.checkActor,
             checkResult,
+            needsTrust: game["user"]?.isGM && needsTrust("script", this.item),
         });
     }
 
     attach(content: HTMLElement) {
         const html = $(content);
         html.find('button.test').on("click", () => this.app.render());
+        html.find('button.trust-code').on("click", () => trustCode(this.item));
         html.find('button.example').on("click", async () => {
             const script = new Script(this.item);
             script.macro = SCRIPT_EXAMPLE;

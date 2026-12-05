@@ -9,6 +9,7 @@ import { Script } from "./Script.js";
 import { dnd5eCopyContent, getActorContentPool } from "./ContainerHandler.js";
 import { bringToFront, enrichHTML, markReplaced, renderTemplate } from "./helpers/Compat.js";
 import { chatCardView } from "./apps/ChatCard.js";
+import { UntrustedCodeError } from "./helpers/UserCode.js";
 
 export class Crafting implements CraftingData {
   uuid: string;
@@ -22,6 +23,8 @@ export class Crafting implements CraftingData {
   recipe: Recipe;
   actor;
   restore: any[];
+  /** see CraftingData.recipeUuid */
+  recipeUuid?: string;
   /** false for a blueprint the actor has not learned; a crafting restored from the actor was allowed when it started */
   mayCraft = true;
 
@@ -34,9 +37,17 @@ export class Crafting implements CraftingData {
     this.name = craftingData.name;
     this.img = craftingData.img;
     this.recipe = new Recipe("invalid", "invalid", craftingData.name, craftingData.img, craftingData.recipe);
+    this.recipeUuid = craftingData.recipeUuid;
+    // craftings from before 4.21.3 do not know their recipe: the one of that name, on the actor or in the world
+    this.recipe.codeSource = craftingData.recipeUuid ?? Crafting._recipeByName(actor, craftingData.name);
     this.result = new Result(craftingData.result, actor);
     this.restore = craftingData.restore || [];
     this.actor = actor;
+  }
+
+  static _recipeByName(actor, name: string): string | undefined {
+    const own = actor?.items?.find?.((i) => Recipe.isRecipe(i) && i.name === name);
+    return (own ?? game["items"]?.find((i) => Recipe.isRecipe(i) && i.name === name))?.uuid;
   }
 
   serialize(): CraftingData {
@@ -51,6 +62,7 @@ export class Crafting implements CraftingData {
       recipe: this.recipe.serialize(),
       isFinished: this.isFinished,
       restore: this.restore,
+      recipeUuid: this.recipeUuid,
     };
   }
 
@@ -64,6 +76,7 @@ export class Crafting implements CraftingData {
       result: Result.from(recipe, actor),
       recipe: recipe,
       restore: [],
+      recipeUuid: recipe.codeSource,
     };
     const crafting = new Crafting(craftingData, actor);
     // decided here: the crafting keeps a copy of the recipe data, not the recipe document it came from
@@ -265,8 +278,11 @@ export class Crafting implements CraftingData {
   /** an error in the recipe macro stops the crafting: it counts as failed */
   _macroError(macroResult: MacroResult<Result>) {
     if (macroResult.error !== undefined) {
-      ui.notifications?.error("Beavers Crafting | recipe Error see logs");
-      console.error("Beavers Crafting | recipe Error:", macroResult.error);
+      // code that is not trusted was announced already, see helpers/UserCode.ts
+      if (!(macroResult.error instanceof UntrustedCodeError)) {
+        ui.notifications?.error("Beavers Crafting | recipe Error see logs");
+        console.error("Beavers Crafting | recipe Error:", macroResult.error);
+      }
       this.result._hasException = true;
     }
   }

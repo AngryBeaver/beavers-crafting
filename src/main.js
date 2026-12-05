@@ -25,6 +25,9 @@ import { LearnRequests } from "./LearnRequests.js";
 import { initCraftingHooks, addBuiltinHook } from "./CraftingHooks.js";
 import { initNearbyActor } from "./NearbyActor.js";
 import { initTokenActions } from "./TokenActions.js";
+import { clearTrustCache, initRecipeEditingGuard } from "./helpers/UserCode.js";
+import { AnyOf } from "./AnyOf.js";
+import { Script } from "./Script.js";
 
 //recipes open our own sheet, whatever item type the system uses for them
 Hooks.once("init", registerRecipeItemSheet);
@@ -38,22 +41,26 @@ Hooks.on("ready", async function(){
     }
 })
 
+/**
+ * migrates the data of an old world, step by step (2 → 3 → 400). Only on the client of the active Gamemaster: the
+ * version is a world setting and the migrations update every recipe and crafting.
+ */
 async function migrate(){
-    const version = Settings.get(Settings.MAJOR_VERSION);
+    if (!game.users.activeGM?.isSelf) return;
+    let version = Settings.get(Settings.MAJOR_VERSION);
+    if (version >= 400) return;
     if(version == 2){
         await migrateDeprecateTools();
         await migrateRecipeSkillToTests();
-        Settings.set(Settings.USE_TOOL,false);
-        Settings.set(Settings.MAJOR_VERSION,3);
+        await Settings.set(Settings.MAJOR_VERSION,3);
+        version = 3;
     }
     if(version == 3){
         await migrateRecipeToOrConditions();
     }
-    if(version < 400){
-        await new Promise(resolve => setTimeout(resolve, 10000));
-        await migrateRecipeTestsToBeaversTests();
-    }
-    Settings.set(Settings.MAJOR_VERSION,400);
+    await new Promise(resolve => setTimeout(resolve, 10000));
+    await migrateRecipeTestsToBeaversTests();
+    await Settings.set(Settings.MAJOR_VERSION,400);
 }
 
 function debug(){
@@ -256,6 +263,11 @@ Hooks.once("beavers-system-interface.ready", async function(){
   Hooks.on("preDeleteItem", (item, options, userId) => {
     return Container.preDeleteItem(item, options, userId);
   });
+
+  // what players may change on recipes, AnyOf and Scripts (setting "Player editing of recipes")
+  initRecipeEditingGuard((item) => Recipe.isRecipe(item) ? "recipe" : AnyOf.isAnyOf(item) ? "anyOf" : Script.isScript(item) ? "script" : undefined);
+  // whether user code may run depends on who changed it last
+  for (const hook of ["createItem", "updateItem", "deleteItem", "updateUser"]) Hooks.on(hook, () => clearTrustCache());
 
   // learning = a recipe item lands on an actor, forgetting = it is removed
   Hooks.on("preCreateItem", (item) => RecipeKnowledge.guardLearning(item));

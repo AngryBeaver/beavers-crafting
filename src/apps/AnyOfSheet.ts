@@ -1,6 +1,7 @@
 import { AnyOf } from "../AnyOf.js";
 import { getDataFrom } from "../helpers/Utility.js";
 import { createDragDrop, renderTemplate } from "../helpers/Compat.js";
+import { needsTrust, trustCode } from "../helpers/UserCode.js";
 
 /**
  * Content of the AnyOf sheet (AnyOfItemSheet): what it matches (items / actors next to the crafter), the code and a
@@ -35,11 +36,13 @@ export class AnyOfSheet {
                 : await anyOf.executeMacro(this.checkItem);
         }
         return renderTemplate('modules/beavers-crafting/templates/anyof-sheet.hbs',
-            {anyOf, forActors, editable: this.editable, checkItem: this.checkItem, macroResult});
+            {anyOf, forActors, editable: this.editable, checkItem: this.checkItem, macroResult,
+                needsTrust: game["user"]?.isGM && needsTrust("anyOf", this.item)});
     }
 
     attach(content: HTMLElement) {
         $(content).find('button.test').on("click", () => this.app.render());
+        $(content).find('button.trust-code').on("click", () => trustCode(this.item));
         createDragDrop({
             dropSelector: ".drop-area",
             permissions: {drop: () => true},

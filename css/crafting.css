@@ -715,3 +715,23 @@ beavers-recipe
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* code a player changed last: a Gamemaster trusts it (recipe, AnyOf and Script sheets) */
+.bc-trust {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex: 0 0 auto;
+  margin: 0 0 0.5em;
+  padding: 0.4em 0.6em;
+  border: 1px solid #c9a227;
+  border-radius: 4px;
+  background: rgba(201, 162, 39, 0.15);
+}
+.bc-trust span {
+  flex: 1;
+}
+.bc-trust button {
+  flex: 0 0 auto;
+  width: auto;
+}

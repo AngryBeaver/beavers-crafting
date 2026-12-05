@@ -1,6 +1,6 @@
 import {Settings} from "./Settings.js";
+import {assertTrustedCode, compileObject, logCodeError} from "./helpers/UserCode.js";
 
-const AsyncFunction = (async function () {}).constructor as any;
 const PARAMS = ["actor", "recipe"];
 
 export const SCRIPT_EXAMPLE = `// available: actor (who crafts), recipe (the recipe)
@@ -48,7 +48,8 @@ export class Script {
 
     /** the handlers of the code; it is compiled and the object is created, no handler runs */
     async handlers(actor?, recipe?): Promise<{ [key: string]: any }> {
-        const fn = new AsyncFunction(...PARAMS, `return (\n${this.macro}\n);`);
+        assertTrustedCode("script", this.uuid, this.macro, this.name);
+        const fn = compileObject(PARAMS, this.macro);
         const handlers = await fn(actor, recipe);
         return handlers && typeof handlers === "object" ? handlers : {};
     }
@@ -90,7 +91,7 @@ export class Script {
             }
             return {ok: false, reason: typeof value === "string" && value ? value : this.name};
         } catch (e) {
-            console.error(`Beavers Crafting | script "${this.name}":`, e);
+            logCodeError(`script "${this.name}"`, e);
             return {ok: false, reason: e?.message || this.name};
         }
     }

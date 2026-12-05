@@ -246,10 +246,15 @@
 
     {{#> brs-section id="macro" icon="fa-code" label=(localize "beaversCrafting.recipeSheet.macro") folded=folded.macro summary=macroSummary}}
         <div class="brs-code">
+            {{#if needsTrust}}
+                <div class="bc-trust"><i class="fas fa-shield-halved"></i><span>{{localize "beaversCrafting.userCode.trustHint"}}</span>
+                    <button type="button" class="trust-code">{{localize "beaversCrafting.userCode.trust"}}</button></div>
+            {{/if}}
             <div class="hd"><i class="fa-regular fa-circle-info"></i>{{localize "beaversCrafting.recipeSheet.macroHint"}} <code>result</code><code>actor</code><code>recipeData</code>
-                {{#if (and editable (not macro))}}<button type="button" class="brs-hbtn macro-example"><i class="fa-regular fa-wand-magic-sparkles"></i>{{localize "beaversCrafting.recipeSheet.insertExample"}}</button>{{/if}}</div>
-            <textarea spellcheck="false" name="flags.beavers-crafting.recipe.macro" {{#unless editable}}readonly{{/unless}}
+                {{#if (and codeEditable (not macro))}}<button type="button" class="brs-hbtn macro-example"><i class="fa-regular fa-wand-magic-sparkles"></i>{{localize "beaversCrafting.recipeSheet.insertExample"}}</button>{{/if}}</div>
+            <textarea spellcheck="false" name="flags.beavers-crafting.recipe.macro" {{#unless codeEditable}}readonly{{/unless}}
                       placeholder="{{macroExample}}">{{macro}}</textarea>
+            {{#if (and editable (not codeEditable))}}<div class="hd"><i class="fa-regular fa-lock"></i>{{localize "beaversCrafting.userCode.readOnlyCode"}}</div>{{/if}}
         </div>
     {{/brs-section}}
 </div>

@@ -39,6 +39,8 @@ interface CraftingData {
     endAt: number,
     result: ResultData
     recipe: RecipeData
+    /** the recipe item the crafting was started from: its macro may run when that item has the same, trusted code */
+    recipeUuid?: string,
     isFinished?:boolean,
     restore: any[]
 }

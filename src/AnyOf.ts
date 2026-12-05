@@ -1,5 +1,6 @@
 import {Settings} from "./Settings.js";
 import {RecipeCompendium} from "./apps/RecipeCompendium.js";
+import {assertTrustedCode, compileFunction, logCodeError} from "./helpers/UserCode.js";
 
 /** what an AnyOf matches: items of the actor (default) or actors whose tokens are next to the crafter */
 export type AnyOfTarget = "items" | "actors";
@@ -75,17 +76,16 @@ export class AnyOf {
     }
 
     async executeMacro(item): Promise<MacroResult<boolean>> {
-        const AsyncFunction = (async function () {}).constructor;
         const result = {
             value:false,
             error: undefined
         }
         try {
-            // @ts-ignore
-            const fn = new AsyncFunction("item", this.macro);
+            assertTrustedCode("anyOf", this.uuid, this.macro, this.name);
+            const fn = compileFunction(["item"], this.macro);
             result.value = await fn(item);
         } catch (err) {
-            console.error("Beavers Crafting | AnyOf " + this.name + ":", err);
+            logCodeError("AnyOf " + this.name, err);
             result.error = err;
         }
         return result;
@@ -93,14 +93,13 @@ export class AnyOf {
 
     /** target "actors": the macro gets the actor, its token (document, may be undefined) and the crafting actor */
     async executeActorMacro(actor, token?, crafter?): Promise<MacroResult<boolean>> {
-        const AsyncFunction = (async function () {}).constructor;
         const result: MacroResult<boolean> = {value: false, error: undefined};
         try {
-            // @ts-ignore
-            const fn = new AsyncFunction("actor", "token", "crafter", this.macro);
+            assertTrustedCode("anyOf", this.uuid, this.macro, this.name);
+            const fn = compileFunction(["actor", "token", "crafter"], this.macro);
             result.value = !!await fn(actor, token, crafter);
         } catch (err) {
-            console.error("Beavers Crafting | AnyOf " + this.name + ":", err);
+            logCodeError("AnyOf " + this.name, err);
             result.error = err;
         }
         return result;

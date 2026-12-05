@@ -7,6 +7,7 @@ import { actorComponent, isActorComponent } from "../NearbyActor.js";
 import { createDragDrop, markReplaced, renderTemplate } from "../helpers/Compat.js";
 import { MAX_PIPS } from "../helpers/Progress.js";
 import { CraftingApp } from "./CraftingApp.js";
+import { mayEditCode, needsTrust, trustCode } from "../helpers/UserCode.js";
 
 const COINS = "icons/commodities/currency/coins-assorted-mix-copper-silver-gold.webp";
 /** icons of the known test types, others get a d20 */
@@ -315,6 +316,8 @@ export class RecipeSheet {
     const macroLines = recipe.macro ? recipe.macro.split("\n").length : 0;
     return {
       editable: this.editable,
+      codeEditable: this.editable && mayEditCode(),
+      needsTrust: game["user"]?.isGM && needsTrust("recipe", this.item),
       name: this.item.name,
       img: this.item.img,
       typeLabel: game["i18n"].localize(CONFIG.Item.typeLabels?.[this.item.type] || this.item.type),
@@ -529,6 +532,7 @@ export class RecipeSheet {
   }
 
   handleMainEvents() {
+    this.recipeElement.find(".trust-code").on("click", () => trustCode(this.item));
     if (!this.editable) {
       this.recipeElement.find(".open-sheet").on("click", e => this._openSheet(e));
       return;

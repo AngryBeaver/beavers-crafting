@@ -4,6 +4,7 @@ import {Result} from "./Result.js";
 import { recipeSkillToTests, recipeTestsToBeaversTests } from "./migration.js";
 import { markReplaced } from "./helpers/Compat.js";
 import { isHandlerMacro, MacroPhase, runMacroHandler } from "./helpers/RecipeMacro.js";
+import { assertTrustedCode, compileFunction, logCodeError } from "./helpers/UserCode.js";
 
 /** the icon of each kind: the recipe sheet's kind select and the crafting window */
 export const RECIPE_KIND_ICONS: { [kind in RecipeKind]: string } = {
@@ -49,6 +50,8 @@ export class Recipe implements RecipeData {
     tool?: string;
 
     macro: string
+    /** see codeSource; not part of the recipe data */
+    _codeSource?: string;
     folder?: string;
     instruction?: string;
     kind: RecipeKind;
@@ -75,7 +78,18 @@ export class Recipe implements RecipeData {
 
     static clone(recipe: Recipe): Recipe {
         const data = recipe.serialize();
-        return new Recipe(recipe.uuid, recipe.id, recipe.name, recipe.img, data);
+        const clone = new Recipe(recipe.uuid, recipe.id, recipe.name, recipe.img, data);
+        clone._codeSource = recipe._codeSource;
+        return clone;
+    }
+
+    /** the recipe item its macro comes from, to decide whether the macro may run (see helpers/UserCode.ts) */
+    get codeSource(): string | undefined {
+        return this._codeSource ?? (this.uuid && this.uuid !== "invalid" ? this.uuid : undefined);
+    }
+
+    set codeSource(uuid: string | undefined) {
+        this._codeSource = uuid;
     }
 
     constructor(uuid, id, name, img, data: RecipeData) {
@@ -323,9 +337,10 @@ export class Recipe implements RecipeData {
             value: result
         }
         try {
+            assertTrustedCode("recipe", this.codeSource, this.macro, this.name);
             await runMacroHandler(this.macro, phase, {result, actor, recipeData: this}, ...args);
         } catch (err) {
-            console.error(`Beavers Crafting | recipe macro ${phase}:`, err);
+            logCodeError(`recipe macro ${phase}`, err);
             macroResult.error = err;
         }
         return macroResult;
@@ -342,13 +357,12 @@ export class Recipe implements RecipeData {
             return this.runMacro("start", result, actor);
         }
 
-        const AsyncFunction = (async function () { }).constructor;
         try {
-            // @ts-ignore
-            const fn = new AsyncFunction("result", "actor", "recipeData", this.macro);
+            assertTrustedCode("recipe", this.codeSource, this.macro, this.name);
+            const fn = compileFunction(["result", "actor", "recipeData"], this.macro);
             macroResult.value = await fn(result, actor, recipeData);
         } catch (err) {
-            console.error("Beavers Crafting | recipe macro:", err);
+            logCodeError("recipe macro", err);
             macroResult.error = err;
         }
         return macroResult;
