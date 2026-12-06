@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindOf, recipeFromLegacy } from "../../src/core/legacy.js";
+import { kindOf, recipeFromLegacy, setLegacyLookup } from "../../src/core/legacy.js";
 
 const item = (name: string, quantity = 1, type = "Item") => ({ id: name, uuid: `Item.${name}`, type, name, img: "", quantity });
 
@@ -50,5 +50,38 @@ describe("recipeFromLegacy", () => {
     expect(kindOf({ type: "item", flags: { "beavers-crafting": { subtype: "money" } } })).toBe("money");
     expect(kindOf({ type: "Item" })).toBe("item");
     expect(kindOf({ type: "item" })).toBe("item");
+  });
+});
+
+describe("recipeFromLegacy: data before 4.0 (versions 2 and 3)", () => {
+  it("attendants / ingredients / results: each component its own slot", () => {
+    const r = recipeFromLegacy({ attendants: { a: item("Hammer") }, ingredients: { x: item("Ore", 2), y: item("Coal") }, results: { z: item("Sword") } });
+    expect(r.requires.map((s) => s.options.map((o) => o.name))).toEqual([["Hammer"]]);
+    expect(r.costs.map((s) => [s.id, s.options.map((o) => `${o.qty} ${o.name}`)])).toEqual([["1", ["2 Ore"]], ["2", ["1 Coal"]]]);
+    expect(r.results[0].options[0].name).toBe("Sword");
+  });
+  it("tests: skill, ability, hit, tool as the BSA tests", () => {
+    const r = recipeFromLegacy({
+      tests: { fails: 2, consume: true, ands: { 1: { hits: 1, ors: {
+        1: { type: "skill", uuid: "arc", check: 12 }, 2: { type: "ability", uuid: "str", check: 10 },
+        3: { type: "hit", uuid: "Step" }, 4: { type: "tool", uuid: "Item.saw", check: 8 },
+      } } } },
+    });
+    expect(r.checks).toEqual({ fails: 2, failsInARow: false, steps: [{ hits: 1, options: [
+      { type: "SkillTest", data: { dc: 12, skill: "arc" } }, { type: "AbilityTest", data: { dc: 10, ability: "str" } },
+      { type: "IncrementStep", data: { name: "Step" } }, { type: "ToolTest", data: { dc: 8, tool: "Item.saw" } },
+    ] }] });
+    expect(r.consumeOnFail).toBe(true);
+    expect(r.legacy).toBeUndefined();
+  });
+  it("skill: one check; ability-xyz an ability check", () => {
+    expect(recipeFromLegacy({ skill: { name: "arc-x", dc: 9 } }).checks?.steps[0].options).toEqual([{ type: "SkillTest", data: { dc: 9, skill: "arc" } }]);
+    expect(recipeFromLegacy({ skill: { name: "ability-dex", dc: 7 } }).checks?.steps[0].options).toEqual([{ type: "AbilityTest", data: { dc: 7, ability: "dex" } }]);
+  });
+  it("tool: the item is a requirement (found by the Foundry layer)", () => {
+    setLegacyLookup((uuid) => (uuid === "Item.saw" ? { name: "Saw", img: "saw.png" } : undefined));
+    const r = recipeFromLegacy({ tool: "Item.saw", required: { g: { h: item("Hammer") } } });
+    expect(r.requires.map((s) => s.options[0])).toMatchObject([{ name: "Hammer" }, { kind: "item", ref: "Item.saw", name: "Saw", qty: 1 }]);
+    setLegacyLookup(() => undefined);
   });
 });

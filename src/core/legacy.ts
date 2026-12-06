@@ -2,6 +2,9 @@
  * 4.x recipe data → 5.0 recipe. Used by migrateData (step 2) and by everything that reads old recipes until then.
  * Old: input / required / output as group → key → component; type "Item" / "item" (+ subtype money) / "AnyOf" /
  * "Script" / "Actor" / "RollTable" / "Macro" / "Currency"; currency on the recipe; beaversTests with consume.
+ * Older still (data version 2 and 3, before 4.0 migrated them in the world): attendants / ingredients / results as
+ * key → component, tests (skill, ability, hit, tool), skill { name, dc }, tool (an item uuid). They are converted here
+ * as well, so no world migration is needed.
  */
 import { newId, type CheckPlan, type Ingredient, type Recipe, type Slot } from "./model.js";
 
@@ -43,6 +46,54 @@ export function ingredientFromComponent(component: any): Ingredient {
   return ing;
 }
 
+/** what the Foundry layer finds for a uuid (the item of an old "tool"): its component; the core itself has no documents */
+let lookup: (uuid: string) => any = () => undefined;
+export function setLegacyLookup(fn: (uuid: string) => any) {
+  lookup = fn;
+}
+
+/** data version 2: key → component, each its own group (as Recipe 4.x read it) */
+function groupsOfMap(map: any): any | undefined {
+  const keys = Object.keys(map ?? {});
+  if (keys.length === 0) return undefined;
+  return Object.fromEntries(keys.map((key, i) => [String(i + 1), { key: map[key] }]));
+}
+
+const OLD_TEST: Record<string, (or: any) => { type: string; data: Record<string, any> }> = {
+  skill: (or) => ({ type: "SkillTest", data: { dc: or.check, skill: or.uuid } }),
+  ability: (or) => ({ type: "AbilityTest", data: { dc: or.check, ability: or.uuid } }),
+  hit: (or) => ({ type: "IncrementStep", data: { name: or.uuid } }),
+  tool: (or) => ({ type: "ToolTest", data: { dc: or.check, tool: or.uuid } }),
+};
+
+/** data version 3 "tests" (and version 2 "skill") as beaversTests */
+export function beaversTestsOf(data: any): any {
+  if (data?.beaversTests) return data.beaversTests;
+  let tests = data?.tests;
+  if (!tests && data?.skill?.name) {
+    const [name, ability] = String(data.skill.name).split("-");
+    const or = name === "ability" ? { type: "ability", uuid: ability, check: data.skill.dc } : { type: "skill", uuid: name, check: data.skill.dc };
+    tests = { fails: 1, consume: true, ands: { 1: { hits: 1, ors: { 1: or } } } };
+  }
+  if (!tests?.ands) return undefined;
+  const ands: Record<string, any> = {};
+  for (const [key, and] of Object.entries(tests.ands as Record<string, any>)) {
+    const ors: Record<string, any> = {};
+    for (const [orKey, or] of Object.entries((and?.ors ?? {}) as Record<string, any>)) {
+      const convert = OLD_TEST[or?.type];
+      ors[orKey] = convert ? convert(or) : or;
+    }
+    ands[key] = { hits: and?.hits, ors };
+  }
+  return { ands, consume: tests.consume, fails: tests.fails };
+}
+
+/** data version 2 "tool": the item is a requirement */
+export function toolComponent(uuid: string): any {
+  const found = lookup(uuid);
+  return { type: "Item", uuid, id: uuid.split(".").pop(), quantity: 1, name: "", img: "", ...found };
+}
+
 function slots(groups: any): Slot[] {
   return Object.entries(groups ?? {}).map(([group, options]) => ({
     id: group,
@@ -68,7 +119,11 @@ export function checkPlanFromLegacy(tests: any): CheckPlan | undefined {
 
 /** the old recipe data (flags.beavers-crafting.recipe, or RecipeData) with name and img of the item */
 export function recipeFromLegacy(data: any, name = data?.name ?? "", img = data?.img ?? ""): Recipe {
-  const costs = slots(data?.input);
+  const requiredGroups = groupsOfMap(data?.attendants) ?? { ...(data?.required ?? {}) };
+  if (typeof data?.tool === "string" && data.tool) {
+    requiredGroups[`tool${Object.keys(requiredGroups).length + 1}`] = { [data.tool]: toolComponent(data.tool) };
+  }
+  const costs = slots(groupsOfMap(data?.ingredients) ?? data?.input);
   if (data?.currency?.name && Number(data.currency.value)) {
     // the recipe currency is an ordinary money cost; marked so the compatibility view finds it again
     costs.push({
@@ -87,8 +142,9 @@ export function recipeFromLegacy(data: any, name = data?.name ?? "", img = data?
   }
   const {
     input, output, required, currency, beaversTests, macro, folder, instruction, kind, activation, timeToCraft,
-    tests, skill, tool, ...rest
+    tests, skill, tool, attendants, ingredients, results, ...rest
   } = data ?? {};
+  const checks = beaversTestsOf(data);
   return {
     version: 5,
     name,
@@ -98,11 +154,11 @@ export function recipeFromLegacy(data: any, name = data?.name ?? "", img = data?
     instruction: instruction || undefined,
     activation: Array.isArray(activation) ? [...activation] : [],
     time: timeToCraft === "instantly" || timeToCraft === "interaction" ? timeToCraft : undefined,
-    requires: slots(required),
+    requires: slots(requiredGroups),
     costs,
-    results: slots(output),
-    checks: checkPlanFromLegacy(beaversTests),
-    consumeOnFail: !!beaversTests?.consume,
+    results: slots(groupsOfMap(results) ?? output),
+    checks: checkPlanFromLegacy(checks),
+    consumeOnFail: !!checks?.consume,
     code: macro || undefined,
     legacy: Object.keys(rest).length ? rest : undefined,
   };

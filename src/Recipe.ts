@@ -1,7 +1,7 @@
 import {Settings} from "./Settings.js";
 import {sanitizeUuid} from "./helpers/Utility.js";
 import {Result} from "./Result.js";
-import { recipeSkillToTests, recipeTestsToBeaversTests } from "./migration.js";
+import { beaversTestsOf, toolComponent } from "./core/legacy.js";
 import { markReplaced } from "./helpers/Compat.js";
 import { isHandlerMacro, MacroPhase, runMacroHandler } from "./helpers/RecipeMacro.js";
 import { assertTrustedCode, compileFunction, logCodeError, trustDerivedCode } from "./helpers/UserCode.js";
@@ -130,11 +130,14 @@ export class Recipe implements RecipeData {
         this.required = migrate(data.attendants || {}) || deserializeComponents(data.required || {});
         this.input = migrate(data.ingredients || {}) || deserializeComponents(data.input || {});
         this.output = migrate(data.results || {}) || deserializeComponents(data.output || {});
-        this.tests = data.tests;
-        this.beaversTests = data.beaversTests;
+        // older data (tests, skill: data version 2 and 3) is read as beaversTests, see core/legacy.ts
+        this.beaversTests = beaversTestsOf(data);
         //own copy: a crafting may change it (macros) without touching the recipe it came from
         this.currency = data.currency ? {...data.currency} : undefined;
-        this.tool = data.tool;
+        // data version 2: the tool is a requirement
+        if (typeof data.tool === "string" && data.tool) {
+            this.required[`tool${Object.keys(this.required).length + 1}`] = {[data.tool]: beaversSystemInterface.componentCreate(toolComponent(data.tool))};
+        }
         this.macro = data.macro || "";
         this.folder = data.folder;
         this.instruction = data.instruction;
@@ -142,7 +145,6 @@ export class Recipe implements RecipeData {
         this.activation = (Array.isArray(data.activation) ? data.activation : Object.values(data.activation || {}))
             .filter((a: any): a is ActivationType => a in ACTIVATION_ICONS);
         this.timeToCraft = data.timeToCraft && data.timeToCraft in TIME_TO_CRAFT_ICONS ? data.timeToCraft : undefined;
-        recipeTestsToBeaversTests(this)
     }
 
     /** the ways it is started: what is set, the crafting window when nothing is */

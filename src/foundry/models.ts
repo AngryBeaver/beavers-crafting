@@ -6,11 +6,26 @@
  * Foundry's migrateDataSafe ignores what migrateData returns, so the conversion replaces the source in place.
  */
 import type { Crafting, Recipe } from "../core/model.js";
-import { recipeFromLegacy } from "../core/legacy.js";
+import { recipeFromLegacy, setLegacyLookup } from "../core/legacy.js";
 import { craftingFromLegacy, isLegacyCrafting } from "../core/legacyCrafting.js";
 import { Settings } from "../Settings.js";
 
 const NS = Settings.NAMESPACE;
+
+/** the item of an old "tool" (data version 2): its component, found without waiting (world items, compendium index) */
+setLegacyLookup((uuid) => {
+  try {
+    const doc = (globalThis as any).fromUuidSync?.(uuid);
+    if (!doc) return undefined;
+    try {
+      return { ...beaversSystemInterface.componentFromEntity(doc), quantity: 1 };
+    } catch {
+      return { name: doc.name ?? "", img: doc.img ?? "" };
+    }
+  } catch {
+    return undefined;
+  }
+});
 
 /** 4.x recipe data: sections input / required / output, no version */
 export function isLegacyRecipe(data: any): boolean {
