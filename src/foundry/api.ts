@@ -10,7 +10,6 @@ import { craftingFromLegacy } from "../core/legacyCrafting.js";
 import { foundryPorts } from "./ports.js";
 import { craftingOf, craftingsOf, recipeOfData, recipeOfItem } from "./models.js";
 import { Settings } from "../Settings.js";
-import { trustStoredCode } from "../helpers/UserCode.js";
 import { Recipe as LegacyRecipe } from "../Recipe.js";
 import { RecipeKnowledge } from "../RecipeKnowledge.js";
 import type { Recipe } from "../core/model.js";
@@ -93,8 +92,6 @@ export const v5 = {
     const actor: any = await fromUuid(actorUuid);
     const data = craftingOf(actor, craftingId.replace(/\./g, "-"));
     if (!data) throw new Error(`Beavers Crafting | no crafting ${craftingId}`);
-    // old code that rewrote its macro (4.21.5): runs for the player who stored the crafting
-    trustStoredCode(data.recipeUuid, data.recipe.code ?? "", actor);
     return { outcome: await new Machine(foundryPorts()).rollCheck(data), crafting: data };
   },
 };

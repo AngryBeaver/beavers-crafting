@@ -507,15 +507,17 @@ players may change on recipes, AnyOf and Scripts:
   stay read-only, they are code.
 - **Unlocked**: players change everything.
 
-Code of a recipe, an AnyOf or a Script runs on the computer of whoever crafts or opens the crafting window, also on the
-Gamemaster's. So unless the setting is *unlocked*, code runs only when it was last changed by a Gamemaster (or by the
-user it runs for), or when it is the same code as the recipe it was learned from. Code a player changed anyway (e.g.
-while the setting was unlocked) does not run for others: a warning names it, and its sheet shows **Trust this code**
-for the Gamemaster. Code from compendiums always runs.
+The setting is a standard for players, not a protection: the sheets follow it, but a player can always change their
+own items from the console.
 
-A recipe macro may rewrite the macro of its own crafting (beavers-looting does). What trusted code writes is trusted.
-A crafting stored *by interaction* keeps its rewritten macro: it runs for the player who started it, also after a
-reload, but not on the Gamemaster's or another player's computer (a player could have changed it on the actor).
+The protection is for the Gamemaster: code of a recipe, an AnyOf, a Script or a Macro result runs on the computer of
+whoever crafts, also on the Gamemaster's, and Gamemaster modules may show secrets. So on a Gamemaster's computer code
+runs only when it comes from a compendium, was last changed by a Gamemaster, or is the same code as the recipe it was
+learned from, whatever the setting. Code a player changed does not run there: a warning names it, and its sheet shows
+**Trust this code** for the Gamemaster. On a player's computer everything runs.
+
+A recipe macro may rewrite the macro of its own crafting (beavers-looting does). What trusted code writes is trusted in
+that session; after a reload a Gamemaster's computer does not run it (a player could have changed it on the actor).
 
 ### Code on the 4.x API
 Lists the recipes (world, actors, compendiums) and crafting hooks whose code still uses the API of 4.x. It works until

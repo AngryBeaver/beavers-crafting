@@ -28,6 +28,14 @@ Recipes, craftings and code of 4.x keep working; code written for 4.x until 6.0.
 - Code of 4.x (`result`, `recipeData`, `requiredChosen` / `inputChosen` / `resultChosen`, a plain macro body) works
   through a compatibility view until 6.0, with a warning once per recipe. New setting **Code on the 4.x API** lists it.
 
+### Security
+- Code a player wrote never runs on a Gamemaster's computer: recipe code, AnyOf, Scripts and now also Macro results.
+  That is checked only on the Gamemaster's computer; on a player's computer everything runs (what a player can do there
+  they can do from the console anyway).
+- "Player editing of recipes" is a standard for players (what the sheets let them change), not a protection: the
+  refusal of changes made from the console is gone, and **Unlocked** no longer lets player code run on the Gamemaster's
+  computer. A Gamemaster trusts such code on its sheet.
+
 ### For module authors
 - `game["beavers-crafting"].v5`: `craft`, `plan`, `evaluate`, `previewOf`, `statusOf`, `rollCheck`, `legacyReport`.
 - `game["beavers-crafting"].Crafting` stays as a facade over 5.0 until 6.0 (`from(…).craft()`, `fromRecipe`,

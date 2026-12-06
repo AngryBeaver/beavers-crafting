@@ -8,7 +8,7 @@
  * carried back when the code is done. Removed in 6.0.
  *
  * Trust (design 10): code runs when it is the trusted code of the recipe item. Old code that rewrites the macro of
- * its crafting (beavers-looting) keeps the rule of 4.21.5 (trustDerivedCode / trustStoredCode).
+ * its crafting (beavers-looting): what trusted code wrote is trusted in this session (trustDerivedCode).
  */
 import type { Ctx } from "../core/ctx.js";
 import type { Code, CodeMoment } from "../core/ports.js";

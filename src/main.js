@@ -21,9 +21,7 @@ import { initCraftingHooks, addBuiltinHook } from "./CraftingHooks.js";
 import { initNearbyActor } from "./NearbyActor.js";
 import { initTokenActions } from "./TokenActions.js";
 import { LegacyReportApp } from "./foundry/report.js";
-import { clearTrustCache, initRecipeEditingGuard } from "./helpers/UserCode.js";
-import { AnyOf } from "./AnyOf.js";
-import { Script } from "./Script.js";
+import { clearTrustCache } from "./helpers/UserCode.js";
 
 //recipes open our own sheet, whatever item type the system uses for them
 Hooks.once("init", registerRecipeItemSheet);
@@ -242,8 +240,6 @@ Hooks.once("beavers-system-interface.ready", async function(){
     return Container.preDeleteItem(item, options, userId);
   });
 
-  // what players may change on recipes, AnyOf and Scripts (setting "Player editing of recipes")
-  initRecipeEditingGuard((item) => Recipe.isRecipe(item) ? "recipe" : AnyOf.isAnyOf(item) ? "anyOf" : Script.isScript(item) ? "script" : undefined);
   // whether user code may run depends on who changed it last
   for (const hook of ["createItem", "updateItem", "deleteItem", "updateUser"]) Hooks.on(hook, () => clearTrustCache());
 

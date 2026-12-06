@@ -4,14 +4,16 @@ import { Settings } from "../Settings.js";
  * Code written by users: the recipe macro (old and new form), the code of AnyOf and of Script items.
  * Every piece of it is compiled here, and here is decided whether it may run.
  *
- * Who may edit (setting "Player editing of recipes", Settings.RECIPE_EDITING):
+ * Behaviour (setting "Player editing of recipes", Settings.RECIPE_EDITING): what the sheets let players change.
  * - locked (default): players only read recipes, AnyOf and Scripts
  * - data: players may change their recipes (costs, results, checks), not code
- * - unlocked: players may change everything, their code runs for everyone
+ * - unlocked: players may change everything, code too
+ * It is a standard for honest players, not a protection: a player can always change their items from the console.
  *
- * The sheets and the preUpdateItem guard run on the player's client, a player can get around them. So unless the
- * setting is "unlocked", code only runs when it is trusted (see isTrustedCode): written by a Gamemaster or by the
- * user it runs for, judged by `_stats.lastModifiedBy`, which the server sets.
+ * Protection (isTrustedCode): code a player could have written never runs on a Gamemaster's client, whatever the
+ * setting. A Gamemaster's client runs only code from a compendium, code last changed by a Gamemaster (judged by
+ * `_stats.lastModifiedBy`, which the server sets) or a copy of such code. On a player's client everything runs: what a
+ * player could do there they can do from the console anyway.
  */
 
 export type RecipeEditing = "locked" | "data" | "unlocked";
@@ -84,13 +86,14 @@ export function assertTrustedCode(kind: CodeKind, uuid: string | undefined, code
 }
 
 /**
- * The code may run on this client when the setting is "unlocked", or the item it comes from has exactly this code and
- * - was last changed by a Gamemaster or by the current user, or
+ * The code may run on this client when this is not a Gamemaster's client, or the item it comes from has exactly this
+ * code and
+ * - was last changed by a Gamemaster, or
  * - is in a compendium, or
  * - is a copy (a learned recipe) whose source item has this same code and is trusted itself.
  */
 export function isTrustedCode(kind: CodeKind, uuid: string | undefined, code: string): boolean {
-    if (!code || recipeEditing() === "unlocked") return true;
+    if (!code || !game["user"]?.isGM) return true;
     if (!uuid) return false;
     if (kind === "recipe" && derived.has(`${uuid}\n${code}`)) return true;
     const key = `${kind}\n${uuid}\n${code}`;
@@ -127,12 +130,12 @@ function _isTrusted(kind: CodeKind, uuid: string, code: string, depth: number): 
 }
 
 /**
- * A Macro document (a result of kind "macro") runs on the client that gives the results, also the Gamemaster's. Its
- * uuid comes from the recipe or the stored crafting on the actor, which a player can write: it runs when the setting is
- * "unlocked", the Macro is in a compendium, or it was last changed by a Gamemaster or by the current user.
+ * A Macro document (a result of kind "macro"): its uuid comes from the recipe or the stored crafting on the actor,
+ * which a player can write. On a Gamemaster's client it runs when it is in a compendium or was last changed by a
+ * Gamemaster.
  */
 export function isTrustedMacro(macro): boolean {
-    if (!macro || recipeEditing() === "unlocked") return true;
+    if (!macro || !game["user"]?.isGM) return true;
     if (macro.pack || String(macro.uuid ?? "").startsWith("Compendium.")) return true;
     return isTrustedAuthor(macro._stats?.lastModifiedBy);
 }
@@ -164,24 +167,9 @@ export function trustDerivedCode(uuid: string | undefined, before: string, after
     derived.add(`${uuid}\n${after}`);
 }
 
-/**
- * A crafting stored on an actor and resumed later (time to craft "by interaction", after a reload) keeps the rewritten
- * macro. It runs on the client of the player who stored the crafting: code a player could have written runs only on
- * that player's own client, never on the client of a Gamemaster or of another player.
- * actor: the actor the crafting is stored on (an unlinked token keeps it on its token document)
- */
-export function trustStoredCode(uuid: string | undefined, code: string, actor) {
-    if (!uuid || !code || isTrustedCode("recipe", uuid, code)) return;
-    const user = game["user"];
-    if (!user || user.isGM) return;
-    const stats = actor?.isToken ? actor.token?._stats : actor?._stats;
-    if (stats?.lastModifiedBy === user.id) derived.add(`${uuid}\n${code}`);
-}
-
 /** null: a document from before Foundry 12 that was not changed since, it can not tell */
 function isTrustedAuthor(userId: string | null | undefined): boolean {
     if (userId == null) return true;
-    if (userId === game["user"]?.id) return true;
     return !!game["users"]?.get(userId)?.isGM;
 }
 
@@ -198,55 +186,13 @@ export function recipeCodeOf(recipe): string {
 /** for the sheets of a Gamemaster: the code of this item would not run, "Trust this code" fixes it */
 export function needsTrust(kind: CodeKind, doc): boolean {
     const code = codeOf(kind, doc);
-    return !!code && recipeEditing() !== "unlocked" && !isTrustedCode(kind, doc.uuid, code);
+    return !!code && !isTrustedCode(kind, doc.uuid, code);
 }
 
 /** a Gamemaster trusts the code as it is: a small change makes them the last one who changed it */
 export async function trustCode(doc) {
     await doc.update({[`flags.${NS}.codeTrustedAt`]: Date.now()});
     warned.delete(doc.uuid);
-}
-
-/* ---------- guard: refuse what a player may not change ---------- */
-
-/**
- * preCreateItem / preUpdateItem on the client that makes the change: a clear message instead of a silent change.
- * kindOf tells recipe / AnyOf / Script items apart (they live in other modules of this one).
- */
-export function initRecipeEditingGuard(kindOf: (item) => CodeKind | undefined) {
-    Hooks.on("preUpdateItem", (item, changes, options, userId): false | void => {
-        if (userId !== game["user"]?.id || game["user"]?.isGM) return;
-        const kind = kindOf(item);
-        if (!kind) return;
-        const flat = Object.keys(foundry.utils.flattenObject(changes)).filter(k => k.startsWith(`flags.${NS}`) || k.startsWith(`flags.-=${NS}`));
-        if (flat.length === 0) return;
-        const editing = recipeEditing();
-        if (editing === "unlocked") return;
-        if (editing === "locked" || kind !== "recipe") return refuse(item);
-        // "data": everything but the code of the recipe
-        if (newRecipeMacro(item, changes) !== codeOf("recipe", item)) return refuse(item);
-    });
-    Hooks.on("preCreateItem", (item, data, options, userId): false | void => {
-        if (userId !== game["user"]?.id || game["user"]?.isGM) return;
-        const kind = kindOf(item);
-        if (!kind || recipeEditing() === "unlocked") return;
-        // a recipe on an actor is learned (button, drop, request): allowed, its code runs only when it is trusted
-        if (kind === "recipe" && item.parent instanceof Actor) return;
-        if (kind === "recipe" && recipeEditing() === "data" && !codeOf("recipe", item)) return;
-        return refuse(item);
-    });
-}
-
-function refuse(item): false {
-    ui.notifications?.warn(game["i18n"].format("beaversCrafting.userCode.refused", {name: item.name}));
-    return false;
-}
-
-/** the recipe macro after the update; Foundry merges it (replacements "==" / ForcedReplacement, deletions "-=") */
-function newRecipeMacro(item, changes): string {
-    const after = foundry.utils.mergeObject(item.toObject(), foundry.utils.deepClone(changes),
-        {inplace: false, performDeletions: true, applyOperators: true} as any);
-    return recipeCodeOf(foundry.utils.getProperty(after, `flags.${NS}.recipe`));
 }
 
 /** logs an error of user code; code that was not run because it is not trusted was already announced */
