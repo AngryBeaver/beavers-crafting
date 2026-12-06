@@ -1,18 +1,18 @@
-import { isActorComponent, tokenCandidate } from "../NearbyActor.js";
-import { getActorContentPool } from "../ContainerHandler.js";
-import {FilterType, RecipeCompendium} from "./RecipeCompendium.js";
-import {Crafting, getCurrencyComponent} from "../Crafting.js";
-import {getDataFrom, sanitizeUuid} from "../helpers/Utility.js";
-import {Settings} from "../Settings.js";
-import {AnyOf} from "../AnyOf.js";
-import {Recipe, RECIPE_KIND_ICONS} from "../Recipe.js";
-import {ComponentResults, Result} from "../Result.js";
-import {TestHandler} from "../TestHandler.js";
+import { FilterType, RecipeCompendium } from "./RecipeCompendium.js";
+import { getCurrencyComponent } from "../Crafting.js";
+import { getDataFrom } from "../helpers/Utility.js";
+import { Settings } from "../Settings.js";
+import { AnyOf } from "../AnyOf.js";
+import { Recipe, RECIPE_KIND_ICONS } from "../Recipe.js";
 import { sortByFolder } from "../helpers/Folder.js";
 import { createDragDrop, renderTemplate } from "../helpers/Compat.js";
-import { isHandlerMacro } from "../helpers/RecipeMacro.js";
 import { RecipeKnowledge } from "../RecipeKnowledge.js";
 import { LearnRequests } from "../LearnRequests.js";
+import { copy, type Ingredient, type Recipe as RecipeV5, type Section } from "../core/model.js";
+import { choiceKey, type Plan } from "../core/plan.js";
+import type { Evaluation, EvaluationLine } from "../core/evaluate.js";
+import { foundryPorts } from "../foundry/ports.js";
+import { previewOf, recipeOfLegacy, SECTION_TYPE, statusOf, TYPE_SECTION } from "../foundry/catalog.js";
 
 type SlotStatus = "success" | "error" | "unknown" | undefined;
 
@@ -38,7 +38,7 @@ interface SlotView {
     reason?: string,
     clickable: boolean,
     crafted: boolean,
-    /** the group was a choice or an AnyOf in the original recipe and can be chosen again */
+    /** the group was a choice or an AnyOf in the recipe and can be chosen again */
     changeable?: boolean,
     /** AnyOf whose matching items are listed inline */
     expanded?: boolean,
@@ -81,6 +81,11 @@ interface FolderView {
     recipes: RecipeListView[],
 }
 
+/**
+ * The crafting window. 5.0 (FEATURES #38, step 3b): what it shows is the plan of the engine in preview
+ * (plan + evaluate, see foundry/catalog.ts); the choices made here (one of, AnyOf, the token) are the choices of that
+ * plan, and crafting runs the plan with them.
+ */
 export class CraftingApp extends Application {
     _sheetRenderId = 0;
     data: {
@@ -93,18 +98,25 @@ export class CraftingApp extends Application {
         instructionOpen: boolean,
         filterItems: {},
         selected?,
+        /** the selected recipe as listed (name, kind, knowledge) */
         recipe?: Recipe,
-        result?: Result,
-        /** matching items per AnyOf slot, keyed "type|group|key" */
-        anyOfCandidates: Map<string, Component[]>,
+        /** the selected recipe as the engine crafts it */
+        v5?: RecipeV5,
+        /** the choices made in the window: Plan.choices */
+        choices: Record<string, number>,
+        /** the last preview */
+        plan?: Plan,
+        evaluation?: Evaluation,
+        /** matching candidates per open AnyOf, keyed "type|slot"; index = the index of the choice */
+        anyOfCandidates: Map<string, Ingredient[]>,
         /** key of the AnyOf slot whose candidates are shown inline */
         anyOfOpen?: string,
-        /** recipes crafted instantly: the check picked per step (and -> or), the first one when not picked */
+        /** recipes crafted instantly: the check picked per step, the first one when not picked */
         checkPicks: Map<string, string>,
         /** the recipe the picked checks belong to */
         checkPicksRecipe?: string,
         /** started from a token (token context): this recipe, with the token filled into these AnyOf lines */
-        preset?: { recipe: string, token, anyOfs: { group: string, key: string }[] },
+        preset?: { recipe: string, token, anyOfs: { slot: string, index: number }[], applied?: boolean },
     };
 
     constructor(actor, options: any = {}) {
@@ -118,6 +130,7 @@ export class CraftingApp extends Application {
             collapsed: new Set(),
             instructionOpen: false,
             filterItems: {},
+            choices: {},
             anyOfCandidates: new Map(),
             checkPicks: new Map(),
         };
@@ -175,8 +188,7 @@ export class CraftingApp extends Application {
         if (preset && !recipes.some(r => r.uuid === preset.recipe)) {
             const recipe = RecipeCompendium.getAll(this.data.actor).find(r => r.uuid === preset.recipe);
             if (recipe) {
-                const status = await RecipeCompendium.evaluateForActor(this.data.actor, recipe, getActorContentPool(this.data.actor));
-                craftable.set(recipe.uuid, status.usable && await RecipeCompendium._canPay(recipe, this.data.actor));
+                craftable.set(recipe.uuid, (await statusOf(this.data.actor, recipe)).usable);
                 recipes.push(recipe);
             }
         }
@@ -231,40 +243,53 @@ export class CraftingApp extends Application {
     }
 
     selectRecipe(uuid: string) {
-        // the picked checks stay while the same recipe is shown again (the window re-renders, e.g. a token moved)
+        // the choices and picked checks stay while the same recipe is shown again (the window re-renders, e.g. a token moved)
         if (uuid !== this.data.checkPicksRecipe) {
             this.data.checkPicks = new Map();
+            this.data.choices = {};
             this.data.checkPicksRecipe = uuid;
         }
         this.data.selected = uuid;
         this.data.recipe = undefined;
+        this.data.v5 = undefined;
         this.data.anyOfCandidates = new Map();
         this.data.anyOfOpen = undefined;
         const recipe = this.data.recipes.find(r => r.uuid === uuid);
         if (recipe) {
-            this.data.recipe = Recipe.clone(recipe);
-            this._applyPreset(this.data.recipe);
+            this.data.recipe = recipe;
+            this.data.v5 = recipeOfLegacy(recipe);
         }
     }
 
     /** started from a token: it fills the AnyOf lines it fits (an actor next to you is checked by itself) */
-    _applyPreset(recipe: Recipe) {
+    async _applyPreset() {
         const preset = this.data.preset;
-        if (!preset || preset.recipe !== recipe.uuid || !preset.token?.actor || preset.token.destroyed) return;
-        for (const {group, key} of preset.anyOfs) {
-            const component = recipe.required?.[group]?.[key];
-            if (component) {
-                RecipeCompendium.resolveAnyOf("required", recipe, group, key, tokenCandidate(preset.token, component));
-            }
+        const recipe = this.data.v5;
+        if (!preset || preset.applied || !recipe || preset.recipe !== this.data.recipe?.uuid) return;
+        preset.applied = true;
+        if (!preset.token?.actor || preset.token.destroyed) return;
+        const ports = foundryPorts();
+        for (const {slot: slotId, index} of preset.anyOfs) {
+            const slot = recipe.requires.find(s => s.id === slotId);
+            const option = slot?.options[index];
+            if (!slot || !option) continue;
+            const key = choiceKey("requires", slot.id);
+            const candidates = await ports.matcher.candidates(option, this.data.actor.uuid, "requires");
+            const found = candidates.findIndex(c => c.ref === preset.token.actor.uuid);
+            if (found < 0) continue;
+            if (slot.options.length > 1) this.data.choices[key] = index;
+            this.data.choices[key + "/"] = found;
         }
     }
 
     /** token context: the crafting window of the actor, with the recipe selected and the token filled in */
-    static openFor(actor, recipeUuid: string, token, anyOfs: { group: string, key: string }[] = []) {
+    static openFor(actor, recipeUuid: string, token, anyOfs: { slot: string, index: number }[] = []) {
         const open = Object.values(ui.windows).find(app => app instanceof CraftingApp && app.data.actor?.uuid === actor.uuid) as CraftingApp | undefined;
         const app = open || new CraftingApp(actor);
         app.data.preset = {recipe: recipeUuid, token, anyOfs};
         app.data.selected = recipeUuid;
+        // a fresh start on this recipe: the token decides, not what was chosen before
+        app.data.checkPicksRecipe = undefined;
         app.render(true);
         if (open) open.bringToTop();
     }
@@ -274,25 +299,25 @@ export class CraftingApp extends Application {
         if (!main || main.length === 0) {
             return;
         }
-        if (this.data.recipe === undefined) {
+        if (this.data.recipe === undefined || this.data.v5 === undefined) {
             main.empty();
             return;
         }
         const renderId = ++this._sheetRenderId;
-        let recipe = this.data.recipe;
-        if (isHandlerMacro(recipe.macro)) {
-            // macro "requiredChosen" / "inputChosen" / "resultChosen" may change costs: show them on a copy, the recipe itself stays as it is
-            recipe = Recipe.clone(recipe);
-            const error = await Crafting.runChosenMacros(recipe, Result.from(recipe, this.data.actor), this.data.actor, true);
-            if (error) console.warn("Beavers Crafting | recipe macro (preview):", error);
-        }
-        const crafting = await Crafting.fromRecipe(this.data.actor, recipe);
-        // items and money; AnyOf that are not chosen yet are left out (Scripts are checked on their own)
-        await crafting.validate((c) => c.type === "Item" || c.flags?.[Settings.NAMESPACE]?.subtype === "money");
-        this.data.result = crafting.result;
-        const content = await renderTemplate('modules/beavers-crafting/templates/crafting-app-main.hbs',
-            this._recipeView(recipe, crafting.result));
+        await this._applyPreset();
+        // code "chosen" may change costs: it runs on the plan, the recipe stays as it is
+        const {plan, evaluation} = await previewOf(this.data.actor.uuid, this.data.v5, {
+            recipeUuid: this.data.recipe.uuid,
+            choices: this.data.choices,
+        });
         // a newer render was started while we were waiting
+        if (renderId !== this._sheetRenderId) {
+            return;
+        }
+        this.data.plan = plan;
+        this.data.evaluation = evaluation;
+        const content = await renderTemplate('modules/beavers-crafting/templates/crafting-app-main.hbs',
+            this._recipeView(this.data.v5, plan, evaluation));
         if (renderId !== this._sheetRenderId) {
             return;
         }
@@ -301,46 +326,43 @@ export class CraftingApp extends Application {
         this.activateRecipeSheetListener(main);
     }
 
-    _recipeView(recipe: Recipe, result: Result) {
+    _recipeView(recipe: RecipeV5, plan: Plan, evaluation: Evaluation) {
         const displayIngredients = !!Settings.get(Settings.DISPLAY_INGREDIENTS);
         const displayResults = !!Settings.get(Settings.DISPLAY_RESULTS);
         const hasCraftedFlag = Settings.get(Settings.SEPARATE_CRAFTED_ITEMS) !== "none";
+        const sameIng = (a: Ingredient, b: Ingredient) =>
+            a.kind === b.kind && a.ref === b.ref && (a.data?.actor ?? "") === (b.data?.actor ?? "");
+        /** the line of a planned ingredient (summed with the same ones), or of an option of an open choice */
+        const lineOf = (section: Section, ing: Ingredient, openSlot?: string): EvaluationLine | undefined =>
+            evaluation.lines.find(l => l.section === section && (openSlot ? l.slot === openSlot : !l.slot) && sameIng(l.ing, ing));
 
-        const slot = (component: Component, type: DataType, group: string, key: string, results: ComponentResults | undefined, clickable: boolean): SlotView => {
-            const isAnyOf = component.type === Settings.ANYOF_SUBTYPE;
-            const isMoney = component.flags?.[Settings.NAMESPACE]?.subtype === "money";
+        const slot = (ing: Ingredient, section: Section, group: string, key: string, line: EvaluationLine | undefined, clickable: boolean): SlotView => {
+            const type = SECTION_TYPE[section];
+            const component = ing.data?.component ?? {type: ing.kind === "anyOf" ? Settings.ANYOF_SUBTYPE : "Item", uuid: ing.ref};
+            const isAnyOf = ing.kind === "anyOf";
+            const isMoney = ing.kind === "money";
             // an actor next to me (dropped, or an AnyOf of actors) is met or not like a Script, with the reason
             const isActorAnyOf = isAnyOf && AnyOf.isActorAnyOfSync(component);
-            const isActor = isActorComponent(component) || isActorAnyOf;
-            const isScript = component.type === Settings.SCRIPT_SUBTYPE || isActor;
-            let reason: string | undefined = undefined;
+            const isActor = ing.kind === "actor" || isActorAnyOf;
+            const isScript = ing.kind === "script" || isActor;
+            const anyOfKey = CraftingApp._anyOfKey(type, group);
+            const candidates = isAnyOf ? this.data.anyOfCandidates.get(anyOfKey) : undefined;
             let status: SlotStatus = undefined;
             let have: number | undefined = undefined;
-            const anyOfKey = CraftingApp._anyOfKey(type, group, key);
-            const candidates = isAnyOf ? this.data.anyOfCandidates.get(anyOfKey) : undefined;
-            if (isAnyOf && !isActorAnyOf && type !== "output" && candidates) {
-                // the best matching item the actor owns
-                have = candidates.reduce((max, c) => Math.max(max, Number(c.quantity) || 0), 0);
-                status = have >= component.quantity ? "success" : "error";
-            } else if (results) {
-                const componentResult = results.findComponentResult(component);
-                if (componentResult && (!isAnyOf || isActorAnyOf)) {
-                    status = componentResult.hasError() ? "error" : "success";
-                    if (isScript) {
-                        reason = componentResult.reason;
-                    } else if (!isMoney) {
-                        have = componentResult.originalQuantity;
-                    }
-                } else {
-                    status = "unknown";
-                }
+            let reason: string | undefined = undefined;
+            if (section !== "results") {
+                status = !line ? "unknown" : line.ok === true ? "success" : line.ok === "soft" ? "unknown" : "error";
+                if (isScript) reason = line?.reason;
+                else if (!isMoney && !isActorAnyOf) have = line?.have;
             }
+            const expanded = isAnyOf && this.data.anyOfOpen === anyOfKey;
+            const need = isActor ? Number(component.quantity ?? ing.qty) : ing.qty;
             return {
                 type, group, key,
-                uuid: component.uuid,
-                name: component.name,
-                img: component.img,
-                need: component.quantity,
+                uuid: isMoney ? "" : ing.ref,
+                name: ing.name,
+                img: ing.img,
+                need,
                 have,
                 hasHave: have !== undefined,
                 status,
@@ -348,51 +370,80 @@ export class CraftingApp extends Application {
                 isAnyOf,
                 isScript,
                 isActor,
-                scriptQty: isScript && !isActor && component.quantity > 1,
+                scriptQty: isScript && !isActor && ing.qty > 1,
                 reason,
-                clickable: clickable && !isAnyOf && !isScript,
+                clickable: clickable && !isAnyOf && !isScript && !isMoney,
                 crafted: hasCraftedFlag && !!component.flags?.[Settings.NAMESPACE]?.isCrafted,
-                expanded: isAnyOf && this.data.anyOfOpen === anyOfKey,
-                candidates: isAnyOf && this.data.anyOfOpen === anyOfKey ? (candidates || []).map((c, index) => ({
-                    index,
-                    name: c.name,
-                    img: c.img,
-                    // world items (results) and tokens next to me have no meaningful quantity
-                    have: type === "output" || isActorAnyOf ? undefined : c.quantity,
-                    hasHave: type !== "output" && !isActorAnyOf,
-                    missing: type !== "output" && !isActorAnyOf && (Number(c.quantity) || 0) < component.quantity,
-                })) : undefined,
+                expanded,
+                candidates: expanded ? (candidates || [])
+                    .map((c, index) => ({c, index}))
+                    // the most first; results are world items without a meaningful quantity
+                    .sort((a, b) => (section === "results" ? 0 : b.c.qty - a.c.qty) || a.c.name.localeCompare(b.c.name))
+                    .map(({c, index}) => ({
+                        index,
+                        name: c.name,
+                        img: c.img,
+                        // world items (results) and tokens next to me have no meaningful quantity
+                        have: section === "results" || isActorAnyOf ? undefined : c.qty,
+                        hasHave: section !== "results" && !isActorAnyOf,
+                        missing: section !== "results" && !isActorAnyOf && c.qty < ing.qty,
+                    })) : undefined,
             };
         };
-        const original = this.data.recipes.find(r => r.uuid === recipe.uuid);
-        const groups = (data, type: DataType, results: ComponentResults | undefined, clickable: boolean): GroupView[] =>
-            Object.entries(data || {}).map(([group, components]) => {
-                const options = Object.entries(components as { [key: string]: Component })
-                    .map(([key, component]) => slot(component, type, group, key, results, clickable));
-                const isChoice = options.length > 1;
-                const originalGroup = Object.values(original?.[type]?.[group] || {}) as Component[];
-                const wasOpen = originalGroup.length > 1 || originalGroup.some(c => c.type === Settings.ANYOF_SUBTYPE);
-                if (!isChoice && wasOpen && !options[0]?.isAnyOf) {
-                    options.forEach(o => o.changeable = true);
-                }
-                return {group, isChoice, options};
-            });
 
-        const useAttendants = !!Settings.get(Settings.USE_ATTENDANTS);
-        const required = useAttendants ? groups(recipe.required, "required", result._components.required, displayIngredients) : [];
-        const input = groups(recipe.input, "input", result._components.consumed, displayIngredients);
-        const output = groups(recipe.output, "output", undefined, displayResults);
+        const groups = (section: Section, clickable: boolean): GroupView[] => {
+            const out: GroupView[] = [];
+            for (const s of recipe[section]) {
+                if (s.options.length === 0 || s.options[0].data?.recipeCurrency) continue;
+                const open = plan.open.find(o => o.section === section && o.slot.id === s.id);
+                const key = choiceKey(section, s.id);
+                // chosen in the window (one of, a candidate of an AnyOf): can be chosen again
+                const changeable = this.data.choices[key] !== undefined || this.data.choices[key + "/"] !== undefined;
+                if (open && !open.option) {
+                    // one of: every option, nothing is chosen yet
+                    const options = s.options.map((ing, i) => slot(ing, section, s.id, String(i), lineOf(section, ing, s.id), clickable));
+                    out.push({group: s.id, isChoice: options.length > 1, options});
+                    continue;
+                }
+                if (open?.option) {
+                    // an AnyOf whose candidate is not chosen yet
+                    const view = slot(open.option, section, s.id, "", lineOf(section, open.option, s.id), clickable);
+                    view.changeable = changeable;
+                    out.push({group: s.id, isChoice: false, options: [view]});
+                    continue;
+                }
+                const planned = plan[section].filter(i => i.data?.slot === s.id);
+                if (planned.length === 0) continue;
+                const options = planned.map(ing => {
+                    const view = slot(ing, section, s.id, "", lineOf(section, ing), clickable);
+                    view.changeable = changeable;
+                    return view;
+                });
+                out.push({group: s.id, isChoice: false, options});
+            }
+            // added by code "chosen"
+            const ids = new Set(recipe[section].map(s => s.id));
+            plan[section].filter(i => !ids.has(String(i.data?.slot ?? ""))).forEach((ing, n) =>
+                out.push({group: `code${n}`, isChoice: false, options: [slot(ing, section, `code${n}`, "", lineOf(section, ing), false)]}));
+            return out;
+        };
+
+        const required = groups("requires", displayIngredients);
+        const input = groups("costs", displayIngredients);
+        const output = groups("results", displayResults);
 
         let currency: SlotView | undefined = undefined;
-        if (recipe.currency) {
-            const component = getCurrencyComponent(recipe.currency.name, recipe.currency.value);
-            const status: SlotStatus = result._currencyResult ? (result._currencyResult.hasError ? "error" : "success") : "unknown";
+        const money = plan.costs.find(i => i.data?.recipeCurrency);
+        if (money) {
+            const component = getCurrencyComponent(money.ref, money.qty);
+            const line = lineOf("costs", money);
+            const status: SlotStatus = !line ? "unknown" : line.ok === true ? "success" : "error";
             currency = {
                 type: "input", group: "", key: "",
                 uuid: component.uuid,
                 name: component.name,
                 img: component.img,
-                need: recipe.currency.value,
+                need: money.qty,
                 hasHave: false,
                 status,
                 missing: status === "error",
@@ -402,21 +453,7 @@ export class CraftingApp extends Application {
             };
         }
 
-        const missing: string[] = [];
-        const describe = (s: SlotView) => s.isScript ? (s.reason || s.name)
-            : s.hasHave ? `${s.need - (s.have ?? 0)}× ${s.name}` : `${s.need}× ${s.name}`;
-        if (currency?.missing) {
-            missing.push(describe(currency));
-        }
-        for (const group of [...required, ...input]) {
-            if (group.isChoice) {
-                if (group.options.every(o => o.missing)) {
-                    missing.push(group.options.map(o => o.name).join(" / "));
-                }
-            } else {
-                group.options.filter(o => o.missing).forEach(o => missing.push(describe(o)));
-            }
-        }
+        const missing = [...evaluation.missing, ...evaluation.problems];
 
         // decisions the user still has to make before crafting
         const pending: string[] = [];
@@ -428,21 +465,22 @@ export class CraftingApp extends Application {
             }
         }
 
-        const tests = recipe.beaversTests;
-        const maxHits = tests ? TestHandler.getMaxHits(tests) : 0;
+        const checks = recipe.checks;
+        const maxHits = (checks?.steps ?? []).reduce((sum, step) => sum + (Number(step.hits) || 0), 0);
         // crafted instantly: the checks are rolled at once, so an alternative is picked here, not in a dialog
-        const pickChecks = recipe.effectiveTimeToCraft === "instantly";
-        const checkSteps = Object.entries(tests?.ands || {}).map(([and, step]) => {
-            const ors = Object.entries(step.ors || {});
-            const picked = this._checkPick(and, ors.map(([or]) => or));
+        const pickChecks = this.data.recipe?.effectiveTimeToCraft === "instantly";
+        const checkSteps = (checks?.steps ?? []).map((step, s) => {
+            const ors = step.options.map((_, i) => String(i));
+            const picked = this._checkPick(String(s), ors);
             // not "and" / "or": handlebars has helpers of these names
             return {
-                stepKey: and,
+                stepKey: String(s),
                 hits: step.hits,
                 pickable: pickChecks && ors.length > 1,
-                alts: ors.map(([or, test]) => ({checkKey: or, test, picked: or === picked})),
+                alts: step.options.map((test, i) => ({checkKey: String(i), test, picked: String(i) === picked})),
             };
         });
+        const tests = checks?.steps.length ? {fails: checks.fails, failsInARow: checks.failsInARow} : undefined;
 
         // header: kind + "Folder › Sub", then summary tags
         const plural = (key: string, count: number) =>
@@ -470,7 +508,7 @@ export class CraftingApp extends Application {
 
         return {
             recipe: {
-                uuid: recipe.uuid,
+                uuid: this.data.recipe?.uuid,
                 name: recipe.name,
                 img: recipe.img,
             },
@@ -495,7 +533,7 @@ export class CraftingApp extends Application {
             pending: pending.join(", "),
             hasPending: pending.length > 0,
             ready: missing.length === 0 && pending.length === 0,
-            ...this._knowledgeView(recipe),
+            ...this._knowledgeView(this.data.recipe!),
         };
     }
 
@@ -601,7 +639,7 @@ export class CraftingApp extends Application {
             this.data.instructionOpen = (e.currentTarget as HTMLDetailsElement).open;
         });
         html.find(".bc-craft").on("click", () => {
-            if (this.data.recipe === undefined) {
+            if (this.data.recipe === undefined || this.data.v5 === undefined) {
                 return;
             }
             // open choices are made inline: point at them instead of asking in a popup
@@ -613,8 +651,9 @@ export class CraftingApp extends Application {
                 pending[0].scrollIntoView({block: "nearest", behavior: "smooth"});
                 return;
             }
-            // 5.0: the engine plans and runs it (FEATURES #38)
-            game[Settings.NAMESPACE].v5.craftRecipe(this.data.actor.uuid, this._withPickedChecks(this.data.recipe))
+            // the engine plans it again with the choices made here and runs it
+            game[Settings.NAMESPACE].v5.craftChosen(this.data.actor.uuid, this._withPickedChecks(this.data.v5),
+                this.data.recipe.uuid, {...this.data.choices}, this.data.recipe)
                 .then(() => this.close());
         });
 
@@ -633,26 +672,23 @@ export class CraftingApp extends Application {
             const group = $(e.currentTarget).data("group") + "";
             const key = $(e.currentTarget).data("key") + "";
             const type = $(e.currentTarget).data("type");
-            this._choose(type, group, key);
+            this._choose(type, group, Number(key));
             void this.renderRecipeSheet();
         });
 
         html.find(".chooseAnyOf").on("click", e => {
             const group = $(e.currentTarget).data("group") + "";
-            const key = $(e.currentTarget).data("key") + "";
             const type = $(e.currentTarget).data("type");
-            void this._toggleAnyOf(type, group, key);
+            void this._toggleAnyOf(type, group);
         });
 
         html.find(".pickAnyOf").on("click", e => {
-            const [type, group, key] = ($(e.currentTarget).data("anyof") + "").split("|");
-            const candidate = this.data.anyOfCandidates.get(CraftingApp._anyOfKey(type as DataType, group, key))
-                ?.[Number($(e.currentTarget).data("index"))];
-            if (this.data.recipe === undefined || candidate === undefined || !this.data.recipe[type]?.[group]?.[key]) {
+            const [type, group] = ($(e.currentTarget).data("anyof") + "").split("|");
+            const index = Number($(e.currentTarget).data("index"));
+            if (!this.data.anyOfCandidates.get(CraftingApp._anyOfKey(type as DataType, group))?.[index]) {
                 return;
             }
-            RecipeCompendium.resolveAnyOf(type as DataType, this.data.recipe, group, key, candidate);
-            this.data.anyOfOpen = undefined;
+            this._pickCandidate(type as DataType, group, index);
             void this.renderRecipeSheet();
         });
 
@@ -709,63 +745,67 @@ export class CraftingApp extends Application {
             .forEach(app => app.render());
     }
 
-    static _anyOfKey(type: DataType, group: string, key: string): string {
-        return type + "|" + group + "|" + key;
+    static _anyOfKey(type: DataType | string, slot: string): string {
+        return type + "|" + slot;
     }
 
-    async _toggleAnyOf(type: DataType, group: string, key: string) {
-        const anyOfKey = CraftingApp._anyOfKey(type, group, key);
+    /** the AnyOf of a slot that waits for its candidate (last preview) */
+    _openAnyOf(type: DataType, slot: string): Ingredient | undefined {
+        const section = TYPE_SECTION[type];
+        return this.data.plan?.open.find(o => o.section === section && o.slot.id === slot)?.option;
+    }
+
+    async _toggleAnyOf(type: DataType, slot: string) {
+        const anyOfKey = CraftingApp._anyOfKey(type, slot);
         if (this.data.anyOfOpen === anyOfKey) {
             this.data.anyOfOpen = undefined;
         } else {
-            const component = this.data.recipe?.[type]?.[group]?.[key];
-            if (!component) {
+            const option = this._openAnyOf(type, slot);
+            if (!option) {
                 return;
             }
-            // scan only when the user opens it: results match world items, everything else the actor's items
-            const isOutput = type === "output";
-            const candidates = await RecipeCompendium.anyOfCandidates(component, isOutput ? game["items"].contents : this.data.actor.items, this.data.actor);
-            candidates.sort((a, b) => (isOutput ? 0 : (Number(b.quantity) || 0) - (Number(a.quantity) || 0)) || a.name.localeCompare(b.name));
+            // scanned only when the user opens it, in the order the engine sees them (the index is the choice)
+            const candidates = await foundryPorts().matcher.candidates(option, this.data.actor.uuid, TYPE_SECTION[type]);
             this.data.anyOfCandidates.set(anyOfKey, candidates);
             this.data.anyOfOpen = anyOfKey;
         }
         await this.renderRecipeSheet();
     }
 
+    _pickCandidate(type: DataType, slot: string, index: number) {
+        this.data.choices[choiceKey(TYPE_SECTION[type], slot) + "/"] = index;
+        this.data.anyOfOpen = undefined;
+    }
+
     /** the picked alternative of a check step: the one clicked, otherwise the first */
-    _checkPick(and: string, ors: string[]): string | undefined {
-        const picked = this.data.checkPicks.get(and);
+    _checkPick(step: string, ors: string[]): string | undefined {
+        const picked = this.data.checkPicks.get(step);
         return picked !== undefined && ors.includes(picked) ? picked : ors[0];
     }
 
     /** crafted instantly: a copy that keeps only the picked check per step, so no dialog asks while it rolls */
-    _withPickedChecks(recipe: Recipe): Recipe {
-        if (recipe.effectiveTimeToCraft !== "instantly" || !recipe.beaversTests) return recipe;
-        const copy = Recipe.clone(recipe);
-        for (const [and, step] of Object.entries(copy.beaversTests?.ands || {})) {
-            const ors = Object.keys(step.ors || {});
-            const picked = this._checkPick(and, ors);
-            if (ors.length > 1 && picked !== undefined) step.ors = {[picked]: step.ors[picked]};
-        }
-        return copy;
+    _withPickedChecks(recipe: RecipeV5): RecipeV5 {
+        if (this.data.recipe?.effectiveTimeToCraft !== "instantly" || !recipe.checks) return recipe;
+        const out = copy(recipe);
+        out.checks!.steps.forEach((step, s) => {
+            const picked = Number(this._checkPick(String(s), step.options.map((_, i) => String(i))));
+            if (step.options.length > 1 && step.options[picked]) step.options = [step.options[picked]];
+        });
+        return out;
     }
 
-    /** bring back the options of a group as the recipe defines them */
-    _resetGroup(type: DataType, group: string) {
-        const original = this.data.recipes.find(r => r.uuid === this.data.recipe?.uuid);
-        if (this.data.recipe === undefined || original === undefined || !original[type]?.[group]) {
-            return;
-        }
-        this.data.recipe[type][group] = Recipe.clone(original)[type][group];
+    /** bring back the options of a slot as the recipe defines them */
+    _resetGroup(type: DataType, slot: string) {
+        const key = choiceKey(TYPE_SECTION[type], slot);
+        delete this.data.choices[key];
+        delete this.data.choices[key + "/"];
         this.data.anyOfOpen = undefined;
     }
 
-    _choose(type: DataType, group: string, key: string) {
-        if (this.data.recipe) {
-            const component = this.data.recipe[type][group][key];
-            this.data.recipe[type][group] = {};
-            this.data.recipe._addData(type, component, key, group);
-        }
+    _choose(type: DataType, slot: string, index: number) {
+        const key = choiceKey(TYPE_SECTION[type], slot);
+        this.data.choices[key] = index;
+        delete this.data.choices[key + "/"];
     }
 
     addDragDrop(html) {
@@ -796,53 +836,38 @@ export class CraftingApp extends Application {
         if (isFilterDrop) {
             return this._onDropFilter(e);
         }
-        const uuid = $(e.currentTarget).data("id");
-        if (uuid != undefined) {
-            const key = $(e.currentTarget).data("key") + "";
-            const group = $(e.currentTarget).data("group") + "";
-            beaversSystemInterface.uuidToDocument(uuid).then(
-                item => {
-                    if (AnyOf.isAnyOf(item)) {
-                        return this._onDropAnyOf(new AnyOf(item), group, key, e);
-                    }
-                    return;
-                }
-            )
+        const group = $(e.currentTarget).data("group");
+        if (group !== undefined) {
+            return this._onDropAnyOf("input", group + "", e);
         }
     }
 
-    async _onDropAnyOf(anyOf: AnyOf, group: string, key: string, e: DragEvent) {
-        if (this.data.recipe === undefined || e["isHandled"]) {
+    /** an item dropped on an AnyOf cost: chosen when it is one of the actor's matching items */
+    async _onDropAnyOf(type: DataType, slot: string, e: DragEvent) {
+        const option = this._openAnyOf(type, slot);
+        if (!option || e["isHandled"]) {
             return;
         }
         const data = getDataFrom(e);
-        if (data) {
-            if (data.type !== "Item") return;
-            const entity = await fromUuid(data.uuid);
-            let result = await anyOf.executeMacro(entity);
-            if (result.value) {
-                const previousComponent = this.data.recipe.input[group][key];
-                const component = beaversSystemInterface.componentFromEntity(entity);
-                const id = sanitizeUuid(data.uuid);
-                component.quantity = previousComponent.quantity;
-                this.data.recipe = Recipe.clone(this.data.recipe);
-                //remove existing ingredient with same id and add quantity;
-                if (this.data.recipe.input[group][id]) {
-                    component.quantity = component.quantity + this.data.recipe.input[group][id].quantity;
-                    delete this.data.recipe.input[group][id];
+        if (!data || data.type !== "Item") return;
+        const entity = await fromUuid(data.uuid);
+        if (!entity) return;
+        const candidates = await foundryPorts().matcher.candidates(option, this.data.actor.uuid, TYPE_SECTION[type]);
+        const dropped = beaversSystemInterface.componentFromEntity(entity);
+        let index = candidates.findIndex(c => c.ref === data.uuid);
+        if (index < 0) {
+            index = candidates.findIndex(c => {
+                try {
+                    return beaversSystemInterface.componentCreate(c.data?.component ?? {uuid: c.ref}).isSame(dropped);
+                } catch {
+                    return false;
                 }
-                //copyInPlace;
-                const ingredients = Object.fromEntries(
-                    Object.entries(this.data.recipe.input[group]).map(([o_key, o_val]) => {
-                        if (o_key === key) return [id, component];
-                        return [o_key, o_val];
-                    })
-                );
-                this.data.recipe.input[group] = ingredients;
-                e["isHandled"] = true;
-                void this.renderRecipeSheet();
-            }
+            });
         }
+        if (index < 0) return;
+        e["isHandled"] = true;
+        this._pickCandidate(type, slot, index);
+        void this.renderRecipeSheet();
     }
 
     async _onDropFilter(e: DragEvent) {

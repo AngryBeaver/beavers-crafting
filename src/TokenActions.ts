@@ -3,6 +3,7 @@ import { RecipeCompendium } from "./apps/RecipeCompendium.js";
 import { RecipeKnowledge } from "./RecipeKnowledge.js";
 import { tokenFitsRecipe } from "./NearbyActor.js";
 import { CraftingApp } from "./apps/CraftingApp.js";
+import { effectiveRecipe, recipeOfLegacy } from "./foundry/catalog.js";
 
 /**
  * Token context: right-click a token on the scene and the recipes that can be started on it are listed next to it.
@@ -56,8 +57,8 @@ const GAP = 8;
 
 export interface TokenAction {
   recipe: Recipe,
-  /** the AnyOf lines the token fills */
-  anyOfs: { group: string, key: string }[],
+  /** the AnyOf options the token fills: slot of Required, index of the option */
+  anyOfs: { slot: string, index: number }[],
 }
 
 /** the recipes the crafter can start on the token */
@@ -65,7 +66,7 @@ export async function tokenActions(token, crafter): Promise<TokenAction[]> {
   const actions: TokenAction[] = [];
   for (const recipe of RecipeCompendium.getAll(crafter)) {
     if (!recipe.isActivatedBy("tokenContext") || !RecipeKnowledge.mayCraft(crafter, recipe)) continue;
-    const { fits, anyOfs } = await tokenFitsRecipe(recipe, token, crafter);
+    const { fits, anyOfs } = await tokenFitsRecipe(effectiveRecipe(recipeOfLegacy(recipe)), token, crafter);
     if (fits) actions.push({ recipe, anyOfs });
   }
   return actions.sort((a, b) => a.recipe.name.localeCompare(b.recipe.name));

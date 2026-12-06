@@ -14,12 +14,14 @@ import { trustStoredCode } from "../helpers/UserCode.js";
 import { Recipe as LegacyRecipe } from "../Recipe.js";
 import { RecipeKnowledge } from "../RecipeKnowledge.js";
 import type { Recipe } from "../core/model.js";
+import { effectiveRecipe, previewOf, statusOf } from "./catalog.js";
 
 type CraftOptions = PlanOptions & { time?: "instantly" | "interaction" };
 
 /** plans and runs a 5.0 recipe; refusals are told as 4.x told them */
 async function run(actorUuid: string, recipe: Recipe, recipeUuid: string | undefined, options: CraftOptions) {
   const ports = foundryPorts();
+  recipe = effectiveRecipe(recipe);
   const p = await plan(recipe, actorUuid, ports, { ...options, recipeUuid });
   const machine = new Machine(ports);
   const time = options.time ?? recipe.time ?? Settings.get(Settings.TIME_TO_CRAFT);
@@ -57,6 +59,8 @@ export const v5 = {
   craftingsOf,
   foundryPorts,
   recipeOf,
+  previewOf,
+  statusOf,
   /** plans and crafts (time "instantly": all checks at once; "interaction": started) */
   async craft(actorUuid: string, recipeUuid: string, options: CraftOptions = {}) {
     const item: any = await fromUuid(recipeUuid);
@@ -72,6 +76,14 @@ export const v5 = {
     const data = typeof legacy?.serialize === "function" ? legacy.serialize() : legacy;
     const recipe = recipeOfData(data, legacy.name, legacy.img);
     return run(actorUuid, recipe, legacy.codeSource ?? legacy.uuid, options);
+  },
+  /**
+   * crafts a 5.0 recipe with the choices made in the crafting window (Plan.choices); legacy: the Recipe of the
+   * window, for the blueprint check
+   */
+  async craftChosen(actorUuid: string, recipe: Recipe, recipeUuid: string | undefined, choices: Record<string, number>, legacy?: any) {
+    if (!(await mayCraft(actorUuid, legacy))) return { refused: { reasons: [] } };
+    return run(actorUuid, recipe, recipeUuid, { choices });
   },
   /** the next check of a running crafting stored on the actor; a crafting stored by 4.x goes on as well */
   async rollCheck(actorUuid: string, craftingId: string) {

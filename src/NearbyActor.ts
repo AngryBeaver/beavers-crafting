@@ -173,26 +173,27 @@ function inReach(token, component: ComponentData, crafter): boolean {
 }
 
 /**
- * whether the token fits an actor in Required of the recipe (a dropped actor, or an AnyOf of actors) and is in reach;
- * anyOfs: the AnyOf lines the token fits, to be filled with it
+ * whether the token fits an actor in Required of the recipe (5.0: a dropped actor, or an AnyOf of actors) and is in
+ * reach; anyOfs: the AnyOf options (slot, index of the option) the token fits, to be filled with it
  */
-export async function tokenFitsRecipe(recipe: { required: { [group: string]: { [key: string]: Component } } }, token, crafter)
-  : Promise<{ fits: boolean, anyOfs: { group: string, key: string }[] }> {
-  const anyOfs: { group: string, key: string }[] = [];
+export async function tokenFitsRecipe(recipe: { requires: { id: string, options: { kind: string, ref: string, data?: any }[] }[] }, token, crafter)
+  : Promise<{ fits: boolean, anyOfs: { slot: string, index: number }[] }> {
+  const anyOfs: { slot: string, index: number }[] = [];
   let fits = false;
   if (!canvas?.ready || !token?.actor || !crafter) return { fits, anyOfs };
-  for (const [group, components] of Object.entries(recipe.required || {})) {
-    for (const [key, component] of Object.entries(components)) {
-      if (isActorComponent(component)) {
+  for (const slot of recipe.requires || []) {
+    for (const [index, ing] of slot.options.entries()) {
+      const component = ing.data?.component ?? { type: ing.kind === "anyOf" ? Settings.ANYOF_SUBTYPE : ACTOR_TYPE, uuid: ing.ref };
+      if (ing.kind === "actor") {
         if (isOf(token, component) && inReach(token, component, crafter)) fits = true;
-      } else if (component.type === Settings.ANYOF_SUBTYPE) {
-        const entity = await component.getEntity?.();
+      } else if (ing.kind === "anyOf") {
+        const entity = await fromUuid(ing.ref).catch(() => undefined);
         if (!entity || !AnyOf.isAnyOf(entity)) continue;
         const anyOf = new AnyOf(entity);
         if (anyOf.target !== "actors" || !inReach(token, component, crafter)) continue;
         if ((await anyOf.executeActorMacro(token.actor, token.document, crafter)).value) {
           fits = true;
-          anyOfs.push({ group, key });
+          anyOfs.push({ slot: slot.id, index });
         }
       }
     }

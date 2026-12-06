@@ -7,6 +7,8 @@ import {Result} from "../Result.js";
 import {Container} from "../Container.js";
 import { getActorContentPool } from "../ContainerHandler.js";
 import { RecipeKnowledge } from "../RecipeKnowledge.js";
+import { statusOf } from "../foundry/catalog.js";
+import { foundryPorts } from "../foundry/ports.js";
 
 function isAllowedToSee(item:Item):boolean{
   // @ts-ignore
@@ -89,18 +91,19 @@ export class RecipeCompendium {
     }
 
     /**
+     * the recipes of the filter; 5.0: decided by the engine (foundry/catalog.ts statusOf: plan + evaluate, no code)
      * @param craftable optional map that gets filled with uuid -> "can be crafted right now" (incl. currency).
      */
     static async filterForActor(actor, filter, craftable?: Map<string, boolean>) {
         const own = RecipeCompendium.getForActor(actor);
         const list = (filter == FilterType.own) ? own : [...RecipeCompendium.getWorldFor(actor), ...own];
         const returnList: Recipe[] = [];
-        const pool = getActorContentPool(actor);
+        const ports = foundryPorts();
         for (const recipe of list) {
             const needsEvaluation = craftable !== undefined || (filter != FilterType.all && filter != FilterType.own);
-            const status = needsEvaluation ? await this.evaluateForActor(actor, recipe, pool) : undefined;
+            const status = needsEvaluation ? await statusOf(actor, recipe, ports) : undefined;
             if (craftable !== undefined && status !== undefined) {
-                craftable.set(recipe.uuid, status.usable && await this._canPay(recipe, actor));
+                craftable.set(recipe.uuid, status.usable);
             }
             if (filter == FilterType.all || filter == FilterType.own
                 || (filter == FilterType.usable && status?.usable)
@@ -111,28 +114,9 @@ export class RecipeCompendium {
         return returnList;
     }
 
-    static async evaluateForActor(actor, recipe: Recipe, pool): Promise<{ available: boolean, usable: boolean }> {
-        if (!RecipeKnowledge.mayCraft(actor, recipe)) {
-            return {available: false, usable: false};
-        }
-        const anyOfCosts = await this.matchAnyOfs(recipe.input, pool);
-        if (!anyOfCosts.any) { // not one AnyOf cost is in the inventory: neither available nor usable
-            return {available: false, usable: false};
-        }
-        const listOfIngredientsWithoutAnyOf = this._filterData(recipe.input, component => component.type !== Settings.ANYOF_SUBTYPE);
-        const result = RecipeCompendium.validateRecipeToItemList(listOfIngredientsWithoutAnyOf, Result.from(recipe, actor));
-        await RecipeCompendium.validateScriptCosts(recipe, result);
-        const requiredMet = await RecipeCompendium.filterRequired(actor, recipe, result);
-        return {available: result._isAnyConsumedAvailable(), usable: !result.hasError() && anyOfCosts.all && requiredMet};
-    }
-
-    static async _canPay(recipe: Recipe, actor): Promise<boolean> {
-        if (!recipe.currency) {
-            return true;
-        }
-        const result = Result.from(recipe, actor);
-        await result.checkCurrency();
-        return !result._currencyResult?.hasError;
+    /** whether the actor can craft it now (usable) or has some of the costs (available) */
+    static async evaluateForActor(actor, recipe: Recipe, pool?): Promise<{ available: boolean, usable: boolean }> {
+        return statusOf(actor, recipe);
     }
 
     /**

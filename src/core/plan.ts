@@ -35,6 +35,8 @@ export interface PlanOptions {
   preview?: boolean;
   target?: string;
   recipeUuid?: string;
+  /** false: the code "chosen" is not run (the recipe list checks many recipes, as 4.x did without code) */
+  runCode?: boolean;
 }
 
 const SECTIONS: Section[] = ["requires", "costs", "results"];
@@ -89,6 +91,7 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
     }
   }
 
+  if (options.runCode === false) return p;
   // code "chosen": once per requirement, cost and result (requirements first: they can decide the cost)
   const ctx = contextForPlan(p);
   try {

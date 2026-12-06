@@ -62,6 +62,23 @@ describe("plan", () => {
     expect(order).toEqual(["requires:Hammer", "costs:gp", "results:Sword"]);
     expect(p.costs[0].qty).toBe(7);
   });
+  it("runCode false (the recipe list): code chosen is not run", async () => {
+    let ran = 0;
+    world.code.chosen = () => {
+      ran++;
+    };
+    await plan(recipe((r) => r.costs.push(slot("c1", ing("Ore")))), "A", world.ports(), { preview: true, runCode: false });
+    expect(ran).toBe(0);
+  });
+  it("preview with choices made (the crafting window): the one-of and the AnyOf candidate are planned", async () => {
+    world.anyOf["Any Gem"] = (n) => n === "Gem" || n === "Ore";
+    const r = recipe((r) => r.costs.push(slot("c1", ing("Iron"), ing("Any Gem", 1, "anyOf"))));
+    const open = await plan(r, "A", world.ports(), { preview: true, choices: { "costs:c1": 1 } });
+    expect(open.open).toMatchObject([{ slot: { id: "c1" }, option: { name: "Any Gem" } }]);
+    const p = await plan(r, "A", world.ports(), { preview: true, choices: { "costs:c1": 1, "costs:c1/": 1 } });
+    expect(p.open).toEqual([]);
+    expect(p.costs).toMatchObject([{ kind: "item", qty: 1, data: { slot: "c1" } }]);
+  });
 });
 
 describe("evaluate", () => {
