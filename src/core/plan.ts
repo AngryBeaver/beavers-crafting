@@ -5,7 +5,7 @@
  */
 import { copy, type Ingredient, type Recipe, type Section, type Slot } from "./model.js";
 import { getKind, hasKind } from "./kinds.js";
-import { contextForPlan, type PlanState } from "./ctx.js";
+import { contextForPlan, settle, type PlanState } from "./ctx.js";
 import type { Ports } from "./ports.js";
 
 export interface OpenSlot {
@@ -98,6 +98,7 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
     for (const section of SECTIONS) {
       for (const ing of [...p[section]]) {
         await ports.code.run("chosen", ctx, ing, section, preview);
+        await settle(ctx);
       }
     }
   } catch (e) {

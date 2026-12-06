@@ -221,3 +221,34 @@ describe("what 4.x could not do", () => {
     expect(crafting!.status).toBe("succeeded");
   });
 });
+
+describe("ctx API (step 4)", () => {
+  it("code check: turns a fail into a success (e.g. a feat), sees the check and the progress", async () => {
+    const seen: any[] = [];
+    world.code.check = (ctx, info) => {
+      seen.push({ type: info.check.type, hits: info.progress.hits });
+      if (info.result.fail) Object.assign(info.result, { success: 1, fail: 0 });
+    };
+    world.outcomes = ["fail"];
+    expect((await craft(full(), { items: stock, gp: 20 })).status).toBe("succeeded");
+    expect(seen).toEqual([{ type: "IncrementStep", hits: 0 }]);
+  });
+  it("code check: ctx.fail ends the crafting, costs refunded", async () => {
+    world.code.check = (ctx) => ctx.fail("the tool broke");
+    const out = await craft(full(), { items: stock, gp: 20 });
+    expect(out).toMatchObject({ items: stock, gp: 20, status: "failed" });
+    expect(out.result.crafting!.failure).toEqual({ reason: "code", message: "the tool broke" });
+  });
+  it("ctx.waitFor: the crafting waits for it, a failure in it fails the crafting", async () => {
+    let done = false;
+    world.code.start = (ctx) => {
+      ctx.waitFor(new Promise((r) => setTimeout(() => ((done = true), r(undefined)), 5)));
+    };
+    world.code.finish = (ctx) => {
+      ctx.waitFor(Promise.resolve().then(() => ctx.fail("late no")));
+    };
+    const out = await craft(full(), { items: stock, gp: 20 });
+    expect(done).toBe(true);
+    expect(out.result.crafting!.failure).toEqual({ reason: "code", message: "late no" });
+  });
+});

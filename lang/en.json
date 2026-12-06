@@ -292,13 +292,19 @@
       "hooks": {
         "start": "a crafting starts",
         "checkResult": "a check was rolled",
+        "chosen": "an ingredient was chosen (5.0)",
+        "check": "a check counts (5.0)",
+        "finish": "a crafting finishes (5.0)",
         "processed": "a crafting is done",
         "preLearn": "a recipe is about to be learned",
         "forget": "a recipe was forgotten"
       },
       "help": {
-        "start": "<code>recipe</code> and <code>actor</code> (who crafts): the recipe of this crafting, before anything is paid. Change it to change this crafting (before the first <code>await</code>).",
+        "start": "<code>recipe</code> and <code>actor</code> (who crafts): the recipe of this crafting, before anything is paid. Change it to change this crafting (before the first <code>await</code>). 5.0: <code>ctx</code> as well.",
         "checkResult": "<code>context.actor</code>, <code>context.crafting</code>, <code>context.check</code>, <code>context.progress</code> (successes and fails so far) and <code>context.result</code> (<code>{success, fail}</code>). Change <code>context.result</code> to change the check, <code>await context.reroll()</code> rolls it again, <code>context.rerolls</code> counts the rerolls. The crafting waits for the macro.",
+        "chosen": "<code>ctx</code>, <code>ingredient</code>, <code>section</code> (requires, costs, results) and <code>preview</code> (the crafting window shows it: change nothing outside ctx). <code>ctx.costs</code>, <code>ctx.results</code>, <code>ctx.data</code> change this crafting.",
+        "check": "<code>ctx</code> and <code>info</code>: <code>info.check</code>, <code>info.progress</code> and <code>info.result</code> (<code>{success, fail}</code>); change <code>info.result</code> to change what counts, <code>ctx.fail(reason)</code> ends the crafting.",
+        "finish": "<code>ctx</code> and <code>success</code>, before the results are given; <code>ctx.results</code> can still change them, <code>ctx.fail(reason)</code> fails it.",
         "processed": "<code>data.recipe</code>, <code>data.result</code> and <code>data.processed</code> (the item changes) of the finished crafting.",
         "preLearn": "<code>actor</code> and <code>item</code>, the recipe the actor is about to learn.",
         "forget": "<code>actor</code> and <code>item</code>, the recipe the actor forgot."

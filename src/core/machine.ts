@@ -14,7 +14,7 @@
  * | finish(false) |                                 | failed (check)     |
  */
 import { newId, type CheckStep, type Crafting, type FailureReason } from "./model.js";
-import { contextFor, contextForPlan, CraftingFailure } from "./ctx.js";
+import { contextFor, contextForPlan, CraftingFailure, settle } from "./ctx.js";
 import { evaluate, type Evaluation } from "./evaluate.js";
 import { ApplyError, applyMoment, buildLedger, revertEntries } from "./ledger.js";
 import { resolveAdded, type Plan } from "./plan.js";
@@ -68,7 +68,9 @@ export class Machine {
       const ctx = contextForPlan(plan);
       // the hook "start" of 4.x: after the choices, before the code "start" (compatibility view)
       await this.ports.hooks?.start?.(ctx);
+      await settle(ctx);
       await this.ports.code.run("start", ctx);
+      await settle(ctx);
     } catch (e) {
       return this.failBeforeStart(crafting, e);
     }
@@ -116,10 +118,21 @@ export class Machine {
       if (index === undefined) return "notNow";
     }
     const check = step.step.options[index];
-    const result = await this.ports.checks.roll(crafting, check);
-    if (!result) return "notNow";
-    const hits = Math.min(Math.max(0, Math.floor(result.success)), step.missing);
-    const fails = Math.max(0, Math.floor(result.fail));
+    const rolled = await this.ports.checks.roll(crafting, check);
+    if (!rolled) return "notNow";
+    // code "check": may change what counts ({ success, fail }); ctx.fail ends the crafting
+    const result = { ...rolled };
+    try {
+      const ctx = contextFor(crafting, this.ports);
+      await this.ports.code.run("check", ctx, { check, result, progress: { hits: crafting.checks.hits, fails: crafting.checks.fails } });
+      await settle(ctx);
+    } catch (e) {
+      if (!(e instanceof CraftingFailure)) console.error("Beavers Crafting | recipe code (check):", e);
+      await this.finish(crafting, false, reasonOf(e), message(e));
+      return "finished";
+    }
+    const hits = Math.min(Math.max(0, Math.floor(Number(result.success) || 0)), step.missing);
+    const fails = Math.max(0, Math.floor(Number(result.fail) || 0));
     if (crafting.recipe.checks?.failsInARow && hits > 0) crafting.checks.fails = 0;
     crafting.checks.hits += hits;
     crafting.checks.fails += fails;
@@ -152,7 +165,9 @@ export class Machine {
   async finish(crafting: Crafting, success: boolean, reason: FailureReason = "check", why = ""): Promise<Crafting> {
     let failure: { reason: FailureReason; message: string } | undefined = success ? undefined : { reason, message: why };
     try {
-      await this.ports.code.run("finish", contextFor(crafting, this.ports), success);
+      const ctx = contextFor(crafting, this.ports);
+      await this.ports.code.run("finish", ctx, success);
+      await settle(ctx);
     } catch (e) {
       success = false;
       failure = { reason: reasonOf(e), message: message(e) };

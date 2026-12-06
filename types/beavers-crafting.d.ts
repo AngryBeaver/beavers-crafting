@@ -1,0 +1,165 @@
+/**
+ * Beaver's Crafting 5.0: types for recipe code, crafting hooks and Foundry hooks (FEATURES #33).
+ *
+ * It ships in the module folder (modules/beavers-crafting/types/). In an editor (VS Code and others) copy it next to
+ * a file with your recipe code and put at its top:
+ *   /// <reference path="./beavers-crafting.d.ts" />
+ * and write the code as one object:
+ *   ({ chosen(ing, section, preview) {}, start() {}, check(info) {}, finish(success) {} })
+ * The code sees `ctx` (this API) and `actor` (the crafting actor).
+ */
+
+declare namespace BeaversCrafting {
+  type Section = "requires" | "costs" | "results";
+  type Status = "running" | "succeeded" | "failed";
+
+  /** one thing a recipe needs, uses or gives */
+  interface Ingredient {
+    /** "item" | "money" | "script" | "actor" | "anyOf" | "table" | "macro", or a kind another module registered */
+    kind: string;
+    /** uuid of the item / actor / table, the currency id for money */
+    ref: string;
+    qty: number;
+    name: string;
+    img: string;
+    /** a cost that is used up even when the crafting fails */
+    keepOnFail?: boolean;
+    /** a result that is given even when the crafting fails */
+    giveOnFail?: boolean;
+    /** what the kind needs besides ref; data.actor: the actor it is taken from / given to (default: the crafter) */
+    data?: Record<string, any>;
+  }
+
+  interface CheckDef {
+    /** the test class of Beaver's System Interface, e.g. "SkillTest" */
+    type: string;
+    data: Record<string, any>;
+  }
+
+  interface CheckPlan {
+    steps: { hits: number; options: CheckDef[] }[];
+    fails: number;
+    failsInARow?: boolean;
+  }
+
+  interface Recipe {
+    version: 5;
+    name: string;
+    img: string;
+    kind: "recipe" | "blueprint";
+    folder?: string;
+    instruction?: string;
+    activation: string[];
+    time?: "instantly" | "interaction";
+    requires: { id: string; options: Ingredient[] }[];
+    costs: { id: string; options: Ingredient[] }[];
+    results: { id: string; options: Ingredient[] }[];
+    checks?: CheckPlan;
+    consumeOnFail: boolean;
+    code?: string;
+  }
+
+  /** what to find an ingredient by: the object, its name or a test */
+  type Match = Ingredient | string | ((ing: Ingredient) => boolean);
+
+  interface IngredientList {
+    /** before the start: the planned ingredients (change qty in place); after: the ledger entries */
+    list(): Ingredient[];
+    find(match: Match): Ingredient | undefined;
+    add(ing: Partial<Ingredient> & { name: string }): Ingredient;
+    /** removes what is not done yet; false when nothing was removed */
+    remove(match: Match): boolean;
+    /** money: an ingredient of kind money in this list */
+    money(currency: string, qty: number): Ingredient;
+  }
+
+  interface CostList extends IngredientList {
+    /** used up even when the crafting fails */
+    keepOnFail(match: Match): void;
+  }
+
+  interface ResultList extends IngredientList {
+    /** given even when the crafting fails */
+    giveOnFail(match: Match): void;
+  }
+
+  interface Crafting {
+    version: 5;
+    id: string;
+    recipe: Recipe;
+    recipeUuid?: string;
+    crafter: string;
+    target?: string;
+    status: Status;
+    failure?: { reason: "check" | "code" | "apply" | "untrusted"; message: string };
+    checks: { hits: number; fails: number; log: { type: string; success: number; fail: number; margin?: number }[] };
+    notes?: string[];
+    data: Record<string, any>;
+  }
+
+  /** the one API of recipe code, crafting hooks and Foundry hooks */
+  interface Ctx {
+    /** uuid of the crafting actor */
+    readonly crafter: string;
+    /** the crafting actor */
+    readonly actor: Actor;
+    /** uuid of the target (the first actor matched in the requirements), can be set */
+    target?: string;
+    readonly targetActor?: Actor;
+    /** the recipe item the code comes from */
+    readonly recipeUuid?: string;
+    readonly recipe: Recipe;
+    /** the crafting window shows what would happen: nothing is rolled, asked or changed */
+    readonly preview: boolean;
+    /** undefined before the start */
+    readonly crafting?: Crafting;
+    readonly status?: Status;
+    /** the checks; change them before the start */
+    checks?: CheckPlan;
+    readonly requires: IngredientList;
+    readonly costs: CostList;
+    readonly results: ResultList;
+    /** stored with the crafting: what code decides (the code itself always comes from the recipe item) */
+    readonly data: Record<string, any>;
+    /** the crafting fails with this reason (no error is logged) */
+    fail(reason: string): never;
+    /** a line for the chat card */
+    note(text: string): void;
+    /** the crafting waits for this; for listeners of Foundry hooks (call it in the listener, before an await) */
+    waitFor(promise: unknown): void;
+  }
+
+  interface CheckInfo {
+    check: CheckDef;
+    /** change it to change what counts */
+    result: { success: number; fail: number; margin?: number };
+    /** before this check */
+    progress: { hits: number; fails: number };
+  }
+
+  /** the recipe code: one object, every moment optional */
+  interface RecipeCode {
+    /** once per requirement, cost and result after the choices (also in the crafting window: preview) */
+    chosen?(ing: Ingredient, section: Section, preview: boolean): void | Promise<void>;
+    /** before anything is taken */
+    start?(): void | Promise<void>;
+    /** after a check was rolled, before it counts */
+    check?(info: CheckInfo): void | Promise<void>;
+    /** before the results are given (success) or the costs are refunded */
+    finish?(success: boolean): void | Promise<void>;
+  }
+}
+
+/** in recipe code */
+declare const ctx: BeaversCrafting.Ctx;
+declare const actor: Actor;
+
+/**
+ * Foundry hooks with ctx (Hooks.on):
+ *   "beavers-crafting.chosen"  (ctx, ingredient, section, preview)
+ *   "beavers-crafting.check"   (ctx, info: CheckInfo)
+ *   "beavers-crafting.finish"  (ctx, success)
+ *   "beavers-crafting.start"   (recipe (4.x shape), actor, waitFor, ctx)
+ *   "beavers-crafting.checkResult" (context) with context.ctx
+ *   "beavers-crafting.processed"   (data) with data.ctx and data.crafting
+ */

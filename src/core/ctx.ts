@@ -60,6 +60,33 @@ export interface Ctx {
   fail(reason: string): never;
   /** a line for the chat card */
   note(text: string): void;
+  /**
+   * the crafting waits for this before it goes on: for listeners of Foundry hooks, which Foundry does not wait for
+   * (call it in the listener, not after an await)
+   */
+  waitFor(promise: unknown): void;
+}
+
+const waiting = new WeakMap<object, Promise<unknown>[]>();
+function waitFor(ctx: object, promise: unknown) {
+  const list = waiting.get(ctx) ?? [];
+  list.push(Promise.resolve(promise));
+  waiting.set(ctx, list);
+}
+
+/**
+ * waits for what was passed to ctx.waitFor (also what is added while waiting); the first failure is thrown after all
+ * have settled (ctx.fail in a listener fails the crafting)
+ */
+export async function settle(ctx: Ctx): Promise<void> {
+  let failure: unknown;
+  for (let list = waiting.get(ctx); list?.length; list = waiting.get(ctx)) {
+    waiting.set(ctx, []);
+    for (const outcome of await Promise.allSettled(list)) {
+      if (outcome.status === "rejected" && failure === undefined) failure = outcome.reason;
+    }
+  }
+  if (failure !== undefined) throw failure;
 }
 
 /** what a plan holds that ctx works on before the start */
@@ -152,6 +179,9 @@ export function contextForPlan(plan: PlanState): Ctx {
     data: plan.data,
     fail,
     note: (text: string) => void plan.notes.push(text),
+    waitFor(promise: unknown) {
+      waitFor(this, promise);
+    },
   };
 }
 
@@ -235,6 +265,9 @@ export function contextFor(crafting: Crafting, ports?: Ports): Ctx {
     },
     note(text: string) {
       (crafting.notes ??= []).push(text);
+    },
+    waitFor(promise: unknown) {
+      waitFor(this, promise);
     },
   };
 }

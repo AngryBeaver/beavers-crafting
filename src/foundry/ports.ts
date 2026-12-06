@@ -12,7 +12,8 @@ import { dnd5eCopyContent, getActorContentPool } from "../ContainerHandler.js";
 import { anyOfActorCandidates, checkNearbyActor, tokenCandidate } from "../NearbyActor.js";
 import { callCheckResultHook } from "../CheckResultHook.js";
 import { markReplaced } from "../helpers/Compat.js";
-import { legacyHooks, legacyRecipe, recipeCode } from "./code.js";
+import { legacyHooks, legacyRecipe, recipeCode, withDocs } from "./code.js";
+import { contextFor } from "../core/ctx.js";
 
 const NS = Settings.NAMESPACE;
 
@@ -181,7 +182,7 @@ export function foundryPorts(code: Code = recipeCode): Ports {
           maxFails: crafting.recipe.checks?.fails ?? 0,
         };
         const result = await callCheckResultHook(
-          { actor, crafting: crafting as any, check: check as any, progress },
+          { actor, crafting, check: check as any, progress, ctx: withDocs(contextFor(crafting)) },
           () => testOf(check).action(initiator),
         );
         return result;

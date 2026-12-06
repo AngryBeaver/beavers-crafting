@@ -55,6 +55,26 @@ export function actorDoc(ctx: Ctx) {
   return (globalThis as any).fromUuidSync?.(ctx.crafter);
 }
 
+/** ctx in Foundry: ctx.actor (the crafter) and ctx.targetActor as documents, read when used */
+export function withDocs<T extends Ctx>(ctx: T): T & { actor: any; targetActor: any } {
+  if (!Object.getOwnPropertyDescriptor(ctx, "actor")) {
+    const doc = (uuid?: string) => (uuid ? (globalThis as any).fromUuidSync?.(uuid) : undefined);
+    Object.defineProperty(ctx, "actor", { get: () => doc(ctx.crafter), enumerable: false });
+    Object.defineProperty(ctx, "targetActor", { get: () => doc(ctx.target), enumerable: false });
+  }
+  return ctx as T & { actor: any; targetActor: any };
+}
+
+/**
+ * the Foundry hooks of the moments: "beavers-crafting.chosen" (ctx, ingredient, section, preview),
+ * "beavers-crafting.check" (ctx, { check, result, progress }), "beavers-crafting.finish" (ctx, success).
+ * A listener that needs time passes its promise to ctx.waitFor; the crafting waits for it.
+ */
+const HOOKED: CodeMoment[] = ["chosen", "check", "finish"];
+function callMomentHook(moment: CodeMoment, ctx: Ctx, args: any[]) {
+  if (HOOKED.includes(moment)) Hooks.callAll(`${Settings.NAMESPACE}.${moment}`, ctx, ...args);
+}
+
 const warned = new Set<string>();
 /** once per recipe: it still uses the 4.x API */
 function warnLegacy(ctx: Ctx, what: string) {
@@ -103,7 +123,9 @@ async function runRecipeCode(moment: CodeMoment, ctx: Ctx, args: any[]) {
 
 export const recipeCode: Code = {
   async run(moment, ctx, ...args) {
+    withDocs(ctx);
     await runRecipeCode(moment, ctx, args);
+    callMomentHook(moment, ctx, args);
   },
   async runMacro(ref, ctx, qty) {
     const macro: any = await fromUuid(ref);
@@ -132,19 +154,20 @@ export const legacyHooks = {
       const waitFor = (promise: unknown) => {
         waiting.push(Promise.resolve(promise).catch((e) => console.error("Beavers Crafting | start hook:", e)));
       };
-      Hooks.call(`${Settings.NAMESPACE}.start`, views.recipeData, actorDoc(ctx), waitFor);
+      // 5.0: ctx as the fourth argument (ctx.waitFor works as well)
+      Hooks.call(`${Settings.NAMESPACE}.start`, views.recipeData, actorDoc(ctx), waitFor, withDocs(ctx));
       while (waiting.length) await Promise.all(waiting.splice(0));
     } finally {
       views.done();
     }
   },
   async processed(crafting: Crafting) {
-    const ctx = contextFor(crafting);
+    const ctx = withDocs(contextFor(crafting));
     // result.updateActorProperty of old code: applied on success, as 4.x did
     const update = crafting.data?.legacyActorUpdate;
     if (crafting.status === "succeeded" && update && Object.keys(update).length) await actorDoc(ctx)?.update(update);
     const views = openViews(ctx, crafting.status === "succeeded");
-    Hooks.call(`${Settings.NAMESPACE}.processed`, { recipe: views.recipeData, result: views.result, processed: undefined, crafting });
+    Hooks.call(`${Settings.NAMESPACE}.processed`, { recipe: views.recipeData, result: views.result, processed: undefined, crafting, ctx });
     // the chat card, as 4.x posted it at the end
     await sendChatCard(crafting);
   },
