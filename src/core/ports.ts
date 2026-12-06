@@ -77,20 +77,7 @@ export interface Clock {
   now(): number;
 }
 
-/**
- * Changes on an actor the user does not own are carried out by the active GM's client (#10).
- * Without a relay, every actor counts as owned (the change is tried here and Foundry refuses what is not allowed).
- */
-export interface Relay {
-  owns(actor: string): boolean;
-  /** a GM is online to carry it out */
-  available(): boolean;
-  /** applies or reverts the entries (same kind, actor, op) on the GM's client; apply returns the undos */
-  run(mode: "apply" | "revert", entries: Entry[], crafting: Crafting): Promise<any[] | void>;
-}
-
 export interface Ports {
-  relay?: Relay;
   inventory: Inventory;
   scripts: Scripts;
   matcher: Matcher;

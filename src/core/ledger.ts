@@ -71,9 +71,7 @@ export async function applyMoment(crafting: Crafting, moment: Moment, ports: Por
   const open = crafting.ledger.filter((e) => e.when === moment && e.state === "open");
   for (const batch of batches(open)) {
     try {
-      const undos = viaRelay(batch, ports)
-        ? await ports.relay!.run("apply", batch, crafting)
-        : await getKind(batch[0].kind).apply!(batch, ports, crafting);
+      const undos = await getKind(batch[0].kind).apply!(batch, ports, crafting);
       batch.forEach((e, i) => {
         e.state = "done";
         e.undo = undos?.[i];
@@ -89,14 +87,8 @@ export async function applyMoment(crafting: Crafting, moment: Moment, ports: Por
 export async function revertEntries(crafting: Crafting, test: (e: Entry) => boolean, ports: Ports): Promise<void> {
   const done = crafting.ledger.filter((e) => e.state === "done" && test(e)).reverse();
   for (const batch of batches(done)) {
-    if (viaRelay(batch, ports)) await ports.relay!.run("revert", batch, crafting);
-    else await getKind(batch[0].kind).revert?.(batch, ports, crafting);
+    await getKind(batch[0].kind).revert?.(batch, ports, crafting);
     batch.forEach((e) => (e.state = "reverted"));
     await ports.store.save(crafting);
   }
-}
-
-/** the entries are on an actor the user does not own: the GM's client carries them out (#10) */
-function viaRelay(batch: Entry[], ports: Ports): boolean {
-  return !!ports.relay && !ports.relay.owns(batch[0].actor);
 }

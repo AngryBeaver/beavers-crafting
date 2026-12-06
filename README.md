@@ -517,12 +517,6 @@ A recipe macro may rewrite the macro of its own crafting (beavers-looting does).
 A crafting stored *by interaction* keeps its rewritten macro: it runs for the player who started it, also after a
 reload, but not on the Gamemaster's or another player's computer (a player could have changed it on the actor).
 
-### Gamemaster carries out changes
-A recipe may take from or give to an actor the player does not own: steal from a dead wolf, pay a merchant (in code:
-`data.actor` of a cost, `data.from` of a result). Foundry lets only owners change an actor, so the Gamemaster's
-client carries out these items and money for the player (on, by default). No Script or Macro runs for it as
-Gamemaster. Off, or without a Gamemaster online, such recipes are refused for players.
-
 ### Code on the 4.x API
 Lists the recipes (world, actors, compendiums) and crafting hooks whose code still uses the API of 4.x. It works until
 6.0; move it to `ctx` before then (see [Code](macros.md)).

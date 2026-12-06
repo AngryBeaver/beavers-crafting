@@ -289,10 +289,10 @@ Measured on this build: all beavers-testing suites, BSA in 13 systems (cyberpunk
 - `types/beavers-crafting.d.ts` ships with the module (macro authors, FEATURES #33).
 - `v5.legacyReport()` and the GM setting "Code on the 4.x API": recipes (world, actors, packs) and hook rows that
   still use the 4.x API, read from the text.
-- Relay (#10, `foundry/relay.ts`): entries on an actor the user does not own go over the module socket to the active
-  GM's client. It carries out only items and money (no Script / Macro runs as GM), only for a user who owns the
-  crafting actor, and only with the world setting "Gamemaster carries out changes" (default on). Without a GM or
-  with the setting off, evaluate refuses. The GM cannot verify that the entries come from the recipe (a player
-  can write the crafting on their own actor): the setting is the GM's control.
+- Relay (#10) built and removed again before 5.0.0: the GM's client carried out entries a player sent, and it
+  cannot verify that they come from a recipe (a player can send any list over the socket). Rule for 5.0: crafting
+  changes actors only on the client of the user who crafts (Foundry refuses what that user does not own) and runs
+  nothing on the GM's behalf; a module that needs the GM brings its own socket and checks the request. The ledger
+  keeps `actor` per entry, so #10 can come back in a safe form (the GM works the entries out from a trusted recipe).
 
 Not done: moments `learn` / `forget` for recipe code (the hooks preLearn / forget stay with actor and item).

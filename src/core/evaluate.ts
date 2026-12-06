@@ -56,11 +56,6 @@ export async function evaluate(plan: Plan, ports: Ports): Promise<Evaluation> {
     ...(await lines("costs", plan.costs, plan.crafter, ports, plan)),
   ];
   const missing = result.filter((l) => l.ok === false).map((l) => describe(l));
-  // changes on actors the user does not own need a GM online (FEATURES 10)
-  const others = [...plan.costs, ...plan.results].flatMap((i) => [i.data?.actor, i.data?.from]).filter((a) => a && a !== plan.crafter);
-  if (ports.relay && others.some((a) => !ports.relay!.owns(a)) && !ports.relay.available()) {
-    missing.push(ports.text ? ports.text("beaversCrafting.v5.needsGM") : "a Gamemaster must be online");
-  }
   // open choices (preview): one option that is there is enough
   for (const open of plan.open) {
     if (open.section === "results") continue;

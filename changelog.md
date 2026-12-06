@@ -11,8 +11,6 @@ Recipes, craftings and code of 4.x keep working; code written for 4.x until 6.0.
 - The crafting window, the recipe list, the token menu and crafting itself decide with the same check: what the window
   shows craftable can be crafted. Choices made in the window (one of, AnyOf, the token) stay when it redraws, e.g.
   when a token moves.
-- A recipe can take from or give to an actor the player does not own (steal from a dead creature, pay a merchant): the
-  Gamemaster's client carries it out. New setting **Gamemaster carries out changes** (on).
 - Craftings started with 4.x go on with 5.0.
 
 ### Recipes

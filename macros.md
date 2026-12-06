@@ -37,8 +37,9 @@ An error or `ctx.fail(reason)` stops the crafting; it counts as failed, what was
 
 An ingredient: `{kind, ref, qty, name, img, keepOnFail?, giveOnFail?, data?}`; `kind` is `item`, `money`, `script`,
 `actor`, `anyOf`, `table` or `macro`, `ref` the uuid (the currency id for money). `data.actor` takes a cost from
-another actor, `data.from` takes a result from another actor when it is given; changes on an actor the player does not
-own are carried out by the Gamemaster (setting **Gamemaster carries out changes**).
+another actor, `data.from` takes a result from another actor when it is given. Crafting changes actors on the client
+of the user who crafts: Foundry refuses changes on an actor that user does not own. Crafting runs nothing on the
+Gamemaster's behalf; a recipe that needs the Gamemaster brings its own socket and checks what it is asked.
 
 ## Examples
 ### Dynamic DCs
