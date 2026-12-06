@@ -211,6 +211,11 @@
         "ingredientMany": "{count} ingrédients"
       }
     },
+    "v5": {
+      "needsGM": "les changements sur des acteurs que vous ne possédez pas demandent un MJ connecté et le paramètre « Le MJ effectue les changements »",
+      "relayTimeout": "le MJ n’a pas répondu",
+      "noTarget": "pas de cible pour {name}"
+    },
     "legacyReport": {
       "menuName": "Code sur l'API 4.x",
       "menuLabel": "Afficher",
@@ -316,6 +321,10 @@
       "spent": "{actor} dépense un point de chance pour « {crafting} » et relance."
     },
     "settings": {
+      "relayChanges": {
+        "name": "Le MJ effectue les changements",
+        "hint": "Une fabrication qui prend ou donne à un acteur que le joueur ne possède pas (voler une créature morte, payer un marchand) : le client du MJ effectue les objets et l’argent. Désactivé : ces recettes sont refusées aux joueurs."
+      },
       "moduleButton": {
         "name": "Configurer le module",
         "hint": "Configurer le module, ex. : configurer les sous-types d’objets 'Recipe' et 'AnyOf'.",

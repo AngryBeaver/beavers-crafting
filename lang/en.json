@@ -261,6 +261,11 @@
       "learned": "{actor} learned \"{recipe}\".",
       "rejected": "The Gamemaster rejected learning \"{recipe}\"."
     },
+    "v5": {
+      "needsGM": "changes on actors you do not own need a Gamemaster online and the setting “Gamemaster carries out changes”",
+      "relayTimeout": "the Gamemaster did not answer",
+      "noTarget": "no target for {name}"
+    },
     "legacyReport": {
       "menuName": "Code on the 4.x API",
       "menuLabel": "Show",
@@ -410,6 +415,10 @@
           "approve": "Gamemaster approves",
           "direct": "Players learn directly"
         }
+      },
+      "relayChanges": {
+        "name": "Gamemaster carries out changes",
+        "hint": "A crafting that takes from or gives to an actor the player does not own (stealing from a dead creature, paying a merchant): the Gamemaster's client carries out the items and money. Off: such recipes are refused for players."
       },
       "recipeEditing": {
         "name": "Player editing of recipes",

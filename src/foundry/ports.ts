@@ -14,6 +14,7 @@ import { callCheckResultHook } from "../CheckResultHook.js";
 import { markReplaced } from "../helpers/Compat.js";
 import { legacyHooks, legacyRecipe, recipeCode, withDocs } from "./code.js";
 import { contextFor } from "../core/ctx.js";
+import { foundryRelay } from "./relay.js";
 
 const NS = Settings.NAMESPACE;
 
@@ -61,6 +62,7 @@ async function noContainerStacking(components: Component[]) {
 
 export function foundryPorts(code: Code = recipeCode): Ports {
   return {
+    relay: foundryRelay,
     hooks: legacyHooks,
     inventory: {
       count(actor, ing) {

@@ -211,6 +211,11 @@
         "ingredientMany": "{count} ingredientes"
       }
     },
+    "v5": {
+      "needsGM": "mudanças em atores que você não possui precisam de um Mestre online e da configuração “O Mestre executa as mudanças”",
+      "relayTimeout": "o Mestre não respondeu",
+      "noTarget": "sem alvo para {name}"
+    },
     "legacyReport": {
       "menuName": "Código na API 4.x",
       "menuLabel": "Mostrar",
@@ -316,6 +321,10 @@
       "spent": "{actor} gasta um ponto de sorte em \"{crafting}\" e tenta de novo."
     },
     "settings": {
+      "relayChanges": {
+        "name": "O Mestre executa as mudanças",
+        "hint": "Uma fabricação que tira de ou dá a um ator que o jogador não possui (roubar de uma criatura morta, pagar um mercador): o cliente do Mestre executa os itens e o dinheiro. Desligado: essas receitas são recusadas para jogadores."
+      },
       "moduleButton": {
         "name": "Configurar módulo",
         "hint": "Configurar Módulo ex.: configurar subtipos de itens 'Recipe' e 'AnyOf'.",

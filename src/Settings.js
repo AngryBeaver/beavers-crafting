@@ -28,6 +28,7 @@ export class Settings {
     static LAST_CLEANUP_TIMESTAMP = "lastCleanupTimestamp";
     static LEARN_MODE = "learnMode";
     static RECIPE_EDITING = "recipeEditing";
+    static RELAY_CHANGES = "relayChanges";
     static init() {
         game.settings.register(this.NAMESPACE, this.CREATE_ITEM_TITLE, {
             name: game.i18n.localize('beaversCrafting.settings.createItemTitle.name'),
@@ -197,6 +198,14 @@ export class Settings {
                 remove: game.i18n.localize('beaversCrafting.settings.containerContentHandling.choices.remove'),
                 move: game.i18n.localize('beaversCrafting.settings.containerContentHandling.choices.move'),
             }
+        });
+        game.settings.register(this.NAMESPACE, this.RELAY_CHANGES, {
+            name: game.i18n.localize('beaversCrafting.settings.relayChanges.name'),
+            hint: game.i18n.localize('beaversCrafting.settings.relayChanges.hint'),
+            scope: "world",
+            config: true,
+            default: true,
+            type: Boolean,
         });
         game.settings.register(this.NAMESPACE, this.LAST_CLEANUP_TIMESTAMP, {
             scope: "world",
