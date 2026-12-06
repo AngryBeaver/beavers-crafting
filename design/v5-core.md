@@ -276,3 +276,23 @@ Measured on this build: all beavers-testing suites, BSA in 13 systems (cyberpunk
 - Removed: `Crafting`, `Result`, `TestHandler`, the checks of `RecipeCompendium` (it keeps listing recipes:
   getForActor, getAll, filterForActor, filterForItems), `Recipe.runMacro` / `executeMacro`, the 4.x result types.
   The hook `beavers-crafting.checkResult` gets the 5.0 crafting.
+
+## 14. Step 4 (rest): ctx everywhere, the relay, the report
+
+- Code moment `check(info)`: after a check was rolled (and the hook checkResult), before it counts; `info.result`
+  can be changed, `ctx.fail` ends the crafting (reason `code`, costs refunded).
+- `ctx.waitFor(promise)`: the core waits for it after every moment (`settle`); a rejection fails like a throw.
+  In Foundry `ctx.actor` / `ctx.targetActor` are the documents.
+- Foundry hooks with ctx: `beavers-crafting.chosen` (ctx, ingredient, section, preview), `.check` (ctx, info),
+  `.finish` (ctx, success); `.start` gets ctx as fourth argument, `.checkResult` `context.ctx`, `.processed`
+  `data.ctx`. Crafting hook rows for chosen / check / finish (their run is waited for).
+- `types/beavers-crafting.d.ts` ships with the module (macro authors, FEATURES #33).
+- `v5.legacyReport()` and the GM setting "Code on the 4.x API": recipes (world, actors, packs) and hook rows that
+  still use the 4.x API, read from the text.
+- Relay (#10, `foundry/relay.ts`): entries on an actor the user does not own go over the module socket to the active
+  GM's client. It carries out only items and money (no Script / Macro runs as GM), only for a user who owns the
+  crafting actor, and only with the world setting "Gamemaster carries out changes" (default on). Without a GM or
+  with the setting off, evaluate refuses. The GM cannot verify that the entries come from the recipe (a player
+  can write the crafting on their own actor): the setting is the GM's control.
+
+Not done: moments `learn` / `forget` for recipe code (the hooks preLearn / forget stay with actor and item).
