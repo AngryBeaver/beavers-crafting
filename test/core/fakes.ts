@@ -72,7 +72,9 @@ export class World {
         async untake(actor, entries: Entry[]) {
           const a = world.actors[actor];
           for (const e of entries) {
-            a.items[e.undo.name] = (a.items[e.undo.name] ?? 0) + e.undo.qty;
+            // without an undo (a crafting from 4.x): the item of the entry, as the Foundry port does
+            const u = e.undo?.name ? e.undo : { name: e.name, qty: e.qty };
+            a.items[u.name] = (a.items[u.name] ?? 0) + u.qty;
             world.log.push(`untake ${actor} ${e.qty} ${e.name}`);
           }
         },

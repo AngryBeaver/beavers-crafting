@@ -189,3 +189,25 @@ an ingredient with `data.of = "target"` is resolved against the target. Tested i
 - Unit tests: the 18 baseline scenarios with the same outcome, plus: failure while applying at start / at success
   (everything reverted), refund in reverse order, entries on two actors (pickpocket with a fake relay), "not now"
   for a closed check choice, `fromLegacy` for each old component type.
+
+## 9. Step 2: DataModels
+
+`src/foundry/models.ts`: a `RecipeModel` and a `CraftingModel` (Foundry `DataModel`) over the plain types of
+`model.ts`. The data stays where it is (item flag `recipe`, actor flag `crafting.<key>`), so every system keeps its
+item types. Old shapes are converted when read (`migrateData`), there is no world migration:
+
+- a recipe without `version: 5` → `recipeFromLegacy` (`core/legacy.ts`)
+- a crafting stored by 4.x → `craftingFromLegacy` (`core/legacyCrafting.ts`): `result._components` and
+  `_currencyResult` become ledger entries in their state (taken costs `done`, given back on a failure unless the
+  recipe consumes; results `open` until success), `restore` becomes the `undo` of the item it belongs to (BSA
+  `isSame`), the status comes from `isFinished` / `_hasException` / the checks. The key of the flag stays, so saving
+  the crafting replaces the 4.x one. A crafting started by 4.x is finished by the 5.0 engine.
+
+Foundry's `migrateDataSafe` ignores the return value of `migrateData`: the conversion replaces the source in place.
+
+## 10. Code and trust (decided 2026-12-06)
+
+4.21.3 checks code before it runs; 4.21.5 had to add rules because a recipe macro rewrote its own crafting's macro
+(beavers-looting). In 5.0 code never travels with a crafting: it is always the code of the recipe item (by
+`recipeUuid`), and what code decides goes into `ctx.data`. The check is one question: is the code of that item
+trusted? Old recipes that still rewrite `recipeData.macro` (compatibility view, step 4) keep the 4.21.5 rule until 6.0.

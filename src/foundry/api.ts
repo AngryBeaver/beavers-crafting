@@ -6,14 +6,16 @@ import { plan, type PlanOptions } from "../core/plan.js";
 import { evaluate } from "../core/evaluate.js";
 import { Machine } from "../core/machine.js";
 import { recipeFromLegacy } from "../core/legacy.js";
+import { craftingFromLegacy } from "../core/legacyCrafting.js";
 import { foundryPorts } from "./ports.js";
+import { craftingOf, craftingsOf, recipeOfData, recipeOfItem } from "./models.js";
 import { Settings } from "../Settings.js";
 
-/** the 5.0 recipe of a recipe item (4.x data converted) */
+/** the 5.0 recipe of a recipe item (4.x data converted by the RecipeModel) */
 export async function recipeOf(uuid: string) {
   const item: any = await fromUuid(uuid);
   if (!item) throw new Error(`Beavers Crafting | recipe ${uuid} not found`);
-  return recipeFromLegacy(foundry.utils.getProperty(item, `flags.${Settings.NAMESPACE}.recipe`) ?? {}, item.name, item.img);
+  return recipeOfItem(item);
 }
 
 export const v5 = {
@@ -21,6 +23,10 @@ export const v5 = {
   evaluate,
   Machine,
   recipeFromLegacy,
+  craftingFromLegacy,
+  recipeOfData,
+  craftingOf,
+  craftingsOf,
   foundryPorts,
   recipeOf,
   /** plans and crafts (time "instantly": all checks at once; "interaction": started) */
@@ -34,11 +40,11 @@ export const v5 = {
     if (result.refused?.reasons.length) ports.warn?.(result.refused.reasons.join(", "));
     return result;
   },
-  /** the next check of a running crafting stored on the actor */
+  /** the next check of a running crafting stored on the actor; a crafting stored by 4.x goes on as well */
   async rollCheck(actorUuid: string, craftingId: string) {
     const actor: any = await fromUuid(actorUuid);
-    const data = foundry.utils.deepClone(actor.getFlag(Settings.NAMESPACE, `crafting.${craftingId.replace(/\./g, "-")}`));
-    if (data?.version !== 5) throw new Error(`Beavers Crafting | no 5.0 crafting ${craftingId}`);
+    const data = craftingOf(actor, craftingId.replace(/\./g, "-"));
+    if (!data) throw new Error(`Beavers Crafting | no crafting ${craftingId}`);
     return { outcome: await new Machine(foundryPorts()).rollCheck(data), crafting: data };
   },
 };
