@@ -125,6 +125,8 @@ export interface Crafting {
   /** the requirements as they were resolved (display) */
   requires: Ingredient[];
   ledger: Entry[];
+  /** lines for the chat card (ctx.note) */
+  notes?: string[];
   /** what code stores with the crafting (ctx.data) */
   data: Record<string, any>;
   startedAt: number;
