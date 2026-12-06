@@ -489,6 +489,10 @@ user it runs for), or when it is the same code as the recipe it was learned from
 while the setting was unlocked) does not run for others: a warning names it, and its sheet shows **Trust this code**
 for the Gamemaster. Code from compendiums always runs.
 
+A recipe macro may rewrite the macro of its own crafting (beavers-looting does). What trusted code writes is trusted.
+A crafting stored *by interaction* keeps its rewritten macro: it runs for the player who started it, also after a
+reload, but not on the Gamemaster's or another player's computer (a player could have changed it on the actor).
+
 ### Create Beaver's Item Button
 Adds a button to the Item Directory to create Beaver's Crafting items (Recipe, AnyOf) directly (Foundry v12+).
 Enable **Add Beaver's Item Button** in the module settings.

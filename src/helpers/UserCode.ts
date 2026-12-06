@@ -92,6 +92,7 @@ export function assertTrustedCode(kind: CodeKind, uuid: string | undefined, code
 export function isTrustedCode(kind: CodeKind, uuid: string | undefined, code: string): boolean {
     if (!code || recipeEditing() === "unlocked") return true;
     if (!uuid) return false;
+    if (kind === "recipe" && derived.has(`${uuid}\n${code}`)) return true;
     const key = `${kind}\n${uuid}\n${code}`;
     let trusted = trustCache.get(key);
     if (trusted === undefined) {
@@ -123,6 +124,36 @@ function _isTrusted(kind: CodeKind, uuid: string, code: string, depth: number): 
         return game["items"].some(i => i.name === doc.name && codeOf(kind, i) === code && _isTrusted(kind, i.uuid, code, depth + 1));
     }
     return false;
+}
+
+/* ---------- code that trusted code wrote ---------- */
+
+/**
+ * A recipe macro may rewrite the macro of its crafting (beavers-looting: requiredChosen sets recipeData.macro to the
+ * macro that finishes the search). The new macro was written by trusted code (the old one, or a start hook, which is
+ * module code), so it is trusted for the recipe it came from, in this session.
+ */
+const derived = new Set<string>();
+
+/** before: the macro before the trusted code ran; after: the macro it left */
+export function trustDerivedCode(uuid: string | undefined, before: string, after: string) {
+    if (!uuid || !after || after === before) return;
+    if (before && !isTrustedCode("recipe", uuid, before)) return;
+    derived.add(`${uuid}\n${after}`);
+}
+
+/**
+ * A crafting stored on an actor and resumed later (time to craft "by interaction", after a reload) keeps the rewritten
+ * macro. It runs on the client of the player who stored the crafting: code a player could have written runs only on
+ * that player's own client, never on the client of a Gamemaster or of another player.
+ * actor: the actor the crafting is stored on (an unlinked token keeps it on its token document)
+ */
+export function trustStoredCode(uuid: string | undefined, code: string, actor) {
+    if (!uuid || !code || isTrustedCode("recipe", uuid, code)) return;
+    const user = game["user"];
+    if (!user || user.isGM) return;
+    const stats = actor?.isToken ? actor.token?._stats : actor?._stats;
+    if (stats?.lastModifiedBy === user.id) derived.add(`${uuid}\n${code}`);
 }
 
 /** null: a document from before Foundry 12 that was not changed since, it can not tell */

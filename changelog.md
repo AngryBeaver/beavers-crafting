@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.21.5
+### Fixes
+- beavers-looting did not work since 4.21.3 unless "Player editing of recipes" was **Unlocked**: every search and
+  harvest showed "the code of … was changed by a player and does not run". A recipe macro may rewrite the macro of its
+  crafting (looting does this to carry what was decided about the body); the new code was taken for a player's change.
+  Now code that trusted code (the recipe macro, a start hook) writes is trusted too. A crafting stored "by interaction"
+  keeps it after a reload for the player who started it; on the client of a Gamemaster or of another player it still
+  does not run, since a player could have changed it on the actor.
+
 ## 4.21.4
 ### Fixes
 - Crafting window: a money cost (added with the coin button) showed a question mark instead of whether the actor can
