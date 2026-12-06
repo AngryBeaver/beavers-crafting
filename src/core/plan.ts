@@ -107,7 +107,13 @@ async function resolve(p: Plan, section: Section, slot: Slot, ing: Ingredient, p
   const kind = hasKind(ing.kind) ? getKind(ing.kind) : undefined;
   if (!kind?.resolve) return [ing];
   // an AnyOf of actors matches next to the crafter; of items in the crafter's inventory (results: in the world)
-  const result = await kind.resolve(ing, ing.data?.actor ?? p.crafter, ports, p.preview, section);
+  // whose things it looks at: data.of = "target" (e.g. an item of the target, FEATURES 12), data.actor, or the crafter
+  const actor = ing.data?.of === "target" ? p.target : ing.data?.actor ?? p.crafter;
+  if (!actor) {
+    p.problems.push(ports.text ? ports.text("beaversCrafting.v5.noTarget", { name: ing.name }) : `no target for ${ing.name}`);
+    return [];
+  }
+  const result = await kind.resolve(ing, actor, ports, p.preview, section);
   if ("problem" in result) {
     if (p.preview) {
       p.open.push({ section, slot, option: ing });
@@ -116,7 +122,10 @@ async function resolve(p: Plan, section: Section, slot: Slot, ing: Ingredient, p
     p.problems.push(result.problem);
     return [];
   }
-  if ("ingredients" in result) return result.ingredients.map((r) => ({ ...r, data: { ...r.data, slot: slot.id } }));
+  if ("ingredients" in result) {
+    result.ingredients.forEach((r) => setTarget(p, section, r));
+    return result.ingredients.map((r) => ({ ...r, data: { ...r.data, slot: slot.id } }));
+  }
   const key = `${choiceKey(section, slot.id)}/`;
   let index: number | undefined = p.choices[key];
   if (index !== undefined && !result.candidates[index]) index = undefined;
@@ -130,11 +139,16 @@ async function resolve(p: Plan, section: Section, slot: Slot, ing: Ingredient, p
   }
   p.choices[key] = index;
   const chosen = result.candidates[index];
-  if (chosen.kind === "actor" && section === "requires" && p.target === undefined) p.target = chosen.ref;
+  setTarget(p, section, chosen);
   return [{ ...chosen, data: { ...chosen.data, slot: slot.id } }];
 }
 
 /** the key of a choice in Plan.choices / Crafting.choices: section and slot (+ "/" for the candidate of an AnyOf) */
 export function choiceKey(section: Section, slotId: string): string {
   return `${section}:${slotId}`;
+}
+
+/** the first actor matched in the requirements is the target (FEATURES 9), unless one is set */
+function setTarget(p: Plan, section: Section, ing: Ingredient) {
+  if (ing.kind === "actor" && section === "requires" && p.target === undefined) p.target = ing.ref;
 }

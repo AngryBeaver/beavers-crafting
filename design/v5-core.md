@@ -158,7 +158,7 @@ interface Checks { roll(crafting: Crafting, step: CheckStep): Promise<{ success:
 interface Code   { run(moment: Moment, ctx: Ctx, ...args): Promise<void> }   // trust check, compat view (step 4)
 interface Store  { save(crafting: Crafting): Promise<void> }
 interface Choose { pick(options: ChoiceOption[]): Promise<number | undefined> }
-interface Relay  { owns(actor: string): boolean; run(actor: string, op: () => Promise<Undo>): Promise<Undo> }  // #10, later
+interface Relay  { owns(actor: string): boolean; available(): boolean; run(mode: "apply" | "revert", entries: Entry[], crafting: Crafting): Promise<Undo[] | void> }  // #10
 ```
 
 ## 7. The design test: pickpocketing (#12) through the ledger
@@ -179,6 +179,8 @@ result is "an item of the target" (a kind `itemOf` registered later: resolves to
    online" before the start when an entry is on an actor the user does not own.
 
 The ledger needs only `actor` per entry, `when = success` for takes, and the relay port, so the step 1 model holds.
+A result with `data.from` becomes a transfer (take from that actor, give to the crafter, both at success);
+an ingredient with `data.of = "target"` is resolved against the target. Tested in `test/core/pickpocket.test.ts`.
 
 ## 8. Step 1 delivers
 
