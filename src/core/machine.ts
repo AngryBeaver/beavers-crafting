@@ -17,7 +17,7 @@ import { newId, type CheckStep, type Crafting, type FailureReason } from "./mode
 import { contextFor, contextForPlan, CraftingFailure } from "./ctx.js";
 import { evaluate, type Evaluation } from "./evaluate.js";
 import { ApplyError, applyMoment, buildLedger, revertEntries } from "./ledger.js";
-import type { Plan } from "./plan.js";
+import { resolveAdded, type Plan } from "./plan.js";
 import type { Ports } from "./ports.js";
 
 export interface StartResult {
@@ -65,10 +65,17 @@ export class Machine {
     };
     if (plan.error !== undefined) return this.failBeforeStart(crafting, plan.error);
     try {
-      await this.ports.code.run("start", contextForPlan(plan));
+      const ctx = contextForPlan(plan);
+      // the hook "start" of 4.x: after the choices, before the code "start" (compatibility view)
+      await this.ports.hooks?.start?.(ctx);
+      await this.ports.code.run("start", ctx);
     } catch (e) {
       return this.failBeforeStart(crafting, e);
     }
+    // what code added (a roll table, an AnyOf) is resolved like the recipe's own ingredients
+    await resolveAdded(plan, this.ports);
+    if (plan.cancelled) return { refused: { reasons: [] } };
+    if (plan.problems.length) return this.refuse(plan.problems);
     crafting.target = plan.target;
     const evaluation = await evaluate(plan, this.ports);
     if (!evaluation.ok) return this.refuse([...evaluation.problems, ...evaluation.missing], evaluation);
@@ -175,6 +182,11 @@ export class Machine {
     crafting.failure = status === "failed" ? { reason: reason ?? "check", message: why } : undefined;
     crafting.endedAt = this.ports.clock.now();
     await this.ports.store.save(crafting);
+    try {
+      await this.ports.hooks?.processed?.(crafting);
+    } catch (e) {
+      console.error("Beavers Crafting | hook processed:", e);
+    }
     return crafting;
   }
 

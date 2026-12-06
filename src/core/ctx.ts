@@ -208,7 +208,12 @@ export function contextFor(crafting: Crafting, ports?: Ports): Ctx {
     set target(uuid) {
       crafting.target = uuid;
     },
-    checks: crafting.recipe.checks,
+    get checks() {
+      return crafting.recipe.checks;
+    },
+    set checks(checks) {
+      crafting.recipe.checks = checks;
+    },
     requires: arrayList(crafting.requires, crafting.crafter),
     costs: {
       ...costs,

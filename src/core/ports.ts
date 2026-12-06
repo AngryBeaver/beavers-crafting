@@ -101,6 +101,14 @@ export interface Ports {
   store: Store;
   choose: Choose;
   clock: Clock;
+  /**
+   * the hooks of other code at the moments 4.x had them (compatibility view): start after the choices (it may
+   * still change the recipe), processed when the crafting has ended
+   */
+  hooks?: {
+    start?(ctx: import("./ctx.js").Ctx): Promise<void>;
+    processed?(crafting: import("./model.js").Crafting): Promise<void>;
+  };
   /** warnings to the user (refusals, problems) */
   warn?(message: string): void;
   /** i18n of the core's messages; key and values, as Foundry's format */

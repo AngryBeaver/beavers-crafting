@@ -12,7 +12,7 @@ import { dnd5eCopyContent, getActorContentPool } from "../ContainerHandler.js";
 import { anyOfActorCandidates, checkNearbyActor, tokenCandidate } from "../NearbyActor.js";
 import { callCheckResultHook } from "../CheckResultHook.js";
 import { markReplaced } from "../helpers/Compat.js";
-import { recipeCode } from "./code.js";
+import { legacyHooks, recipeCode } from "./code.js";
 
 const NS = Settings.NAMESPACE;
 
@@ -60,6 +60,7 @@ async function noContainerStacking(components: Component[]) {
 
 export function foundryPorts(code: Code = recipeCode): Ports {
   return {
+    hooks: legacyHooks,
     inventory: {
       count(actor, ing) {
         return beaversSystemInterface.itemListComponentFind(getActorContentPool(actorOf(actor)), componentOf(ing)).quantity;

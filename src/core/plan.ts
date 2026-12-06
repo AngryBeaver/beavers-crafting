@@ -103,6 +103,32 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
   return p;
 }
 
+/**
+ * what code added to the plan that is still to resolve (a roll table, an AnyOf): resolved before the start, as the
+ * ingredients of the recipe were. A kind that resolves is never left after resolving (a table becomes items).
+ */
+export async function resolveAdded(p: Plan, ports: Ports): Promise<void> {
+  for (const section of SECTIONS) {
+    const out: Ingredient[] = [];
+    let n = 0;
+    for (const ing of p[section]) {
+      const kind = hasKind(ing.kind) ? getKind(ing.kind) : undefined;
+      if (!kind?.resolve) {
+        out.push(ing);
+        continue;
+      }
+      const slot: Slot = { id: String(ing.data?.slot ?? `code${++n}`), options: [ing] };
+      const resolved = await resolve(p, section, slot, ing, ports);
+      if (resolved === "cancelled") {
+        p.cancelled = true;
+        return;
+      }
+      out.push(...resolved);
+    }
+    p[section].splice(0, p[section].length, ...out);
+  }
+}
+
 async function resolve(p: Plan, section: Section, slot: Slot, ing: Ingredient, ports: Ports): Promise<Ingredient[] | "cancelled"> {
   const kind = hasKind(ing.kind) ? getKind(ing.kind) : undefined;
   if (!kind?.resolve) return [ing];

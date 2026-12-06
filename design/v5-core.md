@@ -211,3 +211,26 @@ Foundry's `migrateDataSafe` ignores the return value of `migrateData`: the conve
 (beavers-looting). In 5.0 code never travels with a crafting: it is always the code of the recipe item (by
 `recipeUuid`), and what code decides goes into `ctx.data`. The check is one question: is the code of that item
 trusted? Old recipes that still rewrite `recipeData.macro` (compatibility view, step 4) keep the 4.21.5 rule until 6.0.
+
+## 11. Step 4: the compatibility view (done before step 3)
+
+Step 3 removes the 4.x engine, so the view that keeps old code working comes first. `core/compat.ts`, plain and
+unit-tested (`test/core/compat.test.ts`); `foundry/code.ts` uses it. Removed in 6.0.
+
+- `openLegacyView(ctx)` → `recipeData` in the 4.x shape (input / required / output as group → key → component,
+  currency, beaversTests, macro), built from ctx: the plan before the start, the ledger after it. `done()` carries
+  back changed quantities, replaced or new groups (added through `ctx.*.add`, removed through `ctx.*.remove`), the
+  currency (the money cost marked `recipeCurrency`), the checks and `consume`, and the macro.
+- `result`: `updateComponent` (with the old callback and `userInteraction = "always"` → keepOnFail / giveOnFail),
+  `deleteComponent`, `hasError`, `payCurrency`, `updateActorProperty` (applied on success), `addChatComponent`.
+- Old chosen handlers (requiredChosen / inputChosen / resultChosen) get the component that `recipeData` shows; an
+  ingredient resolved from an AnyOf shows as the chosen item or actor, as 4.x did after choosing.
+- `Ports.hooks`: `start` (Foundry hook `beavers-crafting.start` with `recipeData`, actor, waitFor) after the choices
+  and before the code `start`; `processed` when the crafting has ended.
+- What code adds that is still to resolve (a roll table, an AnyOf) is resolved before the ledger is built
+  (`resolveAdded`), as the recipe's own ingredients are.
+- A macro rewritten through `recipeData.macro` is trusted as in 4.21.5 (`trustDerivedCode`; resumed later:
+  `trustStoredCode`). One `logCompatibilityWarning` per recipe that still uses the 4.x API.
+
+Measured: `beavers-testing/behaviour --engine v5` 36/36 (all 18 scenarios as recorded with 4.21.4),
+`looting --engine v5` 4/4.
