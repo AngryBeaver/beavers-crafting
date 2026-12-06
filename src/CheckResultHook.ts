@@ -9,7 +9,7 @@ export interface CheckResultContext {
   /** the crafting actor */
   actor: Actor;
   /** the crafting (5.0 data: recipe, checks, ledger); its progress does not contain this check yet */
-  crafting: Crafting;
+  crafting: Crafting & { name: string; img: string };
   /** the check that was rolled: its type (e.g. "SkillTest") and data (e.g. skill and dc) */
   check: SerializedTest<any>;
   /** the 5.0 API of the crafting (ctx.data, ctx.note, ctx.fail, …) */

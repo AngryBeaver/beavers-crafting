@@ -99,6 +99,9 @@ The sheet follows Foundry's light and dark mode. Every section can be folded; pl
 What players may change on their own recipes (a learned recipe is an item on their actor) is up to the setting
 [Player editing of recipes](#player-editing-of-recipes): by default they only read.
 
+Since 5.0 the sheet saves the recipe in the shape of 5.0. Recipes of older versions (also from before 4.0) are read as
+they are, no migration runs; once saved by 5.0 a recipe can not be read by 4.x any more.
+
 ### Instruction
 Flavour text or instructions for the players, e.g. how long the work takes.
 
@@ -178,34 +181,36 @@ Where the recipe is started. The section is folded; nothing set means the crafti
   GM's dead wolf); the recipe must be visible to them, like any recipe.
 
 ### Macro
-For advanced users: JavaScript that runs during the crafting, with `result`, `actor` and `recipeData` available.
-
-Plain code runs when the crafting starts. Or write one object with a function per moment, every function is optional:
+For advanced users: JavaScript that runs during the crafting. One object with a function per moment, every function
+is optional; the code sees `ctx` (this crafting) and `actor` (who crafts):
 ```js
 {
-  start() {},                           // the crafting starts
-  requiredChosen(component, preview) {},// a requirement is chosen (e.g. by an AnyOf), before anything is checked or paid
-  inputChosen(component, preview) {},   // a cost is chosen, before anything is checked or paid
-  resultChosen(component, preview) {},  // a result is chosen, before anything is checked or paid
-  finish(success) {}                    // the crafting ends, before the results are given
+  chosen(ingredient, section, preview) {}, // a requirement, cost or result is chosen, before anything is checked or taken
+  start() {},                              // before anything is taken
+  check(info) {},                          // a check was rolled, before it counts (info.result can be changed)
+  finish(success) {}                       // the crafting ends, before the results are given
 }
 ```
-`inputChosen` and `resultChosen` can change quantities and money; the crafting window shows these changes as a preview (`preview` is `true` there).
-`requiredChosen` runs first, so what was chosen for a requirement (e.g. a spell) can set the cost, see the [Scribe Spell Scroll](#scribe-spell-scroll-dnd5e) recipe.
-Throwing an error stops the crafting, it counts as failed.
+`chosen` can change quantities, add costs (`ctx.costs.money("gp", 5)`) or results; the crafting window shows these
+changes as a preview (`preview` is `true` there). Requirements are chosen first, so what was chosen for a
+requirement (e.g. a spell) can set the cost, see the [Scribe Spell Scroll](#scribe-spell-scroll-dnd5e) recipe.
+An error or `ctx.fail(reason)` stops the crafting, it counts as failed. `ctx.data` is stored with the crafting,
+`ctx.note(text)` adds a line to the chat card.
 
-The sheet has an example to insert; more in [Macros](macros.md).
+The sheet has an example to insert; the whole API and more examples are in [Code](macros.md). Code written for 4.x
+(`result`, `recipeData`, `requiredChosen` / `inputChosen` / `resultChosen`, plain code) still works until 6.0;
+the setting [Code on the 4.x API](#code-on-the-4x-api) lists it.
 
 Example: the cost is half the price of the chosen result (dnd5e)
 ```js
 {
-  async resultChosen(component, preview) {
-    const item = await fromUuid(component.uuid);
-    const price = item?.system.price;
+  async chosen(ingredient, section) {
+    if (section !== "results") return;
+    const price = (await fromUuid(ingredient.ref))?.system.price;
     if (!price?.value) return;
     // half the price in copper, rounded up
     const perGold = CONFIG.DND5E.currencies[price.denomination]?.conversion || 1;
-    recipeData.currency = {name: "cp", value: Math.ceil(price.value * 100 / perGold / 2)};
+    ctx.costs.money("cp", Math.ceil(price.value * 100 / perGold / 2));
   }
 }
 ```
@@ -375,14 +380,31 @@ Other systems keep uses elsewhere: look at the item with `console.log(actor.item
 More examples in [macros.md](macros.md#script-requirements).
 
 ## Hooks
+Since 5.0 every hook gets `ctx`, the same API as recipe code (see [Code](macros.md#ctx)). Foundry does not wait for
+async listeners: pass what the crafting has to wait for to `ctx.waitFor(promise)`, in the listener itself.
+
+### beavers-crafting.chosen, .check, .finish
+`(ctx, ingredient, section, preview)` for each requirement, cost and result once it is chosen; `(ctx, info)` after a
+check was rolled, before it counts (`info.result` can be changed); `(ctx, success)` at the end, before the results
+are given.
+```js
+// a guild member pays 10% less
+Hooks.on("beavers-crafting.chosen", (ctx, ingredient, section) => {
+  if (section === "costs" && ingredient.kind === "money" && ctx.actor.items.getName("Guild Membership")) {
+    ingredient.qty = Math.ceil(ingredient.qty * 0.9);
+  }
+});
+```
+
 ### beavers-crafting.start
 Fires for every crafting after all components are chosen and before anything is processed.
 The recipe can be changed here to change the crafting; the actor is who crafts, so a module can change the recipe
 for that actor, e.g. halve the crafting time for an Artificer.
 The crafting does not wait for an async listener by itself: pass its promise to `waitFor` (the third argument), then
 the recipe is checked after it is done. Macros in [Crafting hooks](#crafting-hooks) are waited for without that.
+The recipe is in the 4.x shape (until 6.0); since 5.0 the fourth argument is `ctx`.
 ```js
-Hooks.on("beavers-crafting.start", (recipe, actor, waitFor) => {
+Hooks.on("beavers-crafting.start", (recipe, actor, waitFor, ctx) => {
   waitFor((async () => {
     const result = Object.values(recipe.output).flatMap((group) => Object.values(group))[0];
     const item = await fromUuid(result.uuid);    // e.g. look at what is crafted
@@ -399,7 +421,8 @@ Fires after each check of a crafting is rolled and before it counts. The listene
 | Field | |
 |---|---|
 | `actor` | the crafting actor |
-| `crafting` | the crafting (`name`, `recipe`, `result`); its progress does not contain this check yet |
+| `crafting` | the crafting (5.0: `name`, `recipe`, `checks`, `data`); its progress does not contain this check yet |
+| `ctx` | the crafting as [ctx](macros.md#ctx) (since 5.0) |
 | `check` | the check that was rolled: `type` (e.g. `"SkillTest"`) and `data` (e.g. skill and dc) |
 | `progress` | before this check: `hits`, `fails` and the needed `maxHits` / allowed `maxFails` |
 | `result` | `{success, fail}` of this check, change it to change what counts |
@@ -462,7 +485,7 @@ GM sees them in the list, can switch them off, edit or reset them, and the cube 
 Hooks.once("beavers-crafting.ready", (api) => {
   api.addBuiltinHook({
     name: "Artificer: halved crafting time", // the id of the row, keep it stable
-    hook: "start",                           // start, checkResult, processed, preLearn, forget
+    hook: "start",                           // start, chosen, checkResult, check, finish, processed, preLearn, forget
     module: "beavers-artificers-crafting",   // your module id, shown on the cube
     version: 1,                              // raise it to replace the GM's stored copy on update
     active: true,
@@ -472,7 +495,8 @@ Hooks.once("beavers-crafting.ready", (api) => {
   });
 });
 ```
-The macro gets the parameters of its hook by name (for `start`: `recipe`, `actor`). A second row with the same name
+The macro gets the parameters of its hook by name (for `start`: `recipe`, `actor`, `waitFor`, `ctx`; for `chosen`:
+`ctx`, `ingredient`, `section`, `preview`). A second row with the same name
 replaces the first.
 
 ### Player editing of recipes
@@ -492,6 +516,16 @@ for the Gamemaster. Code from compendiums always runs.
 A recipe macro may rewrite the macro of its own crafting (beavers-looting does). What trusted code writes is trusted.
 A crafting stored *by interaction* keeps its rewritten macro: it runs for the player who started it, also after a
 reload, but not on the Gamemaster's or another player's computer (a player could have changed it on the actor).
+
+### Gamemaster carries out changes
+A recipe may take from or give to an actor the player does not own: steal from a dead wolf, pay a merchant (in code:
+`data.actor` of a cost, `data.from` of a result). Foundry lets only owners change an actor, so the Gamemaster's
+client carries out these items and money for the player (on, by default). No Script or Macro runs for it as
+Gamemaster. Off, or without a Gamemaster online, such recipes are refused for players.
+
+### Code on the 4.x API
+Lists the recipes (world, actors, compendiums) and crafting hooks whose code still uses the API of 4.x. It works until
+6.0; move it to `ctx` before then (see [Code](macros.md)).
 
 ### Create Beaver's Item Button
 Adds a button to the Item Directory to create Beaver's Crafting items (Recipe, AnyOf) directly (Foundry v12+).

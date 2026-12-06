@@ -184,7 +184,8 @@ export function foundryPorts(code: Code = recipeCode): Ports {
           maxFails: crafting.recipe.checks?.fails ?? 0,
         };
         const result = await callCheckResultHook(
-          { actor, crafting, check: check as any, progress, ctx: withDocs(contextFor(crafting)) },
+          // name and img as in 4.x (the Lucky row and other listeners show them); recipe, checks and data are the crafting's own
+          { actor, crafting: { ...crafting, name: crafting.recipe.name, img: crafting.recipe.img }, check: check as any, progress, ctx: withDocs(contextFor(crafting)) },
           () => testOf(check).action(initiator),
         );
         return result;
