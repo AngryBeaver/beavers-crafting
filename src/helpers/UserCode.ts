@@ -164,7 +164,13 @@ function isTrustedAuthor(userId: string | null | undefined): boolean {
 }
 
 export function codeOf(kind: CodeKind, doc): string {
+    if (kind === "recipe") return recipeCodeOf(foundry.utils.getProperty(doc, `flags.${NS}.recipe`));
     return foundry.utils.getProperty(doc, CODE_PATH[kind]) || "";
+}
+
+/** the code of recipe data: 5.0 keeps it in code, 4.x in macro */
+export function recipeCodeOf(recipe): string {
+    return (recipe?.version === 5 ? recipe.code : recipe?.macro) || "";
 }
 
 /** for the sheets of a Gamemaster: the code of this item would not run, "Trust this code" fixes it */
@@ -218,7 +224,7 @@ function refuse(item): false {
 function newRecipeMacro(item, changes): string {
     const after = foundry.utils.mergeObject(item.toObject(), foundry.utils.deepClone(changes),
         {inplace: false, performDeletions: true, applyOperators: true} as any);
-    return foundry.utils.getProperty(after, CODE_PATH.recipe) || "";
+    return recipeCodeOf(foundry.utils.getProperty(after, `flags.${NS}.recipe`));
 }
 
 /** logs an error of user code; code that was not run because it is not trusted was already announced */

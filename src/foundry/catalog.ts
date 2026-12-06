@@ -19,6 +19,8 @@ export function effectiveRecipe(recipe: Recipe): Recipe {
 
 /** the 5.0 recipe of a 4.x Recipe of the window / the list */
 export function recipeOfLegacy(legacy: any): Recipe {
+  // stored in the 5.0 shape: as it is (the 4.x shape can not hold everything, e.g. the actor of an ingredient)
+  if (legacy?.source5) return recipeOfData(legacy.source5, legacy.name, legacy.img);
   const data = typeof legacy?.serialize === "function" ? legacy.serialize() : legacy;
   return recipeOfData(data, legacy?.name, legacy?.img);
 }

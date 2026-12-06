@@ -35,7 +35,7 @@
             <div class="brs-row">
                 <img src="{{img}}" alt="">
                 {{#if isMoney}}
-                    {{> brs-select cls="currency" name=(concat "flags.beavers-crafting.recipe." ../type "." ../group "." key ".id") value=currencyId current=currency choices=currencyChoices filter=false}}
+                    {{> brs-select cls="currency" name=currencyPath value=currencyId current=currency choices=currencyChoices filter=false}}
                 {{else}}
                     <span class="n {{#if clickable}}open-sheet{{/if}}" data-uuid="{{uuid}}" title="{{name}}">{{name}}{{#if tag}}<span class="brs-tag"><i class="fas {{tag.icon}}"></i>{{tag.text}}</span>{{/if}}{{#if hasCrafted}}<button type="button" class="brs-craft {{#if crafted}}on{{/if}}" data-type="{{../type}}" data-group="{{../group}}" data-key="{{key}}"
                         title="{{#if crafted}}{{localize "beaversCrafting.recipeSheet.crafted"}}{{else}}{{localize "beaversCrafting.recipeSheet.notCrafted"}}{{/if}}" {{#unless @root.editable}}disabled{{/unless}}><i class="fas fa-hammer"></i></button>{{/if}}{{#if hasNoStack}}<button type="button" class="brs-craft brs-nostack {{#if noStack}}on{{/if}}" data-type="{{../type}}" data-group="{{../group}}" data-key="{{key}}"
@@ -43,7 +43,7 @@
                 {{/if}}
                 {{#if hasQty}}
                     <label class="brs-qty" {{#if isActor}}title="{{localize "beaversCrafting.nearby.distance"}}"{{/if}}><span>{{#if isActor}}<i class="fas fa-ruler"></i>{{else}}×{{/if}}</span><input type="number" {{#if isActor}}step="1" min="1"{{else}}step="any"{{/if}} {{#unless @root.editable}}readonly{{/unless}}
-                        name="flags.beavers-crafting.recipe.{{../type}}.{{../group}}.{{key}}.quantity" value="{{quantity}}"></label>
+                        name="{{qtyPath}}" value="{{quantity}}"></label>
                 {{else}}<span></span>{{/if}}
                 {{#if @root.editable}}
                     <button type="button" class="brs-ic del item-delete" data-type="{{../type}}" data-group="{{../group}}" data-key="{{key}}"
@@ -93,7 +93,7 @@
         <div class="brs-title">
             <input type="text" name="name" value="{{name}}" {{#unless editable}}readonly{{/unless}} placeholder="{{localize "Name"}}">
             <div class="brs-subline">
-                {{> brs-select cls="kind" name="flags.beavers-crafting.recipe.kind" value=kind current=kindCurrent choices=kindChoices filter=false}}
+                {{> brs-select cls="kind" name="recipe.kind" value=kind current=kindCurrent choices=kindChoices filter=false}}
                 <div class="brs-folder">
                     <button type="button" class="brs-folder-show" title="{{localize "beaversCrafting.recipe.folderHint"}}" {{#unless editable}}disabled{{/unless}}>
                         <i class="fa-regular fa-folder"></i>
@@ -101,7 +101,7 @@
                             {{#each folderParts}}{{#unless @first}}<i class="fa-regular fa-chevron-right sep"></i>{{/unless}}<span>{{this}}</span>{{/each}}
                         {{else}}<span class="ph">{{localize "beaversCrafting.recipeSheet.noFolder"}}</span>{{/if}}
                     </button>
-                    <input type="text" class="brs-folder-in" name="flags.beavers-crafting.recipe.folder" value="{{folder}}"
+                    <input type="text" class="brs-folder-in" name="recipe.folder" value="{{folder}}"
                            placeholder="{{localize "beaversCrafting.recipe.folderPlaceHolder"}}" {{#unless editable}}readonly{{/unless}}>
                 </div>
                 {{#if activation.notInWindow}}
@@ -118,7 +118,7 @@
 
     {{#> brs-section id="instruction" icon="fa-book-open" label=(localize "beaversCrafting.crafting-app.instruction") folded=folded.instruction summary=instructionSummary}}
         <div class="brs-editor">
-            <prose-mirror {{#unless editable}}disabled{{/unless}} name="flags.beavers-crafting.recipe.instruction" value="{{instruction}}"></prose-mirror>
+            <prose-mirror {{#unless editable}}disabled{{/unless}} name="recipe.instruction" value="{{instruction}}"></prose-mirror>
         </div>
     {{/brs-section}}
 
@@ -126,26 +126,17 @@
         <div class="brs-col">
             {{#if required}}
                 {{#> brs-section id="required" icon="fa-screwdriver-wrench" label=(localize "beaversCrafting.crafting-app.required") hint=(localize "beaversCrafting.recipeSheet.kept") folded=folded.required summary=required.summary}}
-                    {{> brs-adds entries=required.entries type="required" dropLabel=(localize "beaversCrafting.recipeSheet.addRequired")}}
+                    {{> brs-adds entries=required.entries type="requires" dropLabel=(localize "beaversCrafting.recipeSheet.addRequired")}}
                 {{/brs-section}}
             {{/if}}
             {{#> brs-section id="cost" icon="fa-coins" label=(localize "beaversCrafting.crafting-app.cost") hint=(localize "beaversCrafting.recipeSheet.consumed") folded=folded.cost summary=cost.summary}}
-                {{#if cost.currency}}
-                    <div class="brs-money">
-                        <img src="{{cost.currency.img}}" alt="">
-                        {{> brs-select cls="legacy-currency" name="flags.beavers-crafting.recipe.currency.name" value=cost.currency.id current=cost.currency.current choices=cost.currency.choices}}
-                        <label class="brs-qty"><span>×</span><input type="number" step="any" {{#unless editable}}readonly{{/unless}}
-                            name="flags.beavers-crafting.recipe.currency.value" value="{{cost.currency.value}}"></label>
-                        {{#if editable}}<button type="button" class="brs-ic del currency-delete" title="{{localize "beaversCrafting.recipeSheet.remove"}}"><i class="fas fa-trash"></i></button>{{/if}}
-                    </div>
-                {{/if}}
-                {{> brs-adds entries=cost.entries type="input" money=true dropLabel=(localize "beaversCrafting.recipeSheet.addItem")}}
+                {{> brs-adds entries=cost.entries type="costs" money=true dropLabel=(localize "beaversCrafting.recipeSheet.addItem")}}
             {{/brs-section}}
         </div>
         <div class="brs-flow" aria-hidden="true"><i class="fa-regular fa-arrow-right"></i></div>
         <div class="brs-col">
             {{#> brs-section id="results" icon="fa-box-open" label=(localize "beaversCrafting.recipe.results") folded=folded.results summary=results.summary}}
-                {{> brs-adds entries=results.entries type="output" money=true dropLabel=(localize "beaversCrafting.recipeSheet.addResult")}}
+                {{> brs-adds entries=results.entries type="results" money=true dropLabel=(localize "beaversCrafting.recipeSheet.addResult")}}
             {{/brs-section}}
         </div>
     </div>
@@ -155,13 +146,13 @@
             <div class="brs-cfg">
                 <label title="{{localize "beaversCrafting.recipe.beaversTests.failsHint"}}">{{localize "beaversCrafting.recipeSheet.failsAllowed"}}
                     <span class="brs-qty"><input type="number" step="1" min="0" {{#unless editable}}readonly{{/unless}}
-                        name="flags.beavers-crafting.recipe.beaversTests.fails" value="{{checks.fails}}"></span></label>
+                        name="recipe.checks.fails" value="{{checks.fails}}"></span></label>
                 <label title="{{localize "beaversCrafting.recipe.beaversTests.consumeHint"}}">
                     <input type="checkbox" class="brs-switch" {{#unless editable}}disabled{{/unless}} {{#if checks.consume}}checked{{/if}}
-                           name="flags.beavers-crafting.recipe.beaversTests.consume">{{localize "beaversCrafting.recipeSheet.consumeOnFail"}}</label>
+                           name="recipe.consumeOnFail">{{localize "beaversCrafting.recipeSheet.consumeOnFail"}}</label>
                 <label title="{{localize "beaversCrafting.recipe.beaversTests.failsInARowHint"}}">
                     <input type="checkbox" class="brs-switch" {{#unless editable}}disabled{{/unless}} {{#if checks.failsInARow}}checked{{/if}}
-                           name="flags.beavers-crafting.recipe.beaversTests.failsInARow">{{localize "beaversCrafting.recipeSheet.failsInARow"}}</label>
+                           name="recipe.checks.failsInARow">{{localize "beaversCrafting.recipeSheet.failsInARow"}}</label>
                 <span class="brs-pips" title="{{checks.summary}}">{{#each checks.pips}}{{#if sep}}<span class="sep"></span>{{else}}<i class="{{cls}}"></i>{{/if}}{{/each}}</span>
             </div>
             <div class="brs-steps">
@@ -173,7 +164,7 @@
                             <span class="t">{{localize "beaversCrafting.recipeSheet.step"}}</span>
                             <span class="need" title="{{localize "beaversCrafting.recipe.beaversTests.hitsHint"}}">{{localize "beaversCrafting.recipeSheet.needs"}}
                                 <span class="brs-qty"><input type="number" step="1" min="1" {{#unless @root.editable}}readonly{{/unless}}
-                                    name="flags.beavers-crafting.recipe.beaversTests.ands.{{step}}.hits" value="{{hits}}"></span>
+                                    name="recipe.checks.steps.{{step}}.hits" value="{{hits}}"></span>
                                 {{successes}}</span>
                         </div>
                         <div class="brs-alts">
@@ -239,7 +230,7 @@
             <div class="brs-act brs-time">
                 <span class="ico"><i class="fas fa-clock"></i></span>
                 <span class="tx"><b>{{localize "beaversCrafting.recipeSheet.timeToCraft"}}</b><small>{{localize "beaversCrafting.recipeSheet.timeToCraftHint"}}</small></span>
-                {{> brs-select cls="time" name="flags.beavers-crafting.recipe.timeToCraft" value=activation.timeToCraft.value current=activation.timeToCraft.current choices=activation.timeToCraft.choices filter=false}}
+                {{> brs-select cls="time" name="recipe.time" value=activation.timeToCraft.value current=activation.timeToCraft.current choices=activation.timeToCraft.choices filter=false}}
             </div>
         </div>
     {{/brs-section}}
@@ -250,9 +241,9 @@
                 <div class="bc-trust"><i class="fas fa-shield-halved"></i><span>{{localize "beaversCrafting.userCode.trustHint"}}</span>
                     <button type="button" class="trust-code">{{localize "beaversCrafting.userCode.trust"}}</button></div>
             {{/if}}
-            <div class="hd"><i class="fa-regular fa-circle-info"></i>{{localize "beaversCrafting.recipeSheet.macroHint"}} <code>result</code><code>actor</code><code>recipeData</code>
+            <div class="hd"><i class="fa-regular fa-circle-info"></i>{{localize "beaversCrafting.recipeSheet.macroHint"}} <code>ctx</code><code>actor</code>
                 {{#if (and codeEditable (not macro))}}<button type="button" class="brs-hbtn macro-example"><i class="fa-regular fa-wand-magic-sparkles"></i>{{localize "beaversCrafting.recipeSheet.insertExample"}}</button>{{/if}}</div>
-            <textarea spellcheck="false" name="flags.beavers-crafting.recipe.macro" {{#unless codeEditable}}readonly{{/unless}}
+            <textarea spellcheck="false" name="recipe.code" {{#unless codeEditable}}readonly{{/unless}}
                       placeholder="{{macroExample}}">{{macro}}</textarea>
             {{#if (and editable (not codeEditable))}}<div class="hd"><i class="fa-regular fa-lock"></i>{{localize "beaversCrafting.userCode.readOnlyCode"}}</div>{{/if}}
         </div>

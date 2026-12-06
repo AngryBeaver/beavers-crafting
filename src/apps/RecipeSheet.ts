@@ -1,14 +1,17 @@
-import { ACTIVATION_ICONS, Recipe, RECIPE_KIND_ICONS, TIME_TO_CRAFT_ICONS } from "../Recipe.js";
+import { ACTIVATION_ICONS, RECIPE_KIND_ICONS, TIME_TO_CRAFT_ICONS } from "../Recipe.js";
 import { Settings } from "../Settings.js";
 import { getDataFrom } from "../helpers/Utility.js";
 import { AnyOf } from "../AnyOf.js";
 import { Script } from "../Script.js";
-import { actorComponent, isActorComponent } from "../NearbyActor.js";
+import { actorComponent } from "../NearbyActor.js";
 import { createDragDrop, markReplaced, renderTemplate } from "../helpers/Compat.js";
 import { MAX_PIPS } from "../helpers/Progress.js";
 import { CraftingApp } from "./CraftingApp.js";
 import { mayEditCode, needsTrust, trustCode } from "../helpers/UserCode.js";
+import { copy, newId, type CheckDef, type Ingredient, type Recipe, type Section } from "../core/model.js";
+import { recipeOfData, recipeOfItem } from "../foundry/models.js";
 
+const NS = Settings.NAMESPACE;
 const COINS = "icons/commodities/currency/coins-assorted-mix-copper-silver-gold.webp";
 /** icons of the known test types, others get a d20 */
 const TEST_ICONS = {
@@ -18,8 +21,9 @@ const TEST_ICONS = {
   SkillTest: "fa-person-running",
   ToolTest: "fa-screwdriver-wrench",
 };
-/** the kinds of a recipe and their icons: a recipe can be crafted by all who see it, a blueprint must be learned */
-/** the kind select of the sheet's header */
+const ACTIVATIONS = Object.keys(ACTIVATION_ICONS) as ActivationType[];
+
+/** the kind select of the sheet's header: a recipe can be crafted by all who see it, a blueprint must be learned */
 function kindView(kind: RecipeKind) {
   const label = (k: string) => game["i18n"].localize(`beaversCrafting.knowledge.kind.${k}`);
   const hint = (k: string) => game["i18n"].localize(`beaversCrafting.knowledge.kindHint.${k}`);
@@ -33,7 +37,7 @@ function kindView(kind: RecipeKind) {
 }
 
 /** the time to craft select of the section Activation: the world setting (default), instantly or by interaction */
-function timeToCraftView(recipe: Recipe) {
+function timeToCraftView(time: string | undefined) {
   const t = (key: string) => game["i18n"].localize(`beaversCrafting.timeToCraft.${key}`);
   const world = Settings.get(Settings.TIME_TO_CRAFT) === "instantly" ? "instantly" : "interaction";
   const choices = [
@@ -41,14 +45,14 @@ function timeToCraftView(recipe: Recipe) {
       hint: game["i18n"].format("beaversCrafting.timeToCraft.world.hint", {setting: t(`${world}.label`)})},
     ...(Object.entries(TIME_TO_CRAFT_ICONS) as [TimeToCraft, string][]).map(([value, icon]) => ({
       value, icon, label: t(`${value}.label`), hint: t(`${value}.hint`)})),
-  ].map(c => ({...c, on: c.value === (recipe.timeToCraft ?? "")}));
+  ].map(c => ({...c, on: c.value === (time ?? "")}));
   const current = choices.find(c => c.on)!;
   return {
-    value: recipe.timeToCraft ?? "",
+    value: time ?? "",
     choices,
     // the world setting shows what it means now
-    current: recipe.timeToCraft ? current : {...current, label: `${current.label}: ${t(`${world}.label`)}`},
-    summary: recipe.timeToCraft ? t(`${recipe.timeToCraft}.label`) : "",
+    current: time ? current : {...current, label: `${current.label}: ${t(`${world}.label`)}`},
+    summary: time ? t(`${time}.label`) : "",
   };
 }
 
@@ -59,35 +63,42 @@ function translated(text?: string): string {
   return text && !/^[\w-]+(\.[\w-]+){2,}$/.test(text) ? text : "";
 }
 
-/** shown in an empty macro and inserted on request; works in every system */
-const MACRO_EXAMPLE = `// one function per moment, each is optional
-// available everywhere: result (the crafting so far), actor (who crafts), recipeData (this recipe)
-// an error stops the crafting, it counts as failed
-// (the old form, plain code without { }, still runs at the start)
+/** shown in an empty code field and inserted on request; works in every system */
+const CODE_EXAMPLE = `// one function per moment, each is optional
+// ctx: this crafting (ctx.costs, ctx.results, ctx.data, ctx.note, ctx.fail); actor: who crafts
+// an error or ctx.fail(reason) stops the crafting, it counts as failed
 {
+  // every requirement, cost and result once it is chosen; preview: only shown in the crafting window
+  chosen(ingredient, section, preview) {
+    // if (section === "costs") ingredient.qty = Math.ceil(ingredient.qty / 2);
+  },
+  // before anything is taken
   start() {
-    ui.notifications.info(\`\${actor.name} starts crafting \${recipeData.name}\`);
+    ui.notifications.info(\`\${actor.name} starts crafting \${ctx.recipe.name}\`);
   },
-  // every requirement once it is chosen (e.g. the item an AnyOf stands for); it is not used up
-  requiredChosen(component, preview) {
-  },
-  // every cost once it is chosen: change its quantity before anything is paid
-  inputChosen(component, preview) {
-    // component.quantity = Math.ceil(component.quantity / 2);
-  },
-  // every result once it is chosen; preview: only shown in the crafting window
-  resultChosen(component, preview) {
-    if (!preview) console.log(\`\${actor.name} will get \${component.quantity}x \${component.name}\`);
+  // a check was rolled, before it counts: info.result can be changed
+  check(info) {
   },
   // at the end, before the results are given
   finish(success) {
-    if (success) ui.notifications.info(\`\${recipeData.name} is done\`);
+    if (success) ctx.note(\`made by \${actor.name}\`);
   }
 }`;
 
+/** the activations in effect: what is set, the crafting window when nothing is */
+const activationsOf = (recipe: Recipe): ActivationType[] =>
+  recipe.activation.length ? recipe.activation as ActivationType[] : ["craftingWindow"];
+
+/** the component an ingredient keeps for Beaver's System Interface (flags, item type) */
+function componentOf(ing: Ingredient): any {
+  ing.data ??= {};
+  ing.data.component ??= {type: "Item", uuid: ing.ref, id: ing.ref.split(".").pop(), name: ing.name, img: ing.img, quantity: ing.qty};
+  return ing.data.component;
+}
+
 /**
- * Content of the recipe sheet (RecipeItemSheet): builds the view, wires the events, saves the recipe.
- * The recipe is kept here between renders, so a change can be shown before it is saved.
+ * Content of the recipe sheet (RecipeItemSheet), 5.0: it edits the recipe in its 5.0 shape (core/model.ts) and saves
+ * that shape; older data is converted when it is read (RecipeModel). One copy: the fields write into it on change.
  */
 export class RecipeSheet {
   app;
@@ -111,7 +122,7 @@ export class RecipeSheet {
 
   async renderHTML(options): Promise<string> {
     if (!options?.keepRecipe || !this.recipe) {
-      this.recipe = Recipe.fromItem(this.item);
+      this.recipe = recipeOfItem(this.item);
     }
     return renderTemplate("modules/beavers-crafting/templates/recipe-sheet.hbs", this._view());
   }
@@ -141,10 +152,10 @@ export class RecipeSheet {
   get folded(): Set<string> {
     let set = foldedSections.get(this.item.uuid);
     if (!set) {
-      //start with empty instruction / macro and the activation folded
+      //start with empty instruction / code and the activation folded
       set = new Set(["activation"]);
       if (!this.recipe.instruction) set.add("instruction");
-      if (!this.recipe.macro) set.add("macro");
+      if (!this.recipe.code) set.add("macro");
       foldedSections.set(this.item.uuid, set);
     }
     return set;
@@ -164,79 +175,68 @@ export class RecipeSheet {
       value: c.id, label: c.label, img: c.component?.img || COINS, on: c.id === id,
     }));
 
-    const entries = (type: "required" | "input" | "output") => {
-      const clickable = Settings.get(type === "output" ? Settings.DISPLAY_RESULTS : Settings.DISPLAY_INGREDIENTS);
-      return Object.entries(recipe[type] || {}).map(([group, components]) => {
-        const options = Object.entries(components as { [key: string]: Component }).map(([key, component]) => {
-          const isMoney = component.flags?.[Settings.NAMESPACE]?.subtype === "money";
-          const tag = component.type === Settings.ANYOF_SUBTYPE ? {icon: "fa-filter", text: t("tag.anyOf")}
-            : component.type === "Macro" ? {icon: "fa-terminal", text: t("tag.macro")}
-            : component.type === Settings.SCRIPT_SUBTYPE ? {icon: "fa-code", text: t("tag.script")}
-            : component.type === "RollTable" ? {icon: "fa-table-list", text: t("tag.table")}
-            : isActorComponent(component) ? {icon: "fa-street-view", text: t("tag.nearby")}
+    const entries = (section: Section) => {
+      const clickable = Settings.get(section === "results" ? Settings.DISPLAY_RESULTS : Settings.DISPLAY_INGREDIENTS);
+      return recipe[section].map((slot, s) => {
+        const options = slot.options.map((ing, o) => {
+          const path = `recipe.${section}.${s}.options.${o}`;
+          const component = ing.data?.component ?? {};
+          const isMoney = ing.kind === "money";
+          const tag = ing.kind === "anyOf" ? {icon: "fa-filter", text: t("tag.anyOf")}
+            : ing.kind === "macro" ? {icon: "fa-terminal", text: t("tag.macro")}
+            : ing.kind === "script" ? {icon: "fa-code", text: t("tag.script")}
+            : ing.kind === "table" ? {icon: "fa-table-list", text: t("tag.table")}
+            : ing.kind === "actor" ? {icon: "fa-street-view", text: t("tag.nearby")}
             : undefined;
           // the number of an actor (dropped, or an AnyOf of actors) is the distance in grid spaces
-          const isActor = isActorComponent(component) || AnyOf.isActorAnyOfSync(component);
+          const isActorAnyOf = ing.kind === "anyOf" && (component.flags?.[NS]?.anyOfTarget === "actors" || AnyOf.isActorAnyOfSync({...component, type: Settings.ANYOF_SUBTYPE, uuid: ing.ref}));
+          const isActor = ing.kind === "actor" || isActorAnyOf;
           return {
-            key,
-            name: component.name,
-            img: isMoney ? currencyView(component.id).img || component.img : component.img,
-            uuid: component.uuid,
-            quantity: component.quantity,
-            hasQty: component.type !== "Macro" && !(type === "output" && component.type === Settings.SCRIPT_SUBTYPE),
+            key: String(o),
+            name: ing.name,
+            img: isMoney ? currencyView(ing.ref).img || ing.img : ing.img,
+            uuid: isMoney ? "" : ing.ref,
+            quantity: ing.kind === "actor" ? Number(component.quantity ?? 1) : ing.qty,
+            // an actor's distance lives in its component (the quantity of an actor is always 1)
+            qtyPath: ing.kind === "actor" ? `${path}.data.component.quantity` : `${path}.qty`,
+            hasQty: ing.kind !== "macro" && !(section === "results" && ing.kind === "script"),
             isMoney,
-            currencyId: component.id,
-            currency: isMoney ? {label: currencyView(component.id).label} : undefined,
-            currencyChoices: isMoney ? currencyChoices(component.id) : undefined,
+            currencyId: ing.ref,
+            currencyPath: `${path}.ref`,
+            currency: isMoney ? {label: currencyView(ing.ref).label} : undefined,
+            currencyChoices: isMoney ? currencyChoices(ing.ref) : undefined,
             tag,
-            // the number of an actor is the distance in grid spaces
             isActor,
-            hasCrafted: hasCraftedFlag && type !== "output" && !isMoney && component.type !== Settings.SCRIPT_SUBTYPE && !isActor,
-            crafted: !!component.flags?.[Settings.NAMESPACE]?.isCrafted,
-            hasNoStack: type === "output" && component.type === "Item" && !isMoney,
-            noStack: !!component.flags?.[Settings.NAMESPACE]?.noStack,
-            clickable: clickable && !isMoney && !!component.uuid,
+            hasCrafted: hasCraftedFlag && section !== "results" && ing.kind === "item",
+            crafted: !!component.flags?.[NS]?.isCrafted,
+            hasNoStack: section === "results" && ing.kind === "item",
+            noStack: !!component.flags?.[NS]?.noStack,
+            clickable: clickable && !isMoney && !!ing.ref,
           };
         });
         //macros run as they are, there is nothing to choose between
-        return {group, isOr: options.length > 1, canOr: !options.some(o => o.tag?.icon === "fa-terminal"), options};
+        return {group: String(s), isOr: options.length > 1, canOr: !slot.options.some(o => o.kind === "macro"), options};
       });
     };
-    const itemSummary = (list: ReturnType<typeof entries>, extra: string[] = []) => {
-      const parts = [...extra];
+    const itemSummary = (list: ReturnType<typeof entries>) => {
       if (list.length === 1 && list[0].options.length === 1) {
         const o = list[0].options[0];
-        parts.push(o.hasQty && !o.isActor ? `${o.quantity}×${o.isMoney ? o.currency?.label : o.name}` : o.name);
-      } else if (list.length > 0) {
-        parts.push(f("summary.items", {count: list.length}));
+        return o.hasQty && !o.isActor ? `${o.quantity}×${o.isMoney ? o.currency?.label : o.name}` : o.name;
       }
-      return parts.join(" · ");
+      return list.length > 0 ? f("summary.items", {count: list.length}) : "";
     };
 
-    const required = Settings.get(Settings.USE_ATTENDANTS) ? entries("required") : undefined;
-    const input = entries("input");
-    const output = entries("output");
-    const legacy = recipe.currency;
-    const cost = {
-      entries: input,
-      currency: legacy ? {
-        id: legacy.name,
-        value: legacy.value,
-        img: currencyView(legacy.name).img,
-        current: {label: currencyView(legacy.name).label},
-        choices: currencyChoices(legacy.name),
-      } : undefined,
-      summary: itemSummary(input, legacy ? [`${legacy.value} ${currencyView(legacy.name).label}`] : []),
-    };
+    const required = Settings.get(Settings.USE_ATTENDANTS) ? entries("requires") : undefined;
+    const input = entries("costs");
+    const output = entries("results");
 
     // checks: steps (AND) with alternative checks (OR); the fields come from the test classes of the system
     const testClasses = beaversSystemInterface.testClasses;
-    const tests = recipe.beaversTests;
-    //steps without checks are left overs, they are dropped on the next save
-    const steps = Object.entries(tests?.ands || {}).filter(([, step]) => step?.ors).map(([and, step], index) => {
+    const plan = recipe.checks;
+    const steps = (plan?.steps ?? []).map((step, s) => {
       const hits = Number(step.hits) || 0;
-      const alts = Object.entries(step.ors || {}).map(([or, test]) => {
-        const prefix = `flags.beavers-crafting.recipe.beaversTests.ands.${and}.ors.${or}`;
+      const alts = step.options.map((test, o) => {
+        const prefix = `recipe.checks.steps.${s}.options.${o}`;
         const testClass = testClasses[test.type];
         const typeChoices = Object.entries(testClasses).map(([type, clazz]: [string, any]) => ({
           value: type,
@@ -267,33 +267,34 @@ export class RecipeSheet {
             return {...view, kind: field.type === "number" ? "number" : field.type === "area" ? "area" : "text"};
           });
         return {
-          check: or, prefix, type: test.type, typeChoices, fields,
+          check: String(o), prefix, type: test.type, typeChoices, fields,
           typeCurrent: {label: testClass?.informationField?.label || test.type || t("chooseCheck"), icon: TEST_ICONS[test.type] || "fa-dice-d20"},
         };
       });
-      return {step: and, num: index + 1, hits, successes: t(hits === 1 ? "success" : "successes"), alts};
+      return {step: String(s), num: s + 1, hits, successes: t(hits === 1 ? "success" : "successes"), alts};
     });
     const maxHits = steps.reduce((sum, s) => sum + s.hits, 0);
-    const fails = Number(tests?.fails) || 0;
+    const fails = Number(plan?.fails) || 0;
     const checks = {
       steps,
       fails,
-      consume: !!tests?.consume,
-      failsInARow: !!tests?.failsInARow,
+      consume: !!recipe.consumeOnFail,
+      failsInARow: !!plan?.failsInARow,
       // preview of what is needed: empty green ones per success, empty red ones per allowed fail
       pips: maxHits + fails <= MAX_PIPS
         ? [...Array(maxHits).fill({cls: ""}), ...(fails ? [{sep: true}] : []), ...Array(fails).fill({cls: "bad"})]
         : [],
-      summary: steps.length ? f(tests?.failsInARow ? "summary.checksInARow" : "summary.checks", {steps: steps.length, hits: maxHits, fails}) : t("noChecks"),
+      summary: steps.length ? f(plan?.failsInARow ? "summary.checksInARow" : "summary.checks", {steps: steps.length, hits: maxHits, fails}) : t("noChecks"),
     };
 
     // activation: where the recipe is started; nothing set is the crafting window
     const activationLabel = (type: ActivationType) => game["i18n"].localize(`beaversCrafting.activation.${type}.label`);
-    const hasActorRequired = Object.values(recipe.required || {}).some(group => Object.values(group)
-      .some(c => isActorComponent(c) || AnyOf.isActorAnyOfSync(c)));
-    const timeToCraft = timeToCraftView(recipe);
+    const hasActorRequired = recipe.requires.some(slot => slot.options.some(ing => ing.kind === "actor"
+      || (ing.kind === "anyOf" && (ing.data?.component?.flags?.[NS]?.anyOfTarget === "actors" || AnyOf.isActorAnyOfSync({...ing.data?.component, type: Settings.ANYOF_SUBTYPE, uuid: ing.ref})))));
+    const activations = activationsOf(recipe);
+    const timeToCraft = timeToCraftView(recipe.time);
     const activation = {
-      rows: recipe.activations.map(type => ({
+      rows: activations.map(type => ({
         type,
         icon: ACTIVATION_ICONS[type],
         label: activationLabel(type),
@@ -301,19 +302,19 @@ export class RecipeSheet {
         default: recipe.activation.length === 0,
         warning: type === "tokenContext" && !hasActorRequired ? game["i18n"].localize("beaversCrafting.activation.tokenContext.noActor") : "",
       })),
-      addable: (Object.keys(ACTIVATION_ICONS) as ActivationType[]).filter(type => !recipe.isActivatedBy(type))
+      addable: ACTIVATIONS.filter(type => !activations.includes(type))
         .map(type => ({type, icon: ACTIVATION_ICONS[type], label: activationLabel(type)})),
-      summary: [...recipe.activations.map(activationLabel), timeToCraft.summary].filter(s => s).join(" · "),
+      summary: [...activations.map(activationLabel), timeToCraft.summary].filter(s => s).join(" · "),
       timeToCraft,
       // easy to miss: the recipe is not listed in the crafting window, a badge next to the name says so
-      notInWindow: recipe.isActivatedBy("craftingWindow") ? undefined : {
-        icons: recipe.activations.map(type => ACTIVATION_ICONS[type]),
-        hint: f("notInWindowHint", {activations: recipe.activations.map(activationLabel).join(", ")}),
+      notInWindow: activations.includes("craftingWindow") ? undefined : {
+        icons: activations.map(type => ACTIVATION_ICONS[type]),
+        hint: f("notInWindowHint", {activations: activations.map(activationLabel).join(", ")}),
       },
     };
 
     const folded = Object.fromEntries([...this.folded].map(id => [id, true]));
-    const macroLines = recipe.macro ? recipe.macro.split("\n").length : 0;
+    const codeLines = recipe.code ? recipe.code.split("\n").length : 0;
     return {
       editable: this.editable,
       codeEditable: this.editable && mayEditCode(),
@@ -326,12 +327,12 @@ export class RecipeSheet {
       folderParts: (recipe.folder || "").split(".").filter(p => p !== ""),
       instruction: recipe.instruction || "",
       instructionSummary: CraftingApp._plainText(recipe.instruction, 80),
-      macro: recipe.macro || "",
-      macroExample: MACRO_EXAMPLE,
-      macroSummary: macroLines ? f("summary.lines", {count: macroLines}) : "",
+      macro: recipe.code || "",
+      macroExample: CODE_EXAMPLE,
+      macroSummary: codeLines ? f("summary.lines", {count: codeLines}) : "",
       folded,
       required: required ? {entries: required, summary: itemSummary(required)} : undefined,
-      cost,
+      cost: {entries: input, summary: itemSummary(input)},
       results: {entries: output, summary: itemSummary(output)},
       checks,
       activation,
@@ -339,9 +340,6 @@ export class RecipeSheet {
   }
 
   handleEvents() {
-    if (game["version"].split(".")[0] < 12) {
-      this.app._activateEditor?.(this.recipeElement.find(".editor-content")[0]);
-    }
     this.recipeElement.find(".brs-sec-h").on("click", e => {
       const section = $(e.currentTarget).closest(".brs-sec");
       section.toggleClass("folded");
@@ -374,81 +372,38 @@ export class RecipeSheet {
     await this._onDropMain(e);
   }
 
+  /** a field changed: its value goes into the recipe (fields named recipe.<path>) or the item (name) */
+  _fromField(element: HTMLInputElement | HTMLTextAreaElement | any) {
+    const name = element.name as string;
+    if (!name) return;
+    let value: any;
+    if (element.type === "number") value = element.value === "" ? null : parseFloat(element.value);
+    else if (element.type === "checkbox") value = element.checked;
+    else if (element.localName === "prose-mirror") value = element.value ?? "";
+    else value = element.value;
+    if (name.startsWith("recipe.")) foundry.utils.setProperty(this, name, value);
+    else this._itemChanges[name] = value;
+  }
+  _itemChanges: Record<string, any> = {};
+
+  /** saves the recipe (5.0 shape, cleaned through the RecipeModel) and the item's own fields */
   async update() {
-    const update = { flags: {} };
-    const formData = this.getFormData();
-    for (const [key, value] of Object.entries(formData)) {
-      if (key.startsWith(`flags.${Settings.NAMESPACE}.recipe.`)) {
-        foundry.utils.setProperty(this.recipe, key.replace(`flags.${Settings.NAMESPACE}.recipe.`, ""), value);
-      }
+    const recipe = copy(this.recipe);
+    if (!recipe.time) delete recipe.time;
+    if (!recipe.folder) delete recipe.folder;
+    if (!recipe.code) delete recipe.code;
+    for (const section of ["requires", "costs", "results"] as Section[]) {
+      recipe[section] = recipe[section].filter(slot => slot.options.length > 0);
     }
-    const recipeData = this.recipe.serialize();
-    const expandedFormData = foundry.utils.expandObject(formData);
-    const recipeFormData = foundry.utils.getProperty(expandedFormData,`flags.${Settings.NAMESPACE}.recipe`) || {};
-    //the form may still show components that have just been removed from the recipe
-    for (const type of ["required", "input", "output"]) {
-      for (const [group, components] of Object.entries(recipeFormData[type] || {})) {
-        for (const id of Object.keys(components as object)) {
-          if (recipeData[type]?.[group]?.[id] === undefined) {
-            delete recipeFormData[type][group][id];
-          }
-        }
-        if (Object.keys(components as object).length === 0) {
-          delete recipeFormData[type][group];
-        }
-      }
+    if (recipe.checks) {
+      recipe.checks.steps = recipe.checks.steps.filter(step => step.options.length > 0);
+      if (recipe.checks.steps.length === 0) delete recipe.checks;
     }
-    const merged = foundry.utils.mergeObject(recipeData, recipeFormData, {inplace: false}) as any;
-    //steps without checks (left overs) would break crafting
-    for (const [key, step] of Object.entries(merged.beaversTests?.ands || {})) {
-      if (!(step as any)?.ors || Object.keys((step as any).ors).length === 0) delete merged.beaversTests.ands[key];
-    }
-    if (merged.beaversTests && Object.keys(merged.beaversTests.ands || {}).length === 0) delete merged.beaversTests;
-    //time to craft "world setting" is no value of its own
-    if (!merged.timeToCraft) delete merged.timeToCraft;
-    //replace instead of merge so removed parts do not survive
-    update.flags[Settings.NAMESPACE] = markReplaced({}, "recipe", merged);
-    // name and other fields of the item itself
-    for (const [key, value] of Object.entries(formData)) {
-      if (!key.startsWith(`flags.${Settings.NAMESPACE}.recipe`)) {
-        foundry.utils.setProperty(update, key, value);
-      }
-    }
+    const clean = recipeOfData(recipe, this.item.name, this.item.img);
+    const update: any = {...this._itemChanges, flags: {[NS]: markReplaced({}, "recipe", clean)}};
+    this._itemChanges = {};
     //the sheet re-renders by itself when the item changed
     await this.item.update(update);
-  }
-
-  getFormData() {
-    let data = {};
-    // @ts-ignore
-    const elements = this.recipeElement[0].querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-      "input, select, textarea, prose-mirror",
-    );
-    for (let el of elements) {
-      let element = el as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-
-      if (element.name) { //make sure the element has a name attribute.
-        // Check for element type
-        if (element.type === "number") {
-          data[element.name] = element.value ? parseFloat(element.value) : null;
-        } else if (element.type === "checkbox" && element instanceof HTMLInputElement) {
-          data[element.name] = element.checked;
-        } else if (element.type === "select-one") {
-          data[element.name] = element.value;
-        } else if (element.type === "select-multiple") {
-          const select = element as HTMLSelectElement;
-          data[element.name] = Array.from(select.selectedOptions)
-            .map(option => option.value);
-        } else if (element.localName === "prose-mirror") {
-          data[element.name] = (element as any).value ?? "";
-        } else if (element.type === "textarea") {
-          data[element.name] = element.value;
-        } else {
-          data[element.name] = element.value;
-        }
-      }
-    }
-    return data;
   }
 
   /** the icon selects: a button with a popup list, the value lives in a hidden input */
@@ -457,6 +412,9 @@ export class RecipeSheet {
   handleSelects() {
     // the open list lives in <body>: inside the sheet it would be cut off by the scrolling area,
     // and the sheet's container query makes "position: fixed" relative to the sheet instead of the screen
+    const outside = (e: MouseEvent) => {
+      if (!$(e.target as HTMLElement).closest(".brs-sel, .brs-portal").length) closeAll();
+    };
     const closeAll = () => {
       $("body > .brs-portal").each((i, portal) => {
         const pop = $(portal).children(".pop");
@@ -465,6 +423,8 @@ export class RecipeSheet {
         select?.removeClass("open");
         $(portal).remove();
       });
+      // listens only while a list is open
+      document.removeEventListener("mousedown", outside, true);
     };
     this.recipeElement.find(".brs-sel-btn").on("click", e => {
       e.preventDefault();
@@ -483,6 +443,7 @@ export class RecipeSheet {
       select.addClass("open");
       pop.find(".brs-opt").show();
       pop.find(".brs-filter input").val("").trigger("focus");
+      document.addEventListener("mousedown", outside, true);
     });
     this.recipeElement.find(".brs-filter input").on("input", e => {
       const text = ($(e.currentTarget).val() as string).toLowerCase();
@@ -499,45 +460,58 @@ export class RecipeSheet {
       const input = select.find("input[type=hidden]");
       if (input.val() === value) return;
       input.val(value);
+      const name = input.attr("name") as string;
       if (select.hasClass("test-type")) {
-        const and = select.attr("data-step") as string, or = select.attr("data-check") as string;
-        if (this.recipe.beaversTests?.ands[and]?.ors[or]) {
-          this.recipe.beaversTests.ands[and].ors[or].type = value;
-          this.recipe.beaversTests.ands[and].ors[or].data = {};
+        // another check type: its data starts empty
+        const check = foundry.utils.getProperty(this, name.replace(/\.type$/, "")) as CheckDef | undefined;
+        if (check) {
+          check.type = value;
+          check.data = {};
         }
-        //first rerender so we get rid of the old data in form.
-        await this.render();
       } else if (select.hasClass("currency")) {
-        this._setCurrency(input.attr("name") as string, value);
+        this._setCurrency(name.replace(/\.ref$/, ""), value);
+      } else {
+        foundry.utils.setProperty(this, name, value);
       }
       await this.update();
-    });
-    $(document).off("mousedown.brs").on("mousedown.brs", e => {
-      if (!$(e.target).closest(".brs-sel, .brs-portal").length) closeAll();
     });
     this.recipeElement.off("scroll.brs").on("scroll.brs", closeAll);
     this.closeSelects = closeAll;
   }
 
-  /** a money component got another currency: keep name and image in line */
-  _setCurrency(name: string, currencyId: string) {
+  /** a money ingredient got another currency: name and image follow */
+  _setCurrency(path: string, currencyId: string) {
     const currency = (beaversSystemInterface.configCurrencies || []).find(c => c.id === currencyId);
-    const path = name.replace("flags.beavers-crafting.recipe.", "").replace(/\.id$/, "");
-    const component = foundry.utils.getProperty(this.recipe, path);
-    if (currency && component) {
-      component.id = currency.id;
-      component.name = currency.label;
-      component.img = currency.component?.img || component.img;
+    const ing = foundry.utils.getProperty(this, path) as Ingredient | undefined;
+    if (currency && ing) {
+      ing.ref = currency.id;
+      ing.name = currency.label;
+      ing.img = currency.component?.img || ing.img;
     }
+  }
+
+  /** the slot and option a button stands for */
+  _at(target: HTMLElement): { section: Section, slot: number, option: number } {
+    const {type, group, key} = target.dataset;
+    return {section: type as Section, slot: Number(group), option: Number(key)};
+  }
+
+  _toggleFlag(target: HTMLElement, flag: "isCrafted" | "noStack") {
+    const {section, slot, option} = this._at(target);
+    const ing = this.recipe[section][slot]?.options[option];
+    if (!ing) return;
+    const component = componentOf(ing);
+    const flags = (component.flags ??= {});
+    const ours = (flags[NS] ??= {});
+    if (ours[flag]) delete ours[flag];
+    else ours[flag] = true;
+    void this.update();
   }
 
   handleMainEvents() {
     this.recipeElement.find(".trust-code").on("click", () => trustCode(this.item));
-    if (!this.editable) {
-      this.recipeElement.find(".open-sheet").on("click", e => this._openSheet(e));
-      return;
-    }
     this.recipeElement.find(".open-sheet").on("click", e => this._openSheet(e));
+    if (!this.editable) return;
     // folder: shown as a path, the text field only while it is edited
     this.recipeElement.find(".brs-folder-show").on("click", e => {
       const folder = $(e.currentTarget).closest(".brs-folder").addClass("editing");
@@ -553,65 +527,64 @@ export class RecipeSheet {
         }
       });
     this.recipeElement.find(".macro-example").on("click", () => {
-      this.recipe.macro = MACRO_EXAMPLE;
-      this.recipeElement.find("textarea[name='flags.beavers-crafting.recipe.macro']").val(MACRO_EXAMPLE);
+      this.recipe.code = CODE_EXAMPLE;
       void this.update();
     });
     this.recipeElement.find(".brs-craft:not(.brs-nostack)").on("click", e => {
       e.stopPropagation();
-      const {type, group, key} = e.currentTarget.dataset;
-      const name = `${type}.${group}.${key}.flags.${Settings.NAMESPACE}.isCrafted`;
-      foundry.utils.setProperty(this.recipe, name, foundry.utils.getProperty(this.recipe, name) ? null : true);
-      void this.update();
+      this._toggleFlag(e.currentTarget, "isCrafted");
     });
     this.recipeElement.find(".brs-nostack").on("click", e => {
       e.stopPropagation();
-      const {type, group, key} = e.currentTarget.dataset;
-      const name = `${type}.${group}.${key}.flags.${Settings.NAMESPACE}.noStack`;
-      foundry.utils.setProperty(this.recipe, name, foundry.utils.getProperty(this.recipe, name) ? null : true);
-      void this.update();
+      this._toggleFlag(e.currentTarget, "noStack");
     });
-    this.recipeElement.find(".item-delete").on("click", async e => {
-      const {type, group, key} = e.currentTarget.dataset;
-      this.recipe._removeData(type as DataType, group, key);
-      await this.render();
-      void this.update();
-    });
-    this.recipeElement.find(".currency-delete").on("click", async () => {
-      this.recipe.removeCurrency();
-      await this.render();
+    this.recipeElement.find(".item-delete").on("click", e => {
+      const {section, slot, option} = this._at(e.currentTarget);
+      const s = this.recipe[section][slot];
+      if (!s) return;
+      s.options.splice(option, 1);
+      if (s.options.length === 0) this.recipe[section].splice(slot, 1);
       void this.update();
     });
     this.recipeElement.find(".add-money").on("click", e => {
       const {type, group} = e.currentTarget.dataset;
-      this._onAddMoney(type as DataType, group || "");
+      this._onAddMoney(type as Section, group ?? "");
     });
-    this.recipeElement.find(".activation-add").on("click", async e => {
-      this.recipe.addActivation(e.currentTarget.dataset.activation as ActivationType);
-      await this.render();
+    this.recipeElement.find(".activation-add").on("click", e => {
+      const type = e.currentTarget.dataset.activation as ActivationType;
+      // added to "nothing set", the crafting window stays
+      this.recipe.activation = [...activationsOf(this.recipe).filter(a => a !== type), type];
       void this.update();
     });
-    this.recipeElement.find(".activation-delete").on("click", async e => {
-      this.recipe.removeActivation(e.currentTarget.dataset.activation as ActivationType);
-      await this.render();
+    this.recipeElement.find(".activation-delete").on("click", e => {
+      const type = e.currentTarget.dataset.activation as ActivationType;
+      this.recipe.activation = this.recipe.activation.filter(a => a !== type);
       void this.update();
     });
     this.recipeElement.find(".test-and").on("click", () => {
-      this.recipe.addTestAnd();
+      const step = {hits: 1, options: [{type: "IncrementStep", data: {}}]};
+      if (this.recipe.checks) this.recipe.checks.steps.push(step);
+      else {
+        this.recipe.checks = {fails: 1, steps: [step]};
+        this.recipe.consumeOnFail = true;
+      }
       void this.update();
     });
-    this.recipeElement.find(".test-or").on("click", async e => {
-      this.recipe.addTestOr($(e.currentTarget).attr("data-step"));
-      //first rerender so we get rid of the old data in form.
-      await this.render();
+    this.recipeElement.find(".test-or").on("click", e => {
+      this.recipe.checks?.steps[Number(e.currentTarget.dataset.step)]?.options.push({type: "IncrementStep", data: {}});
       void this.update();
     });
-    this.recipeElement.find(".test-delete").on("click", async e => {
-      this.recipe.removeTestOr($(e.currentTarget).attr("data-step"), $(e.currentTarget).attr("data-check"));
-      await this.render();
+    this.recipeElement.find(".test-delete").on("click", e => {
+      const steps = this.recipe.checks?.steps;
+      const s = Number(e.currentTarget.dataset.step);
+      const step = steps?.[s];
+      if (!steps || !step) return;
+      step.options.splice(Number(e.currentTarget.dataset.check), 1);
+      if (step.options.length === 0) steps.splice(s, 1);
       void this.update();
     });
-    this.recipeElement.find("input:not([type=hidden]):not(.brs-filter input), textarea, prose-mirror").on("change", () => {
+    this.recipeElement.find("input:not([type=hidden]):not(.brs-filter input), textarea, prose-mirror").on("change", e => {
+      this._fromField(e.currentTarget);
       void this.update();
     });
     // highlight the drop target under the pointer
@@ -637,25 +610,20 @@ export class RecipeSheet {
     }
   }
 
-  _onAddMoney(type: DataType, group: string) {
+  /** adds the ingredient to the slot (an alternative, "one of") or as a new slot */
+  _add(section: Section, slot: string, ing: Ingredient) {
+    const existing = slot === "" ? undefined : this.recipe[section][Number(slot)];
+    if (existing) existing.options.push(ing);
+    else this.recipe[section].push({id: newId(), options: [ing]});
+    void this.update();
+  }
+
+  _onAddMoney(section: Section, slot: string) {
     const currencies = beaversSystemInterface.configCurrencies;
     if (!currencies || currencies.length === 0) return;
     // starts with the first currency, it can be changed in the line
     const currency = currencies[0];
-    const component = beaversSystemInterface.componentCreate({
-      id: currency.id,
-      name: currency.label,
-      img: currency.component?.img || COINS,
-      type: "item",
-      quantity: 1,
-      flags: {
-        "beavers-crafting": {
-          "subtype": "money"
-        }
-      }
-    });
-    this.recipe._addData(type, component, component.id, group);
-    void this.update();
+    this._add(section, slot, {kind: "money", ref: currency.id, qty: 1, name: currency.label, img: currency.component?.img || COINS});
   }
 
   async _onDropMain(e) {
@@ -663,83 +631,73 @@ export class RecipeSheet {
     if (!target.length) {
       return;
     }
-    const type = target.data("type") as DataType;
+    const section = target.data("type") as Section;
     //dropped on an entry: alternative of that entry, on the end zone: new entry
-    const group = target.data("group") === undefined ? "" : target.data("group") + "";
+    const slot = target.data("group") === undefined ? "" : target.data("group") + "";
     const data = getDataFrom(e);
     if (!data) return;
 
     // Macros can be results
-    if (type === "output" && data.type === "Macro" && data.uuid) {
-      const macroDoc: any = await fromUuid(data.uuid);
-      if (macroDoc) {
-        const component: any = {
-          type: "Macro",
-          uuid: data.uuid,
-          name: macroDoc?.name || data.name || "Macro",
-          img: macroDoc?.img || macroDoc?.icon || "icons/svg/dice-target.svg",
-          quantity: 1,
-        };
-        this.recipe.addOutput(component, data.uuid, group);
-        void this.update();
+    if (section === "results" && data.type === "Macro" && data.uuid) {
+      const macro: any = await fromUuid(data.uuid);
+      if (macro) {
+        this._add(section, slot, {kind: "macro", ref: data.uuid, qty: 1, name: macro.name || data.name || "Macro",
+          img: macro.img || macro.icon || "icons/svg/dice-target.svg"});
       }
       return;
     }
 
     // an actor: a token of it must be next to me, only as a requirement
     if (data.type === "Actor") {
-      if (type !== "required") {
+      if (section !== "requires") {
         ui.notifications?.warn(game["i18n"].localize("beaversCrafting.nearby.onlyRequired"));
         return;
       }
       const actor: any = await fromUuid(data.uuid);
       if (actor) {
-        this.recipe._addData(type, actorComponent(actor), actor.uuid, group);
-        void this.update();
+        const component = {...actorComponent(actor)};
+        this._add(section, slot, {kind: "actor", ref: actor.uuid, qty: 1, name: actor.name, img: actor.img, data: {component}});
       }
       return;
     }
 
-    if (data.type === "Item" || (type === "output" && data.type === "RollTable")) {
-      const entity = await fromUuid(data.uuid);
-      if (entity && Script.isScript(entity)) {
+    if (data.type === "Item" || (section === "results" && data.type === "RollTable")) {
+      const entity: any = await fromUuid(data.uuid);
+      if (!entity) return;
+      const component: any = {...beaversSystemInterface.componentFromEntity(entity), quantity: 1};
+      const base = {ref: data.uuid, qty: 1, name: entity.name, img: entity.img};
+      if (Script.isScript(entity)) {
         // a Script is a requirement (needs check) or a cost (needs pay), never a result
         const script = new Script(entity);
-        if (type === "output") {
+        if (section === "results") {
           ui.notifications?.warn(game["i18n"].localize("beaversCrafting.script.notResult"));
-        } else if (type === "required" && !await script.hasCheck()) {
+        } else if (section === "requires" && !await script.hasCheck()) {
           ui.notifications?.warn(game["i18n"].localize("beaversCrafting.script.noCheckDrop"));
-        } else if (type === "input" && !await script.hasPay()) {
+        } else if (section === "costs" && !await script.hasPay()) {
           ui.notifications?.warn(game["i18n"].localize("beaversCrafting.script.noPayDrop"));
         } else {
-          const component = beaversSystemInterface.componentFromEntity(entity);
-          component.type = Settings.SCRIPT_SUBTYPE;
-          component.quantity = 1;
-          this.recipe._addData(type, component, data.uuid, group);
-          void this.update();
+          this._add(section, slot, {...base, kind: "script", data: {component: {...component, type: Settings.SCRIPT_SUBTYPE}}});
         }
         return;
       }
-      if (entity) {
-        const component = beaversSystemInterface.componentFromEntity(entity);
-        component.type = data.type;
-        let keyid = data.uuid;
-        if (AnyOf.isAnyOf(entity)) {
-          component.type = Settings.ANYOF_SUBTYPE;
-          keyid = foundry.utils.randomID();
-          if (new AnyOf(entity).target === "actors") {
-            // actors next to me: only a requirement, its number is the distance
-            if (type !== "required") {
-              ui.notifications?.warn(game["i18n"].localize("beaversCrafting.nearby.anyOfOnlyRequired"));
-              return;
-            }
-            component.quantity = 1;
-            foundry.utils.setProperty(component, `flags.${Settings.NAMESPACE}.anyOfTarget`, "actors");
+      if (AnyOf.isAnyOf(entity)) {
+        component.type = Settings.ANYOF_SUBTYPE;
+        if (new AnyOf(entity).target === "actors") {
+          // actors next to me: only a requirement, its number is the distance
+          if (section !== "requires") {
+            ui.notifications?.warn(game["i18n"].localize("beaversCrafting.nearby.anyOfOnlyRequired"));
+            return;
           }
+          foundry.utils.setProperty(component, `flags.${NS}.anyOfTarget`, "actors");
         }
-        this.recipe._addData(type, component, keyid, group);
-        void this.update();
+        this._add(section, slot, {...base, kind: "anyOf", data: {component}});
+        return;
       }
+      if (data.type === "RollTable") {
+        this._add(section, slot, {...base, kind: "table", data: {component: {...component, type: "RollTable"}}});
+        return;
+      }
+      this._add(section, slot, {...base, kind: "item", data: {component: {...component, type: "Item"}}});
     }
   }
 }

@@ -89,7 +89,7 @@
       "timeToCraftHint": "comment les tests sont lancés et les résultats arrivent",
       "notInWindow": "Pas dans la fenêtre d'artisanat",
       "notInWindowHint": "Lancée seulement par : {activations}. Cliquez pour voir l'activation.",
-      "macroHint": "Du code simple s'exécute au début de la fabrication, ou une fonction par moment (voir l'exemple). Disponible :",
+      "macroHint": "Une fonction par moment : chosen, start, check, finish (voir l’exemple ; le code 4.x fonctionne jusqu’à la 6.0). Disponible :",
       "tag": {
         "anyOf": "au choix",
         "macro": "macro",

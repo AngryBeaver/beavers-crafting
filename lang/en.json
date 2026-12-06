@@ -91,7 +91,7 @@
       "timeToCraftHint": "how the checks are rolled and the results arrive",
       "notInWindow": "Not in the crafting window",
       "notInWindowHint": "Started only by: {activations}. Click to see the activation.",
-      "macroHint": "Plain code runs when crafting starts, or one function per moment (see example). Available:",
+      "macroHint": "One function per moment: chosen, start, check, finish (see the example; 4.x code still runs until 6.0). Available:",
       "tag": {
         "anyOf": "any of",
         "macro": "macro",

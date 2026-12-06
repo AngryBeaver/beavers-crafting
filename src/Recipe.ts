@@ -1,6 +1,7 @@
 import {Settings} from "./Settings.js";
 import {sanitizeUuid} from "./helpers/Utility.js";
 import { beaversTestsOf, toolComponent } from "./core/legacy.js";
+import { recipeToLegacy } from "./core/compat.js";
 import { markReplaced } from "./helpers/Compat.js";
 
 /** the icon of each kind: the recipe sheet's kind select and the crafting window */
@@ -49,6 +50,8 @@ export class Recipe implements RecipeData {
     macro: string
     /** see codeSource; not part of the recipe data */
     _codeSource?: string;
+    /** the recipe as 5.0 stored it (the recipe sheet saves this shape); undefined for 4.x data */
+    source5?: any;
     folder?: string;
     instruction?: string;
     kind: RecipeKind;
@@ -69,14 +72,19 @@ export class Recipe implements RecipeData {
 
     static fromItem(item): Recipe {
         const flags = foundry.utils.getProperty(item,`flags.${Settings.NAMESPACE}.recipe`) || {};
-        const data = foundry.utils.mergeObject({input: {}, output: {}, required: {}}, flags, {inplace: false});
-        return new Recipe(item.uuid, item.id, item.name, item.img, data);
+        // 5.0 stores the recipe in its own shape (the recipe sheet): read in the 4.x shape, the 5.0 data is kept
+        const source = flags.version === 5 ? recipeToLegacy(flags) : flags;
+        const data = foundry.utils.mergeObject({input: {}, output: {}, required: {}}, source, {inplace: false});
+        const recipe = new Recipe(item.uuid, item.id, item.name, item.img, data);
+        if (flags.version === 5) recipe.source5 = foundry.utils.deepClone(flags);
+        return recipe;
     }
 
     static clone(recipe: Recipe): Recipe {
         const data = recipe.serialize();
         const clone = new Recipe(recipe.uuid, recipe.id, recipe.name, recipe.img, data);
         clone._codeSource = recipe._codeSource;
+        clone.source5 = recipe.source5;
         return clone;
     }
 

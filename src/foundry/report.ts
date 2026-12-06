@@ -43,7 +43,7 @@ function hookUsesOf(hook: string, code: string): string[] {
 }
 
 function isRecipeItem(item: any): boolean {
-  return item?.getFlag?.(Settings.NAMESPACE, "subtype") === "recipe" || !!item?.getFlag?.(Settings.NAMESPACE, "recipe");
+  return item?.getFlag?.(Settings.NAMESPACE, "subtype") === Settings.RECIPE_SUBTYPE || !!item?.getFlag?.(Settings.NAMESPACE, "recipe");
 }
 
 function useOf(item: any, where: string): LegacyUse | undefined {
