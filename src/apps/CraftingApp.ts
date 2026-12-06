@@ -287,7 +287,8 @@ export class CraftingApp extends Application {
             if (error) console.warn("Beavers Crafting | recipe macro (preview):", error);
         }
         const crafting = await Crafting.fromRecipe(this.data.actor, recipe);
-        await crafting.validate((c) => c.type === "Item");
+        // items and money; AnyOf that are not chosen yet are left out (Scripts are checked on their own)
+        await crafting.validate((c) => c.type === "Item" || c.flags?.[Settings.NAMESPACE]?.subtype === "money");
         this.data.result = crafting.result;
         const content = await renderTemplate('modules/beavers-crafting/templates/crafting-app-main.hbs',
             this._recipeView(recipe, crafting.result));

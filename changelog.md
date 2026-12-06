@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.21.4
+### Fixes
+- Crafting window: a money cost (added with the coin button) showed a question mark instead of whether the actor can
+  pay it. Only the display was wrong: crafting already refused when the money was missing.
+
 ## 4.21.3
 ### Player editing of recipes
 A new setting decides what players may change on recipes, AnyOf and Scripts: **Locked** (default, players only read),
