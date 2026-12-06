@@ -9,7 +9,7 @@ import { Script } from "./Script.js";
 import { dnd5eCopyContent, getActorContentPool } from "./ContainerHandler.js";
 import { bringToFront, enrichHTML, markReplaced, renderTemplate } from "./helpers/Compat.js";
 import { chatCardView } from "./apps/ChatCard.js";
-import { UntrustedCodeError } from "./helpers/UserCode.js";
+import { trustDerivedCode, trustStoredCode, UntrustedCodeError } from "./helpers/UserCode.js";
 
 export class Crafting implements CraftingData {
   uuid: string;
@@ -40,6 +40,8 @@ export class Crafting implements CraftingData {
     this.recipeUuid = craftingData.recipeUuid;
     // craftings from before 4.21.3 do not know their recipe: the one of that name, on the actor or in the world
     this.recipe.codeSource = craftingData.recipeUuid ?? Crafting._recipeByName(actor, craftingData.name);
+    // a stored crafting may carry a macro its recipe macro wrote (see trustStoredCode)
+    if (craftingData.uuid) trustStoredCode(this.recipe.codeSource, this.recipe.macro, actor);
     this.result = new Result(craftingData.result, actor);
     this.restore = craftingData.restore || [];
     this.actor = actor;
@@ -123,8 +125,11 @@ export class Crafting implements CraftingData {
     const waitFor = (promise: unknown) => {
       waiting.push(Promise.resolve(promise).catch((e) => console.error("Beavers Crafting | start hook:", e)));
     };
+    const before = this.recipe.macro;
     Hooks.call(Settings.NAMESPACE + ".start", this.recipe, this.actor, waitFor);
     while (waiting.length) await Promise.all(waiting.splice(0));
+    // start hooks are module code: a macro they set is trusted
+    trustDerivedCode(this.recipe.codeSource, before, this.recipe.macro);
     await this.validate();
   }
 

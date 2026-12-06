@@ -4,7 +4,7 @@ import {Result} from "./Result.js";
 import { recipeSkillToTests, recipeTestsToBeaversTests } from "./migration.js";
 import { markReplaced } from "./helpers/Compat.js";
 import { isHandlerMacro, MacroPhase, runMacroHandler } from "./helpers/RecipeMacro.js";
-import { assertTrustedCode, compileFunction, logCodeError } from "./helpers/UserCode.js";
+import { assertTrustedCode, compileFunction, logCodeError, trustDerivedCode } from "./helpers/UserCode.js";
 
 /** the icon of each kind: the recipe sheet's kind select and the crafting window */
 export const RECIPE_KIND_ICONS: { [kind in RecipeKind]: string } = {
@@ -337,8 +337,11 @@ export class Recipe implements RecipeData {
             value: result
         }
         try {
+            const before = this.macro;
             assertTrustedCode("recipe", this.codeSource, this.macro, this.name);
             await runMacroHandler(this.macro, phase, {result, actor, recipeData: this}, ...args);
+            // the macro may rewrite itself (beavers-looting): what trusted code wrote is trusted
+            trustDerivedCode(this.codeSource, before, this.macro);
         } catch (err) {
             logCodeError(`recipe macro ${phase}`, err);
             macroResult.error = err;
@@ -358,9 +361,11 @@ export class Recipe implements RecipeData {
         }
 
         try {
+            const before = this.macro;
             assertTrustedCode("recipe", this.codeSource, this.macro, this.name);
             const fn = compileFunction(["result", "actor", "recipeData"], this.macro);
             macroResult.value = await fn(result, actor, recipeData);
+            trustDerivedCode(this.codeSource, before, recipeData?.macro ?? this.macro);
         } catch (err) {
             logCodeError("recipe macro", err);
             macroResult.error = err;
