@@ -1,5 +1,5 @@
 import { FilterType, RecipeCompendium } from "./RecipeCompendium.js";
-import { getCurrencyComponent } from "../Crafting.js";
+import { getCurrencyComponent } from "../helpers/Currency.js";
 import { getDataFrom } from "../helpers/Utility.js";
 import { Settings } from "../Settings.js";
 import { AnyOf } from "../AnyOf.js";

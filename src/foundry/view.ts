@@ -4,7 +4,7 @@
  */
 import type { Crafting, Entry, Ingredient } from "../core/model.js";
 import { componentOfIngredient } from "../core/compat.js";
-import { getCurrencyComponent } from "../Crafting.js";
+import { getCurrencyComponent } from "../helpers/Currency.js";
 import { chatCardView } from "../apps/ChatCard.js";
 import { enrichHTML, renderTemplate } from "../helpers/Compat.js";
 import { Settings } from "../Settings.js";

@@ -255,3 +255,24 @@ Still on the 4.x code (step 3b/3c): the preview of the window, the recipe list a
 Result), the old Crafting class inside.
 
 Measured on this build: all beavers-testing suites, BSA in 13 systems (cyberpunk: the known launch error).
+
+## 13. Step 3b/3c: one check for the window, the list and the token menu; the 4.x engine removed
+
+- `foundry/catalog.ts`: `previewOf(actor, recipe, { choices })` = plan(preview) + evaluate. The crafting window shows
+  the plan: open slots as "one of" / AnyOf to choose, planned ingredients (also those code "chosen" changed or added)
+  with their evaluation lines. Its choices are `Plan.choices` (`section:slot` → option, `section:slot/` → candidate of
+  an AnyOf, in the order of `ports.matcher.candidates`); a dropped item and the token of the token menu become such a
+  candidate choice. Crafting runs `v5.craftChosen(actor, recipe, recipeUuid, choices)`: the same plan, not asked again.
+  The choices stay while the window re-renders (a token moved), which 4.x lost.
+- The list: `statusOf(actor, recipe)` (`runCode: false`, as 4.x listed without the macro). usable = evaluate ok
+  (money included); available = one of the costs is there (a recipe without costs always), with AnyOf costs one of
+  them must match.
+- The token menu: `tokenFitsRecipe` reads the 5.0 requirements and returns slot and option index.
+- Without the setting "Use attendants" the requirements are left out (`effectiveRecipe`), as 4.x ignored them.
+- The converter reads the data before 4.0 (attendants / ingredients / results maps, `tests`, `skill`, `tool`; the item
+  of a tool is found by `setLegacyLookup` in the Foundry layer). The 4.x `Recipe` class (sheet, list) reads them the
+  same way. So the world migrations (`migration.ts`, the `majorVersion` steps and `game["beavers-crafting"].migrate*`)
+  are gone.
+- Removed: `Crafting`, `Result`, `TestHandler`, the checks of `RecipeCompendium` (it keeps listing recipes:
+  getForActor, getAll, filterForActor, filterForItems), `Recipe.runMacro` / `executeMacro`, the 4.x result types.
+  The hook `beavers-crafting.checkResult` gets the 5.0 crafting.

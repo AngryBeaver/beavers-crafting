@@ -1,10 +1,7 @@
 import {Settings} from "./Settings.js";
 import {sanitizeUuid} from "./helpers/Utility.js";
-import {Result} from "./Result.js";
 import { beaversTestsOf, toolComponent } from "./core/legacy.js";
 import { markReplaced } from "./helpers/Compat.js";
-import { isHandlerMacro, MacroPhase, runMacroHandler } from "./helpers/RecipeMacro.js";
-import { assertTrustedCode, compileFunction, logCodeError, trustDerivedCode } from "./helpers/UserCode.js";
 
 /** the icon of each kind: the recipe sheet's kind select and the crafting window */
 export const RECIPE_KIND_ICONS: { [kind in RecipeKind]: string } = {
@@ -331,48 +328,6 @@ export class Recipe implements RecipeData {
 
     removeTool() {
         delete this.tool;
-    }
-
-    /** a handler of the new macro form (see helpers/RecipeMacro.ts); recipeData is this recipe */
-    async runMacro(phase: MacroPhase, result: Result, actor, ...args): Promise<MacroResult<Result>> {
-        const macroResult: MacroResult<Result> = {
-            value: result
-        }
-        try {
-            const before = this.macro;
-            assertTrustedCode("recipe", this.codeSource, this.macro, this.name);
-            await runMacroHandler(this.macro, phase, {result, actor, recipeData: this}, ...args);
-            // the macro may rewrite itself (beavers-looting): what trusted code wrote is trusted
-            trustDerivedCode(this.codeSource, before, this.macro);
-        } catch (err) {
-            logCodeError(`recipe macro ${phase}`, err);
-            macroResult.error = err;
-        }
-        return macroResult;
-    }
-
-    async executeMacro(recipeData: RecipeData, result: Result, actor): Promise<MacroResult<Result>> {
-        const macroResult: MacroResult<Result> = {
-            value: result
-        }
-        if (this.macro === undefined || this.macro === "") {
-            return macroResult;
-        }
-        if (isHandlerMacro(this.macro)) {
-            return this.runMacro("start", result, actor);
-        }
-
-        try {
-            const before = this.macro;
-            assertTrustedCode("recipe", this.codeSource, this.macro, this.name);
-            const fn = compileFunction(["result", "actor", "recipeData"], this.macro);
-            macroResult.value = await fn(result, actor, recipeData);
-            trustDerivedCode(this.codeSource, before, recipeData?.macro ?? this.macro);
-        } catch (err) {
-            logCodeError("recipe macro", err);
-            macroResult.error = err;
-        }
-        return macroResult;
     }
 
     async update() {

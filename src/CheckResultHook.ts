@@ -1,4 +1,4 @@
-import type { Crafting } from "./Crafting.js";
+import type { Crafting } from "./core/model.js";
 import { Settings } from "./Settings.js";
 
 export const CHECK_RESULT_HOOK = `${Settings.NAMESPACE}.checkResult`;
@@ -7,7 +7,7 @@ export const CHECK_RESULT_HOOK = `${Settings.NAMESPACE}.checkResult`;
 export interface CheckResultContext {
   /** the crafting actor */
   actor: Actor;
-  /** the crafting: name, recipe, result; its progress does not contain this check yet */
+  /** the crafting (5.0 data: recipe, checks, ledger); its progress does not contain this check yet */
   crafting: Crafting;
   /** the check that was rolled: its type (e.g. "SkillTest") and data (e.g. skill and dc) */
   check: SerializedTest<any>;
