@@ -15,6 +15,7 @@ import type { Code, CodeMoment } from "../core/ports.js";
 import type { Crafting, Section } from "../core/model.js";
 import { contextFor } from "../core/ctx.js";
 import { Settings } from "../Settings.js";
+import { sendChatCard } from "./view.js";
 import { openLegacyView, recipeToLegacy, type LegacyView } from "../core/compat.js";
 import { assertTrustedCode, compileFunction, compileObject, trustDerivedCode } from "../helpers/UserCode.js";
 import { isHandlerMacro } from "../helpers/RecipeMacro.js";
@@ -144,5 +145,7 @@ export const legacyHooks = {
     if (crafting.status === "succeeded" && update && Object.keys(update).length) await actorDoc(ctx)?.update(update);
     const views = openViews(ctx, crafting.status === "succeeded");
     Hooks.call(`${Settings.NAMESPACE}.processed`, { recipe: views.recipeData, result: views.result, processed: undefined, crafting });
+    // the chat card, as 4.x posted it at the end
+    await sendChatCard(crafting);
   },
 };

@@ -1,4 +1,5 @@
 import { v5 } from './foundry/api.js';
+import { CraftingFacade } from './foundry/facade.js';
 import {CraftingApp} from './apps/CraftingApp.js';
 import {registerRecipeItemSheet} from "./apps/RecipeItemSheet.js";
 import { rerenderItemDirectory, Settings} from './Settings.js';
@@ -88,7 +89,8 @@ Hooks.once("beavers-system-interface.ready", async function(){
     initTokenActions();
     if (game.system.id === "dnd5e") initDnd5e();
     if(!game[Settings.NAMESPACE])game[Settings.NAMESPACE]={};
-    game[Settings.NAMESPACE].Crafting = Crafting;
+    // 5.0: the 4.x calls on the 5.0 engine (until 6.0)
+    game[Settings.NAMESPACE].Crafting = CraftingFacade;
     game[Settings.NAMESPACE].RecipeCompendium = RecipeCompendium;
     game[Settings.NAMESPACE].Recipe = Recipe;
     game[Settings.NAMESPACE].Settings = Settings;

@@ -197,9 +197,12 @@ export function foundryPorts(code: Code = recipeCode): Ports {
     },
     choose: {
       async pick(options: ChoiceOption[]) {
-        const choices = Object.fromEntries(options.map((o, i) => [String(i), { text: o.name, img: o.img }]));
+        // keys from 1, as 4.x had them (the ids of the "or" checks): code that picks by key keeps working
+        const choices = Object.fromEntries(options.map((o, i) => [String(i + 1), { text: o.name, img: o.img }]));
         const key = await beaversSystemInterface.uiDialogSelect({ choices });
-        return key === undefined || key === null || key === "" ? undefined : Number(key);
+        if (key === undefined || key === null || key === "") return undefined;
+        const index = Number(key) - 1;
+        return options[index] ? index : undefined;
       },
     },
     clock: { now: () => game["time"].worldTime },

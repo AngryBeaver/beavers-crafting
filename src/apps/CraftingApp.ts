@@ -613,8 +613,8 @@ export class CraftingApp extends Application {
                 pending[0].scrollIntoView({block: "nearest", behavior: "smooth"});
                 return;
             }
-            Crafting.fromRecipe(this.data.actor, this._withPickedChecks(this.data.recipe))
-                .then(crafting => crafting.craft())
+            // 5.0: the engine plans and runs it (FEATURES #38)
+            game[Settings.NAMESPACE].v5.craftRecipe(this.data.actor.uuid, this._withPickedChecks(this.data.recipe))
                 .then(() => this.close());
         });
 

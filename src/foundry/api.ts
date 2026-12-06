@@ -11,6 +11,33 @@ import { foundryPorts } from "./ports.js";
 import { craftingOf, craftingsOf, recipeOfData, recipeOfItem } from "./models.js";
 import { Settings } from "../Settings.js";
 import { trustStoredCode } from "../helpers/UserCode.js";
+import { Recipe as LegacyRecipe } from "../Recipe.js";
+import { RecipeKnowledge } from "../RecipeKnowledge.js";
+import type { Recipe } from "../core/model.js";
+
+type CraftOptions = PlanOptions & { time?: "instantly" | "interaction" };
+
+/** plans and runs a 5.0 recipe; refusals are told as 4.x told them */
+async function run(actorUuid: string, recipe: Recipe, recipeUuid: string | undefined, options: CraftOptions) {
+  const ports = foundryPorts();
+  const p = await plan(recipe, actorUuid, ports, { ...options, recipeUuid });
+  const machine = new Machine(ports);
+  const time = options.time ?? recipe.time ?? Settings.get(Settings.TIME_TO_CRAFT);
+  const result = time === "interaction" ? await machine.start(p) : await machine.craft(p);
+  if (result.refused?.reasons.length) {
+    const actor: any = await fromUuid(actorUuid);
+    ports.warn?.(game["i18n"].format("beaversCrafting.crafting-app.notEnough", { actor: actor?.name, recipe: recipe.name, items: result.refused.reasons.join(", ") }));
+  }
+  return result;
+}
+
+/** a blueprint the actor has not learned is refused (4.x: Crafting.mayCraft) */
+async function mayCraft(actorUuid: string, legacy: any): Promise<boolean> {
+  const actor: any = await fromUuid(actorUuid);
+  if (!legacy || RecipeKnowledge.mayCraft(actor, legacy)) return true;
+  ui.notifications?.warn(game["i18n"].format("beaversCrafting.knowledge.notKnown", { actor: actor?.name, recipe: legacy.name }));
+  return false;
+}
 
 /** the 5.0 recipe of a recipe item (4.x data converted by the RecipeModel) */
 export async function recipeOf(uuid: string) {
@@ -31,15 +58,20 @@ export const v5 = {
   foundryPorts,
   recipeOf,
   /** plans and crafts (time "instantly": all checks at once; "interaction": started) */
-  async craft(actorUuid: string, recipeUuid: string, options: PlanOptions & { time?: "instantly" | "interaction" } = {}) {
-    const ports = foundryPorts();
-    const recipe = await recipeOf(recipeUuid);
-    const p = await plan(recipe, actorUuid, ports, { ...options, recipeUuid });
-    const machine = new Machine(ports);
-    const time = options.time ?? recipe.time ?? Settings.get(Settings.TIME_TO_CRAFT);
-    const result = time === "interaction" ? await machine.start(p) : await machine.craft(p);
-    if (result.refused?.reasons.length) ports.warn?.(result.refused.reasons.join(", "));
-    return result;
+  async craft(actorUuid: string, recipeUuid: string, options: CraftOptions = {}) {
+    const item: any = await fromUuid(recipeUuid);
+    if (item && !(await mayCraft(actorUuid, LegacyRecipe.fromItem(item)))) return { refused: { reasons: [] } };
+    return run(actorUuid, await recipeOf(recipeUuid), recipeUuid, options);
+  },
+  /**
+   * crafts a recipe as the crafting window holds it (4.x Recipe: its choices made, checks picked);
+   * the code comes from its recipe item (codeSource)
+   */
+  async craftRecipe(actorUuid: string, legacy: any, options: CraftOptions = {}) {
+    if (!(await mayCraft(actorUuid, legacy))) return { refused: { reasons: [] } };
+    const data = typeof legacy?.serialize === "function" ? legacy.serialize() : legacy;
+    const recipe = recipeOfData(data, legacy.name, legacy.img);
+    return run(actorUuid, recipe, legacy.codeSource ?? legacy.uuid, options);
   },
   /** the next check of a running crafting stored on the actor; a crafting stored by 4.x goes on as well */
   async rollCheck(actorUuid: string, craftingId: string) {

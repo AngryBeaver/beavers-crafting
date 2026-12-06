@@ -238,3 +238,20 @@ unit-tested (`test/core/compat.test.ts`); `foundry/code.ts` uses it. Removed in 
 
 Measured (`--engine v5`): behaviour 36/36 (all 18 scenarios as recorded with 4.21.4), looting 4/4, artificer 22/22,
 potions 6/6: the release condition of 5.0 for our own modules.
+
+## 12. Step 3a: crafting in the UI runs on 5.0
+
+- The crafting window crafts with `v5.craftRecipe(actor, recipe)`: the recipe as the window holds it (choices made,
+  checks picked), the code from its recipe item; a blueprint the actor has not learned is refused as in 4.x.
+- The actor tab reads every stored crafting through the CraftingModel (4.x craftings included) and advances it with
+  `v5.rollCheck`. `foundry/view.ts` turns a 5.0 crafting into the chat data of 4.x, so the tab and the chat card keep
+  their templates; the chat card is posted when a crafting ends (`Ports.hooks.processed`).
+- `game["beavers-crafting"].Crafting` is a facade over 5.0 (`foundry/facade.ts`) until 6.0: `Crafting.from(…).craft()`,
+  `fromRecipe`, `new Crafting(storedData, actor)` with `getChatData()` and `continueCrafting()`, for 4.x and 5.0 data.
+- The choice dialog numbers its choices from 1, as 4.x did with the ids of the "or" checks.
+- The 4.x migrations skip craftings stored by 5.0.
+
+Still on the 4.x code (step 3b/3c): the preview of the window, the recipe list and the token menu (RecipeCompendium,
+Result), the old Crafting class inside.
+
+Measured on this build: all beavers-testing suites, BSA in 13 systems (cyberpunk: the known launch error).

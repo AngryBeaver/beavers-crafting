@@ -85,6 +85,8 @@ export async function migrateRecipeTestsToBeaversTests() {
         }
         const flag = foundry.utils.getProperty(actor, `flags.${Settings.NAMESPACE}.crafting`) || {};
         for (const [x, y] of Object.entries(flag)) {
+            // a crafting stored by 5.0 is new already (its DataModel reads every older shape)
+            if ((y as any)?.version === 5) continue;
             try {
                 const craftingData = (y as CraftingData);
                 const crafting = new Crafting(craftingData, actor);
@@ -122,6 +124,8 @@ export async function migrateRecipeSkillToTests() {
         }
         const flag = foundry.utils.getProperty(actor, `flags.${Settings.NAMESPACE}.crafting`) || {};
         for (const [x, y] of Object.entries(flag)) {
+            // a crafting stored by 5.0 is new already (its DataModel reads every older shape)
+            if ((y as any)?.version === 5) continue;
             try {
                 const craftingData = (y as CraftingData);
                 const crafting = new Crafting(craftingData, actor);
@@ -159,6 +163,8 @@ export async function migrateDeprecateTools() {
         }
         const flag = foundry.utils.getProperty(actor, `flags.${Settings.NAMESPACE}.crafting`) || {};
         for (const [x, y] of Object.entries(flag)) {
+            // a crafting stored by 5.0 is new already (its DataModel reads every older shape)
+            if ((y as any)?.version === 5) continue;
             try {
                 const craftingData = (y as CraftingData);
                 const crafting = new Crafting(craftingData, actor);

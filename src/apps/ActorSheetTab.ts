@@ -1,7 +1,28 @@
 import {CraftingApp} from "./CraftingApp.js";
-import {Crafting} from "../Crafting.js";
 import {Settings} from "../Settings.js";
-import {TestHandler} from "../TestHandler.js";
+import type { Crafting as V5Crafting } from "../core/model.js";
+import { craftingOfData } from "../foundry/models.js";
+import { chatDataOf, nextCheckOf } from "../foundry/view.js";
+
+/** a stored crafting (5.0, or 4.x converted by the CraftingModel) as the tab uses it */
+interface TabCrafting {
+    v5: V5Crafting;
+    recipe: { name: string, folder?: string, instruction?: string, beaversTests?: { failsInARow?: boolean } };
+    getChatData(): ChatData;
+    continueCrafting(): Promise<unknown>;
+}
+
+function tabCrafting(c: V5Crafting, actorUuid: string): TabCrafting {
+    return {
+        v5: c,
+        recipe: {
+            name: c.recipe.name, folder: c.recipe.folder, instruction: c.recipe.instruction,
+            beaversTests: c.recipe.checks ? { failsInARow: c.recipe.checks.failsInARow } : undefined,
+        },
+        getChatData: () => chatDataOf(c),
+        continueCrafting: () => game[Settings.NAMESPACE].v5.rollCheck(actorUuid, c.id),
+    };
+}
 import { sortByFolder } from "../helpers/Folder.js";
 import { markDeleted, renderTemplate } from "../helpers/Compat.js";
 import { Pip, progressPips } from "../helpers/Progress.js";
@@ -58,7 +79,7 @@ export class ActorSheetTab {
     app;
     html;
     craftingList:{
-        [key:string]:Crafting
+        [key:string]:TabCrafting
     } = {};
 
     constructor(app, html, data){
@@ -82,7 +103,7 @@ export class ActorSheetTab {
         const unsorted: { folder: string, name: string, entry: EntryView }[] = [];
         const counts = {active: 0, success: 0, error: 0};
         for(const [id, data] of Object.entries(flag)){
-            const crafting = new Crafting(data as CraftingData, this.app.actor);
+            const crafting = tabCrafting(craftingOfData(data, this.app.actor.uuid, id), this.app.actor.uuid);
             this.craftingList[id] = crafting;
             const entry = this._entryView(id, crafting, open.has(id));
             counts[entry.state]++;
@@ -117,7 +138,7 @@ export class ActorSheetTab {
         return {entries, folders, count};
     }
 
-    _entryView(id: string, crafting: Crafting, open: boolean): EntryView {
+    _entryView(id: string, crafting: TabCrafting, open: boolean): EntryView {
         const chat = crafting.getChatData();
         const tests = chat.beaversTests;
         const state = chat.status as EntryView["state"];
@@ -208,14 +229,14 @@ export class ActorSheetTab {
      * the check(s) that come next as plain text, e.g. "Survival:dc 12",
      * and whether any of them is a roll (IncrementStep just proceeds).
      */
-    _nextTest(crafting: Crafting): { text: string, roll: boolean } | undefined {
+    _nextTest(crafting: TabCrafting): { text: string, roll: boolean } | undefined {
         try {
-            const handler = new TestHandler(crafting.recipe.beaversTests as BeaversCraftingTests, crafting.result, crafting.actor);
-            if (!handler.hasAdditionalTests()) return undefined;
-            const ors = Object.values(handler.getCurrentTestAnd().ors);
+            const next = nextCheckOf(crafting.v5);
+            if (!next) return undefined;
+            const render = (o) => beaversSystemInterface.testClasses[o.type].create(o.data).render();
             return {
-                text: ors.map(or => CraftingApp._plainText(handler.getTest(or).render(), 40)).join(" / "),
-                roll: ors.some(or => !NO_ROLL_TESTS.includes(or.type)),
+                text: next.options.map(o => CraftingApp._plainText(render(o), 40)).join(" / "),
+                roll: next.options.some(o => !NO_ROLL_TESTS.includes(o.type)),
             };
         } catch (e) {
             return undefined;

@@ -1,0 +1,81 @@
+/**
+ * What the UI shows of a 5.0 crafting (FEATURES #38, step 3): the chat data of 4.x (ChatCard, actor tab) from the
+ * crafting's status, checks and ledger, and the chat card at the end. The UI only displays; it never decides.
+ */
+import type { Crafting, Entry, Ingredient } from "../core/model.js";
+import { componentOfIngredient } from "../core/compat.js";
+import { getCurrencyComponent } from "../Crafting.js";
+import { chatCardView } from "../apps/ChatCard.js";
+import { enrichHTML, renderTemplate } from "../helpers/Compat.js";
+import { Settings } from "../Settings.js";
+
+const STATUS: Record<Crafting["status"], string> = { running: "active", succeeded: "success", failed: "error" };
+
+function componentOf(ing: Ingredient | Entry, sign = 1): any {
+  if (ing.kind === "money") return getCurrencyComponent(ing.ref, sign * ing.qty);
+  const component = beaversSystemInterface.componentCreate(componentOfIngredient(ing as Ingredient));
+  component.quantity = sign * ing.qty;
+  return component;
+}
+
+/** the checks: hits of all steps, the fails the crafting fails at */
+export function checksOf(c: Crafting) {
+  const maxHits = (c.recipe.checks?.steps ?? []).reduce((s, step) => s + step.hits, 0);
+  const maxFails = c.recipe.checks ? Math.max(1, c.recipe.checks.fails) : 0;
+  const hits = Math.min(c.checks.hits, maxHits);
+  const fails = Math.min(c.checks.fails, maxFails);
+  return { maxHits, maxFails, hits, fails };
+}
+
+/** the chat data of 4.x (types.ts ChatData) for a 5.0 crafting */
+export function chatDataOf(c: Crafting): ChatData {
+  const ended = c.status !== "running";
+  const statusOf = (e: Entry): ComponentStatus =>
+    e.state === "done" ? (ended ? "success" : "locked") : "undefined";
+  const takes = c.ledger.filter((e) => e.op === "take" && e.actor === c.crafter);
+  // results: the ones that are (or will be) given; on a failure only those given on failure
+  const gives = c.ledger.filter((e) => e.op === "give" && e.actor === c.crafter
+    && (c.status !== "failed" || e.when === "finish" || e.when === "fail" || e.state === "done"));
+  const t = checksOf(c);
+  const tests = {
+    maxHits: c.recipe.checks ? t.maxHits : 1, maxFails: c.recipe.checks ? t.maxFails : 1, hits: t.hits, fails: t.fails,
+    hitPer: t.maxHits > 0 ? Math.round(t.hits * 100 / t.maxHits) : 0,
+    failPer: t.maxFails > 0 ? Math.round(t.fails * 100 / t.maxFails) : 0,
+  };
+  if (c.status === "failed") tests.failPer = 100;
+  if (c.status === "succeeded") tests.hitPer = 100;
+  return {
+    name: c.recipe.name,
+    img: c.recipe.img,
+    status: STATUS[c.status],
+    beaversTests: tests,
+    components: {
+      required: c.requires.map((i) => ({ component: componentOf(i), type: "required", status: ended ? "success" : "locked", isProcessed: true })),
+      consumed: takes.map((e) => ({ component: componentOf(e, -1), type: "consumed", status: statusOf(e), isProcessed: e.state === "done" })),
+      produced: gives.map((e) => ({ component: componentOf(e), type: "produced", status: statusOf(e), isProcessed: e.state === "done" })),
+    },
+  } as ChatData;
+}
+
+/** the chat card when a crafting has ended, as 4.x posted it */
+export async function sendChatCard(c: Crafting) {
+  let content = await renderTemplate(`modules/${Settings.NAMESPACE}/templates/crafting-chat.hbs`, {
+    card: chatCardView(chatDataOf(c), !!c.recipe.checks),
+  });
+  for (const note of c.notes ?? []) content += `<p>${(foundry.utils as any).escapeHTML(note)}</p>`;
+  if (c.failure?.message && c.failure.reason !== "check") content += `<p class="bc-failure">${(foundry.utils as any).escapeHTML(c.failure.message)}</p>`;
+  content = await enrichHTML(content);
+  const actor: any = (globalThis as any).fromUuidSync?.(c.crafter);
+  await ChatMessage.create({ content, speaker: ChatMessage.getSpeaker({ actor }) });
+}
+
+/** the check(s) that come next, as text: one of the options of the current step */
+export function nextCheckOf(c: Crafting): { options: { type: string; data: any }[] } | undefined {
+  if (c.status !== "running" || !c.recipe.checks) return undefined;
+  let needed = 0;
+  for (const step of c.recipe.checks.steps) {
+    needed += step.hits;
+    if (c.checks.hits < needed && step.options.length) return { options: step.options };
+  }
+  return undefined;
+}
