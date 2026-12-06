@@ -17,7 +17,7 @@ import { contextFor } from "../core/ctx.js";
 import { Settings } from "../Settings.js";
 import { sendChatCard } from "./view.js";
 import { openLegacyView, recipeToLegacy, type LegacyView } from "../core/compat.js";
-import { assertTrustedCode, compileFunction, compileObject, trustDerivedCode } from "../helpers/UserCode.js";
+import { assertTrustedCode, assertTrustedMacro, compileFunction, compileObject, trustDerivedCode } from "../helpers/UserCode.js";
 import { isHandlerMacro } from "../helpers/RecipeMacro.js";
 
 const PARAMS = ["ctx", "actor", "result", "recipeData"];
@@ -130,6 +130,8 @@ export const recipeCode: Code = {
   async runMacro(ref, ctx, qty) {
     const macro: any = await fromUuid(ref);
     if (typeof macro?.execute !== "function") return;
+    // a player's Macro never runs on the client of a Gamemaster or another player
+    assertTrustedMacro(macro);
     const views = openViews(ctx);
     try {
       for (let i = 0; i < Math.max(1, qty); i++) {

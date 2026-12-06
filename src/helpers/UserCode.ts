@@ -126,6 +126,28 @@ function _isTrusted(kind: CodeKind, uuid: string, code: string, depth: number): 
     return false;
 }
 
+/**
+ * A Macro document (a result of kind "macro") runs on the client that gives the results, also the Gamemaster's. Its
+ * uuid comes from the recipe or the stored crafting on the actor, which a player can write: it runs when the setting is
+ * "unlocked", the Macro is in a compendium, or it was last changed by a Gamemaster or by the current user.
+ */
+export function isTrustedMacro(macro): boolean {
+    if (!macro || recipeEditing() === "unlocked") return true;
+    if (macro.pack || String(macro.uuid ?? "").startsWith("Compendium.")) return true;
+    return isTrustedAuthor(macro._stats?.lastModifiedBy);
+}
+
+/** throws UntrustedCodeError (and warns once per Macro) unless the Macro may run on this client */
+export function assertTrustedMacro(macro) {
+    if (isTrustedMacro(macro)) return;
+    const key = `${macro.uuid}`;
+    if (!warned.has(key)) {
+        warned.add(key);
+        ui.notifications?.warn(game["i18n"].format("beaversCrafting.userCode.untrusted", {name: macro.name}));
+    }
+    throw new UntrustedCodeError(macro.name);
+}
+
 /* ---------- code that trusted code wrote ---------- */
 
 /**
