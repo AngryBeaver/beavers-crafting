@@ -10,7 +10,7 @@
  *
  * Plain TypeScript, no Foundry: the Foundry layer (foundry/code.ts) adds the trust of a changed macro.
  */
-import { copy, type CheckPlan, type Ingredient } from "./model.js";
+import { copy, type CheckPlan, type Ingredient, type Recipe, type Slot } from "./model.js";
 import type { Ctx, IngredientList } from "./ctx.js";
 import { checkPlanFromLegacy, ingredientFromComponent, kindOf } from "./legacy.js";
 
@@ -35,6 +35,31 @@ export interface LegacyView {
 export interface LegacyViewOptions {
   /** finish(success): what result.hasError() says */
   success?: boolean;
+  /** turns the plain component into what 4.x code got (in Foundry: a BSA Component with getEntity, isSame) */
+  wrap?: (component: any) => any;
+}
+
+/** the recipe in the 4.x shape from its slots (Scripts get it as their argument "recipe", as in 4.x) */
+export function recipeToLegacy(recipe: Recipe, wrap: (c: any) => any = (c) => c): any {
+  const groups = (slots: Slot[], skipCurrency = false) => {
+    const out: any = {};
+    for (const slot of slots) {
+      for (const [i, ing] of slot.options.entries()) {
+        if (skipCurrency && isRecipeCurrency(ing)) continue;
+        (out[slot.id] ??= {})[String(ing.data?.key ?? i + 1)] = wrap(componentOfIngredient(ing));
+      }
+    }
+    return out;
+  };
+  const currency = recipe.costs.flatMap((s) => s.options).find(isRecipeCurrency);
+  return {
+    ...(recipe.legacy ? copy(recipe.legacy) : {}),
+    name: recipe.name, img: recipe.img, kind: recipe.kind, folder: recipe.folder, instruction: recipe.instruction,
+    activation: [...recipe.activation], timeToCraft: recipe.time, macro: recipe.code ?? "",
+    input: groups(recipe.costs, true), required: groups(recipe.requires), output: groups(recipe.results),
+    currency: currency ? { name: currency.ref, value: currency.qty } : undefined,
+    beaversTests: legacyTests(recipe.checks, recipe.consumeOnFail),
+  };
 }
 
 /** an ingredient as an old component; quantities positive, as in recipe data */
@@ -47,6 +72,11 @@ export function componentOfIngredient(ing: Ingredient): any {
   const component: any = { id: ing.ref, uuid: ing.kind === "money" ? undefined : ing.ref, type: TYPE_OF_KIND[ing.kind] ?? "Item", name: ing.name, img: ing.img, quantity: ing.qty };
   if (ing.kind === "money") component.flags = { [NS]: { subtype: "money" } };
   return component;
+}
+
+/** the data of a component (a BSA Component is a class: its own fields) */
+function plain(component: any): any {
+  return JSON.parse(JSON.stringify(component ?? {}));
 }
 
 function isRecipeCurrency(ing: Ingredient) {
@@ -74,6 +104,7 @@ function legacyTests(checks: CheckPlan | undefined, consume: boolean): any {
 }
 
 export function openLegacyView(ctx: Ctx, options: LegacyViewOptions = {}): LegacyView {
+  const wrap = options.wrap ?? ((c: any) => c);
   const lists: Record<OldSection, IngredientList> = { input: ctx.costs, required: ctx.requires, output: ctx.results };
   /** the component in recipeData → the ingredient (or entry) it shows */
   const shown = new Map<any, Ingredient>();
@@ -86,7 +117,7 @@ export function openLegacyView(ctx: Ctx, options: LegacyViewOptions = {}): Legac
       if (section === "input" && isRecipeCurrency(ing)) continue;
       const group = String(ing.data?.slot ?? `g${++n}`);
       const key = String(ing.data?.key ?? (ing as any).id ?? `k${++n}`);
-      const component = componentOfIngredient(ing);
+      const component = wrap(componentOfIngredient(ing));
       (out[group] ??= {})[key] = component;
       shown.set(component, ing);
       byIngredient.set(ing, component);
@@ -158,11 +189,11 @@ export function openLegacyView(ctx: Ctx, options: LegacyViewOptions = {}): Legac
         setUserInteraction(type, existing, cr.userInteraction);
         return;
       }
-      const cr = { component: { ...copy(componentData), quantity: 0 }, userInteraction: type === "required" ? "never" : "onSuccess", isProcessed: false, originalQuantity: 0 };
+      const cr = { component: { ...plain(componentData), quantity: 0 }, userInteraction: type === "required" ? "never" : "onSuccess", isProcessed: false, originalQuantity: 0 };
       apply(cr, quantity);
       const qty = Math.abs(Number(cr.component.quantity) || 0);
       if (!qty) return;
-      const ing = ingredientFromComponent({ ...cr.component, quantity: qty });
+      const ing = ingredientFromComponent({ ...plain(cr.component), quantity: qty });
       const added = list.add(ing);
       setUserInteraction(type, added, cr.userInteraction);
     },
@@ -205,13 +236,22 @@ export function openLegacyView(ctx: Ctx, options: LegacyViewOptions = {}): Legac
             const ing = shown.get(component);
             if (ing && list.list().includes(ing)) {
               seen.add(ing);
+              if ((ing as any).state === "done") continue;
               if (ing.kind !== "actor") {
                 const qty = Math.abs(Number(component.quantity) || 0);
-                if (qty && qty !== ing.qty && (ing as any).state !== "done") ing.qty = qty;
+                if (qty && qty !== ing.qty) ing.qty = qty;
               }
+              // the code pointed it at another document (artificer: the item of the book)
+              const ref = ing.kind === "money" ? component.id : component.uuid ?? component.id;
+              if (ref && ref !== ing.ref) {
+                ing.ref = ref;
+                ing.data = { ...ing.data, component: plain(component) };
+              }
+              if (component.img && component.img !== ing.img) ing.img = component.img;
+              if (component.name && component.name !== ing.name) ing.name = component.name;
               continue;
             }
-            const added = list.add({ ...ingredientFromComponent(component), data: { component: copy(component), key } });
+            const added = list.add({ ...ingredientFromComponent(plain(component)), data: { component: plain(component), key } });
             seen.add(added);
           }
         }
@@ -237,7 +277,7 @@ export function openLegacyView(ctx: Ctx, options: LegacyViewOptions = {}): Legac
   return {
     recipeData,
     result,
-    component: (ing) => byIngredient.get(ing) ?? componentOfIngredient(ing),
+    component: (ing) => byIngredient.get(ing) ?? wrap(componentOfIngredient(ing)),
     done,
   };
 }

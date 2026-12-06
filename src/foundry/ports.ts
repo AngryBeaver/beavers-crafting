@@ -12,7 +12,7 @@ import { dnd5eCopyContent, getActorContentPool } from "../ContainerHandler.js";
 import { anyOfActorCandidates, checkNearbyActor, tokenCandidate } from "../NearbyActor.js";
 import { callCheckResultHook } from "../CheckResultHook.js";
 import { markReplaced } from "../helpers/Compat.js";
-import { legacyHooks, recipeCode } from "./code.js";
+import { legacyHooks, legacyRecipe, recipeCode } from "./code.js";
 
 const NS = Settings.NAMESPACE;
 
@@ -115,17 +115,17 @@ export function foundryPorts(code: Code = recipeCode): Ports {
       async check(ref, actor, qty, crafting) {
         const script = await scriptOf(ref);
         if (!script) return { ok: false, reason: ref };
-        return script.check(actorOf(actor), crafting?.recipe, qty);
+        return script.check(actorOf(actor), legacyRecipe(crafting?.recipe), qty);
       },
       async pay(ref, actor, qty, crafting) {
         const script = await scriptOf(ref);
         if (!script) throw new Error(game["i18n"].format("beaversCrafting.script.missing", { name: ref }));
-        await script.run("pay", actorOf(actor), crafting?.recipe, qty);
+        await script.run("pay", actorOf(actor), legacyRecipe(crafting?.recipe), qty);
       },
       async refund(ref, actor, qty, crafting) {
         const script = await scriptOf(ref);
         if (!script) throw new Error(game["i18n"].format("beaversCrafting.script.missing", { name: ref }));
-        await script.run("refund", actorOf(actor), crafting?.recipe, qty);
+        await script.run("refund", actorOf(actor), legacyRecipe(crafting?.recipe), qty);
       },
     },
     matcher: {

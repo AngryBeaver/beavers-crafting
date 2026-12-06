@@ -33,7 +33,7 @@ function sum(ings: Ingredient[]): Ingredient[] {
   return out;
 }
 
-async function lines(section: Section, ings: Ingredient[], crafter: string, ports: Ports): Promise<EvaluationLine[]> {
+async function lines(section: Section, ings: Ingredient[], crafter: string, ports: Ports, plan: Plan): Promise<EvaluationLine[]> {
   const out: EvaluationLine[] = [];
   const byKindAndActor = new Map<string, Ingredient[]>();
   for (const ing of sum(ings)) {
@@ -44,15 +44,16 @@ async function lines(section: Section, ings: Ingredient[], crafter: string, port
     const [kindId, actor] = key.split("\n");
     const kind = hasKind(kindId) ? getKind(kindId) : undefined;
     if (!kind?.evaluate) continue;
-    out.push(...(await kind.evaluate(group, actor, ports)).map((l) => ({ ...l, section })));
+    // before the start there is no crafting yet: the kinds get the plan's recipe (a Script checks against it)
+    out.push(...(await kind.evaluate(group, actor, ports, { recipe: plan.recipe, recipeUuid: plan.recipeUuid } as any)).map((l) => ({ ...l, section })));
   }
   return out;
 }
 
 export async function evaluate(plan: Plan, ports: Ports): Promise<Evaluation> {
   const result: EvaluationLine[] = [
-    ...(await lines("requires", plan.requires, plan.crafter, ports)),
-    ...(await lines("costs", plan.costs, plan.crafter, ports)),
+    ...(await lines("requires", plan.requires, plan.crafter, ports, plan)),
+    ...(await lines("costs", plan.costs, plan.crafter, ports, plan)),
   ];
   const missing = result.filter((l) => l.ok === false).map((l) => describe(l));
   // changes on actors the user does not own need a GM online (FEATURES 10)
@@ -66,7 +67,7 @@ export async function evaluate(plan: Plan, ports: Ports): Promise<Evaluation> {
     const options = open.option ? [open.option] : open.slot.options;
     const optionLines: EvaluationLine[] = [];
     for (const option of options) {
-      const [line] = await lines(open.section, [option], plan.crafter, ports);
+      const [line] = await lines(open.section, [option], plan.crafter, ports, plan);
       if (line) optionLines.push({ ...line, slot: open.slot.id });
     }
     result.push(...optionLines);

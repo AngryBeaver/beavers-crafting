@@ -15,7 +15,7 @@ import type { Code, CodeMoment } from "../core/ports.js";
 import type { Crafting, Section } from "../core/model.js";
 import { contextFor } from "../core/ctx.js";
 import { Settings } from "../Settings.js";
-import { openLegacyView, type LegacyView } from "../core/compat.js";
+import { openLegacyView, recipeToLegacy, type LegacyView } from "../core/compat.js";
 import { assertTrustedCode, compileFunction, compileObject, trustDerivedCode } from "../helpers/UserCode.js";
 import { isHandlerMacro } from "../helpers/RecipeMacro.js";
 
@@ -23,8 +23,22 @@ const PARAMS = ["ctx", "actor", "result", "recipeData"];
 const OLD_CHOSEN: Record<Section, string> = { requires: "requiredChosen", costs: "inputChosen", results: "resultChosen" };
 
 /** the old shapes for old code; their changes go back into ctx, a macro it rewrote is trusted (4.21.5) */
+/** what 4.x code got: BSA components (getEntity, isSame, …) */
+export function bsaComponent(data: any): any {
+  try {
+    return beaversSystemInterface.componentCreate(data);
+  } catch {
+    return data;
+  }
+}
+
+/** the recipe in the 4.x shape, for Script handlers (actor, recipe, quantity) */
+export function legacyRecipe(recipe: any): any {
+  return recipe ? recipeToLegacy(recipe, bsaComponent) : recipe;
+}
+
 export function openViews(ctx: Ctx, success?: boolean): LegacyView {
-  const view = openLegacyView(ctx, { success });
+  const view = openLegacyView(ctx, { success, wrap: bsaComponent });
   return {
     ...view,
     done() {

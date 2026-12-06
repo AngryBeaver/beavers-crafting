@@ -232,5 +232,9 @@ unit-tested (`test/core/compat.test.ts`); `foundry/code.ts` uses it. Removed in 
 - A macro rewritten through `recipeData.macro` is trusted as in 4.21.5 (`trustDerivedCode`; resumed later:
   `trustStoredCode`). One `logCompatibilityWarning` per recipe that still uses the 4.x API.
 
-Measured: `beavers-testing/behaviour --engine v5` 36/36 (all 18 scenarios as recorded with 4.21.4),
-`looting --engine v5` 4/4.
+- Old code gets BSA components (`getEntity`, `isSame`); a changed uuid / img / name of a component is carried back
+  (artificer points results at the item of the book). Script handlers get the recipe in the 4.x shape, also before
+  the start (evaluate passes the plan's recipe).
+
+Measured (`--engine v5`): behaviour 36/36 (all 18 scenarios as recorded with 4.21.4), looting 4/4, artificer 22/22,
+potions 6/6: the release condition of 5.0 for our own modules.

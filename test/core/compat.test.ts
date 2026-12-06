@@ -127,6 +127,35 @@ describe("our modules", () => {
     expect(out.crafting!.checks.hits).toBe(2);
   });
 
+  it("artificer: resultChosen points the result at the item of the book (uuid, img)", async () => {
+    world.code.chosen = async (ctx, i, section) => {
+      if (section !== "results") return;
+      const v = openLegacyView(ctx);
+      const component = v.component(i);
+      component.uuid = "Item.Book Sword";
+      component.name = "Book Sword";
+      component.img = "book.png";
+      v.done();
+    };
+    const p = await plan(simple(), "A", ports);
+    expect(p.results[0]).toMatchObject({ ref: "Item.Book Sword", name: "Book Sword", img: "book.png" });
+    world.actor("A", { items: { Ore: 1 } });
+    await new Machine(ports).craft(p);
+    expect(world.actors.A.items).toEqual({ "Book Sword": 1 });
+  });
+  it("potions: wrapped components (BSA), result.updateComponent stacks the essence", async () => {
+    const r = simple();
+    r.results[0].options[0] = ing("Essence");
+    const wrapped: any[] = [];
+    world.code.start = async (ctx) => {
+      const v = openLegacyView(ctx, { wrap: (c) => (wrapped.push(c), Object.assign(Object.create({ getEntity: () => c.name }), c)) });
+      const potion = Object.values(v.recipeData.input.c1)[0] as any;
+      expect(potion.getEntity()).toBe("Ore");
+      v.result.updateComponent("produced", { ...comp("Essence"), quantity: 3 });
+      v.done();
+    };
+    expect(await craft(r, { Ore: 1 })).toMatchObject({ items: { Essence: 4 }, status: "succeeded" });
+  });
   it("the hook processed gets the ended crafting", async () => {
     const seen: string[] = [];
     ports.hooks = { processed: async (c) => void seen.push(c.status) };
