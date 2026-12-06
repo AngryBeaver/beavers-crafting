@@ -16,7 +16,7 @@ export interface OpenSlot {
 }
 
 export interface Plan extends PlanState {
-  /** slot id (and slot id + "/" for an AnyOf's candidate) → index of the chosen option */
+  /** choiceKey(section, slot) (+ "/" for an AnyOf's candidate) → index of the chosen option */
   choices: Record<string, number>;
   /** preview: choices still to make */
   open: OpenSlot[];
@@ -61,7 +61,10 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
   for (const section of SECTIONS) {
     for (const slot of p.recipe[section]) {
       if (slot.options.length === 0) continue;
-      let index: number | undefined = p.choices[slot.id];
+      // old recipes use the same group ids in each section: a choice is per section and slot
+      const key = choiceKey(section, slot.id);
+      let index: number | undefined = p.choices[key];
+      if (index !== undefined && !slot.options[index]) index = undefined;
       if (index === undefined && slot.options.length === 1) index = 0;
       if (index === undefined && !preview) {
         index = await ports.choose.pick(slot.options.map((o) => ({ name: o.name, img: o.img })));
@@ -74,7 +77,7 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
         p.open.push({ section, slot });
         continue;
       }
-      p.choices[slot.id] = index;
+      p.choices[key] = index;
       const chosen = copy(slot.options[index]);
       chosen.data = { ...chosen.data, slot: slot.id };
       const resolved = await resolve(p, section, slot, chosen, ports);
@@ -104,7 +107,7 @@ async function resolve(p: Plan, section: Section, slot: Slot, ing: Ingredient, p
   const kind = hasKind(ing.kind) ? getKind(ing.kind) : undefined;
   if (!kind?.resolve) return [ing];
   // an AnyOf of actors matches next to the crafter; of items in the crafter's inventory (results: in the world)
-  const result = await kind.resolve(ing, ing.data?.actor ?? p.crafter, ports, p.preview);
+  const result = await kind.resolve(ing, ing.data?.actor ?? p.crafter, ports, p.preview, section);
   if ("problem" in result) {
     if (p.preview) {
       p.open.push({ section, slot, option: ing });
@@ -114,8 +117,9 @@ async function resolve(p: Plan, section: Section, slot: Slot, ing: Ingredient, p
     return [];
   }
   if ("ingredients" in result) return result.ingredients.map((r) => ({ ...r, data: { ...r.data, slot: slot.id } }));
-  const key = `${slot.id}/`;
+  const key = `${choiceKey(section, slot.id)}/`;
   let index: number | undefined = p.choices[key];
+  if (index !== undefined && !result.candidates[index]) index = undefined;
   if (index === undefined && !p.preview) {
     index = await ports.choose.pick(result.candidates.map((c) => ({ name: c.name, img: c.img })));
     if (index === undefined) return "cancelled";
@@ -128,4 +132,9 @@ async function resolve(p: Plan, section: Section, slot: Slot, ing: Ingredient, p
   const chosen = result.candidates[index];
   if (chosen.kind === "actor" && section === "requires" && p.target === undefined) p.target = chosen.ref;
   return [{ ...chosen, data: { ...chosen.data, slot: slot.id } }];
+}
+
+/** the key of a choice in Plan.choices / Crafting.choices: section and slot (+ "/" for the candidate of an AnyOf) */
+export function choiceKey(section: Section, slotId: string): string {
+  return `${section}:${slotId}`;
 }

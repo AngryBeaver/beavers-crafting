@@ -1,3 +1,4 @@
+import { v5 } from './foundry/api.js';
 import {CraftingApp} from './apps/CraftingApp.js';
 import {registerRecipeItemSheet} from "./apps/RecipeItemSheet.js";
 import { rerenderItemDirectory, Settings} from './Settings.js';
@@ -94,6 +95,7 @@ Hooks.once("beavers-system-interface.ready", async function(){
     game[Settings.NAMESPACE].RecipeKnowledge = RecipeKnowledge;
     game[Settings.NAMESPACE].addBuiltinHook = addBuiltinHook;
     game[Settings.NAMESPACE].migrateRecipeAddItemType = itemTypeMigration;
+    game[Settings.NAMESPACE].v5 = v5;
     game[Settings.NAMESPACE].migrateRecipeSkillToTests= migrateRecipeSkillToTests;
     game[Settings.NAMESPACE].migrateDeprecateTools= migrateDeprecateTools;
     game[Settings.NAMESPACE].migrateRecipeToOrConditions= migrateRecipeToOrConditions;

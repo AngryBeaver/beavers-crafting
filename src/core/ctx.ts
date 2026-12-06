@@ -40,6 +40,8 @@ export class CraftingFailure extends Error {
 export interface Ctx {
   /** uuid of the crafting actor (the Foundry layer adds the documents: actor, target) */
   readonly crafter: string;
+  /** the recipe item the code comes from (trust check) */
+  readonly recipeUuid?: string;
   readonly recipe: Recipe;
   /** the crafting window shows what would happen: nothing is rolled, asked or changed */
   readonly preview: boolean;
@@ -62,6 +64,7 @@ export interface Ctx {
 
 /** what a plan holds that ctx works on before the start */
 export interface PlanState {
+  recipeUuid?: string;
   crafter: string;
   recipe: Recipe;
   preview: boolean;
@@ -116,6 +119,7 @@ export function contextForPlan(plan: PlanState): Ctx {
   const results = arrayList(plan.results, plan.crafter);
   return {
     crafter: plan.crafter,
+    recipeUuid: plan.recipeUuid,
     recipe: plan.recipe,
     preview: plan.preview,
     get target() {
@@ -191,6 +195,7 @@ export function contextFor(crafting: Crafting, ports?: Ports): Ctx {
   const results = entryList("give");
   return {
     crafter: crafting.crafter,
+    recipeUuid: crafting.recipeUuid,
     recipe: crafting.recipe,
     preview: false,
     crafting,

@@ -34,7 +34,8 @@ export function ingredientFromComponent(component: any): Ingredient {
   const ing: Ingredient = {
     kind,
     ref: kind === "money" ? component.id : component.uuid ?? component.id ?? "",
-    qty: Number(component.quantity) || (kind === "money" ? 0 : 1),
+    // an actor next to me: the quantity of the old component is the distance (kept in data.component)
+    qty: kind === "actor" ? 1 : Number(component.quantity) || (kind === "money" ? 0 : 1),
     name: component.name ?? "",
     img: component.img ?? "",
     data: { component },

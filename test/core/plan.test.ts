@@ -23,7 +23,7 @@ describe("plan", () => {
     world.picks = [1];
     const p = await plan(recipe((r) => r.costs.push(slot("c1", ing("Ore", 2)), slot("c2", ing("Iron"), ing("Copper")))), "A", world.ports());
     expect(p.costs.map((c) => c.name)).toEqual(["Ore", "Copper"]);
-    expect(p.choices).toEqual({ c1: 0, c2: 1 });
+    expect(p.choices).toEqual({ "costs:c1": 0, "costs:c2": 1 });
   });
   it("a closed choice cancels", async () => {
     world.picks = [undefined];
@@ -112,5 +112,19 @@ describe("ledger", () => {
     const c = crafting(recipe(() => {}), [ing("Ore", 2), ing("gp", 3, "money")], []);
     await expect(applyMoment(c, "start", world.ports())).rejects.toThrow("fake money failed");
     expect(c.ledger.map((e) => e.state)).toEqual(["done", "open"]);
+  });
+});
+
+describe("choices per section", () => {
+  it("old recipes use the same group id in costs and results: a choice is per section", async () => {
+    const world = new World();
+    world.actor("A", { items: { Copper: 2 } });
+    world.picks = [1];
+    const r = emptyRecipe("x");
+    r.costs.push({ id: "1", options: [ing("Iron"), ing("Copper")] });
+    r.results.push({ id: "1", options: [ing("Sword")] });
+    const p = await plan(r, "A", world.ports());
+    expect(p.results.map((i) => i.name)).toEqual(["Sword"]);
+    expect(p.choices).toEqual({ "costs:1": 1, "results:1": 0 });
   });
 });

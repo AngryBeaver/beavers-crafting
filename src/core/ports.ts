@@ -2,7 +2,7 @@
  * What the core needs from outside (design 6). In Foundry: src/foundry/*; in the unit tests: test/core/fakes.ts.
  * The core never touches Foundry globals, only these.
  */
-import type { CheckDef, Crafting, Entry, Ingredient, Moment } from "./model.js";
+import type { CheckDef, Crafting, Entry, Ingredient, Moment, Section } from "./model.js";
 import type { Ctx } from "./ctx.js";
 
 export interface Inventory {
@@ -29,7 +29,8 @@ export interface Scripts {
 
 /** what an AnyOf matches: items of the actor or actors next to it, as concrete ingredients (qty = what is there) */
 export interface Matcher {
-  candidates(anyOf: Ingredient, actor: string): Promise<Ingredient[]>;
+  /** section "results": world items instead of the actor's inventory */
+  candidates(anyOf: Ingredient, actor: string, section?: Section): Promise<Ingredient[]>;
 }
 
 /** an actor as requirement: a token of it next to the crafter */

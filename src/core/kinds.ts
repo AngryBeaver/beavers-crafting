@@ -2,7 +2,7 @@
  * The registry of ingredient kinds (design 3). The engine never asks "is this money?": each kind evaluates,
  * resolves, applies and reverts itself. Other kinds register the same way (value #28, place #19, hours #23).
  */
-import type { Crafting, Entry, Ingredient } from "./model.js";
+import type { Crafting, Entry, Ingredient, Section } from "./model.js";
 import type { Ports } from "./ports.js";
 import { contextFor } from "./ctx.js";
 
@@ -26,7 +26,7 @@ export type Resolved =
 export interface Kind {
   id: string;
   /** the ingredient is concrete only after resolving (AnyOf, table); preview: no dice, no dialogs */
-  resolve?(ing: Ingredient, actor: string, ports: Ports, preview: boolean): Promise<Resolved>;
+  resolve?(ing: Ingredient, actor: string, ports: Ports, preview: boolean, section?: Section): Promise<Resolved>;
   /** all ingredients of this kind for one actor and section, summed per ref; one line per ingredient */
   evaluate?(ings: Ingredient[], actor: string, ports: Ports, crafting?: Crafting): Promise<EvalLine[]>;
   /** carries out the entries (same actor, same op); returns one undo per entry */
@@ -134,8 +134,8 @@ registerKind({
 /** "any gem", "any dead creature": resolved to one of the actor's items / the actors next to it */
 registerKind({
   id: "anyOf",
-  async resolve(ing, actor, ports) {
-    const found = await ports.matcher.candidates(ing, actor);
+  async resolve(ing, actor, ports, preview, section) {
+    const found = await ports.matcher.candidates(ing, actor, section);
     const candidates = found.map((c) => ({ ...c, qty: ing.qty, keepOnFail: ing.keepOnFail, giveOnFail: ing.giveOnFail, data: { ...c.data, anyOf: ing } }));
     if (candidates.length === 0) return { problem: text(ports, "beaversCrafting.anyOf.noMatch", { anyOf: ing.name }) };
     return candidates.length === 1 ? { ingredients: candidates } : { candidates };
