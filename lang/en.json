@@ -261,6 +261,17 @@
       "learned": "{actor} learned \"{recipe}\".",
       "rejected": "The Gamemaster rejected learning \"{recipe}\"."
     },
+    "legacyReport": {
+      "menuName": "Code on the 4.x API",
+      "menuLabel": "Show",
+      "menuHint": "Recipes and crafting hooks whose code still uses the API of 4.x (recipeData, result, requiredChosen, a macro body). It works until 6.0; the 5.0 API is ctx.",
+      "title": "Code on the 4.x API",
+      "intro": "This code works through the compatibility view until Beaver's Crafting 6.0. Move it to ctx (see macros.md) before then.",
+      "none": "No recipe and no crafting hook uses the 4.x API.",
+      "name": "Name",
+      "where": "Where",
+      "uses": "Uses"
+    },
     "craftingHooks": {
       "menu": {
         "name": "Crafting hooks",

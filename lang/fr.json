@@ -211,6 +211,17 @@
         "ingredientMany": "{count} ingrédients"
       }
     },
+    "legacyReport": {
+      "menuName": "Code sur l'API 4.x",
+      "menuLabel": "Afficher",
+      "menuHint": "Les recettes et crochets de fabrication dont le code utilise encore l'API 4.x (recipeData, result, requiredChosen, un corps de macro). Il fonctionne jusqu'à la 6.0 ; l'API 5.0 est ctx.",
+      "title": "Code sur l'API 4.x",
+      "intro": "Ce code fonctionne grâce à la vue de compatibilité jusqu'à Beaver's Crafting 6.0. Passez-le à ctx (voir macros.md) d'ici là.",
+      "none": "Aucune recette ni aucun crochet de fabrication n'utilise l'API 4.x.",
+      "name": "Nom",
+      "where": "Où",
+      "uses": "Utilise"
+    },
     "craftingHooks": {
       "menu": {
         "name": "Hooks de fabrication",

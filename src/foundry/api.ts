@@ -15,6 +15,7 @@ import { Recipe as LegacyRecipe } from "../Recipe.js";
 import { RecipeKnowledge } from "../RecipeKnowledge.js";
 import type { Recipe } from "../core/model.js";
 import { effectiveRecipe, previewOf, statusOf } from "./catalog.js";
+import { legacyReport } from "./report.js";
 
 type CraftOptions = PlanOptions & { time?: "instantly" | "interaction" };
 
@@ -61,6 +62,8 @@ export const v5 = {
   recipeOf,
   previewOf,
   statusOf,
+  /** recipes and crafting hooks still on the 4.x API */
+  legacyReport,
   /** plans and crafts (time "instantly": all checks at once; "interaction": started) */
   async craft(actorUuid: string, recipeUuid: string, options: CraftOptions = {}) {
     const item: any = await fromUuid(recipeUuid);

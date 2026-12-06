@@ -20,6 +20,7 @@ import { LearnRequests } from "./LearnRequests.js";
 import { initCraftingHooks, addBuiltinHook } from "./CraftingHooks.js";
 import { initNearbyActor } from "./NearbyActor.js";
 import { initTokenActions } from "./TokenActions.js";
+import { LegacyReportApp } from "./foundry/report.js";
 import { clearTrustCache, initRecipeEditingGuard } from "./helpers/UserCode.js";
 import { AnyOf } from "./AnyOf.js";
 import { Script } from "./Script.js";
@@ -56,6 +57,14 @@ function debug(){
 Hooks.once("beavers-system-interface.ready", async function(){
     Settings.init();
     initCraftingHooks();
+    game.settings.registerMenu(Settings.NAMESPACE, "legacyReport", {
+        name: game.i18n.localize("beaversCrafting.legacyReport.menuName"),
+        label: game.i18n.localize("beaversCrafting.legacyReport.menuLabel"),
+        hint: game.i18n.localize("beaversCrafting.legacyReport.menuHint"),
+        icon: "fas fa-clipboard-list",
+        restricted: true,
+        type: LegacyReportApp,
+    });
     initNearbyActor(() => CraftingApp.refreshAll());
     initTokenActions();
     if (game.system.id === "dnd5e") initDnd5e();
