@@ -1,0 +1,189 @@
+# 5.0 core: design of step 1
+
+FEATURES #38. This file is the design of the engine and the ledger (step 1). The DataModels (step 2) wrap the types
+below; the UI (steps 3 and 5) only calls `plan`, `evaluate` and `run`.
+
+The measure: `beavers-testing/behaviour` (18 scenarios recorded with 4.21.4). Step 1 repeats every scenario as a
+unit test against the new core, with the same outcome.
+
+## 1. Layout
+
+```
+src/core/          no Foundry globals: plain TypeScript, unit-tested with vitest
+  model.ts         Recipe, Slot, Ingredient, Crafting, Entry, Status (the types of this file)
+  kinds.ts         the registry of ingredient kinds (item, money, script, anyOf, actor, table, macro, …)
+  plan.ts          plan(recipe, crafter, choices) → Plan
+  evaluate.ts      evaluate(plan) → Evaluation
+  ledger.ts        apply / revert entries by moment
+  machine.ts       run: start → checks → finish, the only place that changes the status
+  ports.ts         Inventory, Checks, Code, Store: what the core needs from outside
+src/foundry/       the ports in Foundry: BSA inventory, BSA checks (TestHandler), user code (UserCode.ts), actor flags
+test/core/         vitest: fake ports in memory
+```
+
+## 2. Recipe (v5)
+
+```ts
+interface Recipe {
+  version: 5;
+  name: string; img: string; kind: "recipe" | "blueprint";
+  folder?: string; instruction?: string;
+  activation: ActivationType[]; time?: "instantly" | "interaction";
+  requires: Slot[];          // met or not, nothing changes (wear later: #21)
+  costs: Slot[];             // taken at start
+  results: Slot[];           // given on success
+  checks?: CheckPlan;        // today's beaversTests: steps (ands) of alternatives (ors), hits, fails, failsInARow
+  consumeOnFail: boolean;    // default of the costs (today beaversTests.consume)
+  code?: string;             // one form: { chosen, start, check, finish } (plain bodies are migrated into start)
+}
+interface Slot { id: string; options: Ingredient[]; optional?: boolean }   // several options = "one of"; optional: #8
+interface Ingredient {
+  kind: string;              // registry key: "item" | "money" | "script" | "anyOf" | "actor" | "table" | "macro" | …
+  ref: string;               // uuid, currency id, …
+  qty: number;
+  name: string; img: string; // for display without loading the document
+  keepOnFail?: boolean;      // a cost that is used up even on a failure (overrides consumeOnFail)
+  giveOnFail?: boolean;      // a result that is given even on a failure
+  data?: Record<string, unknown>; // what the kind needs: distance of an actor, noStack, temporary (#16), …
+}
+```
+Old → new: `input` → `costs`, `required` → `requires`, `output` → `results`, `group → key → Component` → `Slot.options`,
+`currency` → a money cost, `type`/`subtype` (`Item`, `item`+money, `AnyOf`, `Script`, `Actor`, `RollTable`, `Macro`)
+→ `kind`. Done in `migrateData` (step 2); in step 1 a plain function `fromLegacy(recipeData)`, unit-tested.
+
+## 3. Ingredient kinds: the registry
+
+Every kind is one object; the engine never asks "is this money?".
+
+```ts
+interface Kind {
+  id: string;
+  /** a choice still to make (AnyOf: which item / actor; table: roll) → concrete ingredients */
+  resolve?(ing: Ingredient, ctx: PlanContext): Promise<Ingredient[] | Choice>;
+  /** how much of it the actor has / whether it is met; reason when not */
+  evaluate(ing: Ingredient, actor: ActorRef, ports: Ports): Promise<{ ok: boolean | "soft"; have?: number; reason?: string }>;
+  /** carry out one entry; returns what is needed to undo it exactly */
+  apply(entry: Entry, ports: Ports): Promise<Undo>;
+  revert(entry: Entry, undo: Undo, ports: Ports): Promise<void>;
+  /** entries of the same kind and actor in one call (one actor update for all items, money summed per currency) */
+  batch?: boolean;
+}
+```
+Built in: `item`, `money`, `script` (check / pay / refund), `anyOf` (resolves to items or an actor), `actor` (a
+requirement: next to me), `table` (resolves to items by rolling), `macro` (a result that runs a Macro document).
+Later kinds register the same way: `value` (#28), `place` (#19), `hours` (#23).
+
+## 4. Plan and ledger
+
+`plan(recipe, crafter, choices)`:
+1. makes the choices ("one of", AnyOf; asks through the `Choose` port when a choice is missing, as today's dialog);
+2. runs the code moment `chosen` per ingredient on a copy (it may change quantities, money, results);
+3. builds the ledger:
+
+```ts
+interface Entry {
+  id: string;
+  kind: string; ref: string; qty: number;  // after resolving: concrete
+  actor: string;                           // uuid of the actor it is taken from / given to (#10: not always the crafter)
+  op: "take" | "give";
+  when: "start" | "success" | "fail" | "finish";   // finish = success or fail
+  refundOnFail: boolean;                   // only for when = "start"
+  state: "open" | "done" | "reverted";
+  undo?: Undo;                             // stored when done: the exact items removed / created
+  from: { slot: string } | { code: string };      // where it came from (display, chat card)
+}
+```
+The rules, for every kind:
+
+| Ingredient | Entry |
+|---|---|
+| cost | take, `start`, `refundOnFail = !(keepOnFail ?? consumeOnFail)` |
+| result | give, `success` (`finish` with `giveOnFail`) |
+| requirement | none (evaluate only) |
+| code: `ctx.costs.add` / `ctx.results.add` / `ctx.money.add` | the same entries, `from: {code}` |
+
+`apply(moment)` carries out the open entries of that moment, batched per kind and actor, and saves the crafting
+(`Store` port) after each batch with the entries marked `done` and their `undo`. On a failure:
+`revert` the `done` entries with `refundOnFail` in reverse order (`state = reverted`).
+
+**An error while applying**: what this moment already did is reverted (also entries that would be kept on a
+failure: the crafting never got that far); the crafting is `failed` with reason `apply`.
+
+## 5. The state machine
+
+```ts
+type Status = "running" | "succeeded" | "failed";     // later: "awaitingApproval" (#18)
+interface Crafting {
+  version: 5; id: string;
+  recipe: Recipe; recipeUuid?: string;               // the copy it runs with; its uuid for the trust check
+  crafter: string;                                    // actor uuid
+  target?: string;                                    // #9
+  choices: Record<string, number>;                    // slot id → option index
+  status: Status; failure?: { reason: "check" | "code" | "apply" | "untrusted"; message: string };
+  checks: { hits: number; fails: number; log: CheckLog[] };   // log: margin per check (#25)
+  ledger: Entry[];
+  data: Record<string, unknown>;                      // ctx.data: what code stores with the crafting
+  startedAt: number; lastAt: number; endedAt?: number;
+}
+```
+
+| From | Event | To | What happens |
+|---|---|---|---|
+| – | `start()`, evaluate not ok | (refused) | nothing stored, the reasons are returned (as today) |
+| – | `start()`, code `start` throws | failed (`code`) | stored, nothing taken (baseline "macro throws") |
+| – | `start()` | running | `apply("start")`; error → failed (`apply`), all reverted |
+| running | `rollCheck()` closed without a choice | running | nothing counted ("not now") |
+| running | `rollCheck()`, hits reach the plan | finish(true) | |
+| running | `rollCheck()`, fails reach the plan | finish(false) | |
+| running | no checks | finish(true) | |
+| finish(s) | code `finish(s)` (may still change results) | | throws → failed (`code`) |
+| finish(true) | | succeeded | `apply("success")`, `apply("finish")` |
+| finish(false) | | failed (`check`) | refunds, `apply("fail")`, `apply("finish")` |
+
+`time = instantly`: `start` then `rollCheck` until it leaves running. `interaction`: the player calls `rollCheck`.
+Nothing else writes `status`. Displays read `status`, `failure`, `checks` and the ledger.
+
+## 6. The ports
+
+```ts
+interface Inventory {                    // in Foundry: BSA; in tests: a Map per actor
+  items(actor: string): ItemRef[];       // the content pool (containers included as today)
+  take(actor: string, list: { ref: string; qty: number }[]): Promise<Undo>;
+  give(actor: string, list: { ref: string; qty: number; data?: object }[]): Promise<Undo>;
+  canPay(actor: string, money: Record<string, number>): boolean;
+  pay(actor: string, money: Record<string, number>): Promise<void>;   // negative = receive
+  undo(actor: string, undo: Undo): Promise<void>;
+}
+interface Checks { roll(crafting: Crafting, step: CheckStep): Promise<{ success: number; fail: number; margin?: number } | undefined> }
+interface Code   { run(moment: Moment, ctx: Ctx, ...args): Promise<void> }   // trust check, compat view (step 4)
+interface Store  { save(crafting: Crafting): Promise<void> }
+interface Choose { pick(options: ChoiceOption[]): Promise<number | undefined> }
+interface Relay  { owns(actor: string): boolean; run(actor: string, op: () => Promise<Undo>): Promise<Undo> }  // #10, later
+```
+
+## 7. The design test: pickpocketing (#12) through the ledger
+
+Recipe "Pickpocket": requires an AnyOf of actors "an NPC next to me" (#32); a check Sleight of Hand; no costs; the
+result is "an item of the target" (a kind `itemOf` registered later: resolves to one item of the target's inventory).
+
+1. `plan`: the AnyOf of actors resolves to the clicked token's actor → `crafting.target`. `itemOf` resolves to the
+   chosen item. Ledger:
+   - take `{ kind: item, ref: dagger, actor: target, when: success }`
+   - give `{ kind: item, ref: dagger, actor: crafter, when: success }`
+2. code `chosen`: `ctx.checks.dc = target passive Perception` (#9).
+3. `start`: nothing to apply at start. `rollCheck` → success → `apply("success")`: the take on the target is not owned
+   by the player → `Relay.run(target, …)` on the GM's client (#10); the give on the crafter runs locally. Both store
+   their `undo`.
+4. On a failure nothing was taken; code `finish(false)` may mark the target "noticed".
+5. If the relay fails (no GM online), `apply` reverts the give → failed (`apply`). `evaluate` already says "needs a GM
+   online" before the start when an entry is on an actor the user does not own.
+
+The ledger needs only `actor` per entry, `when = success` for takes, and the relay port, so the step 1 model holds.
+
+## 8. Step 1 delivers
+
+- `src/core/*` and `fromLegacy`, nothing wired into Foundry yet (step 3), the old code untouched.
+- vitest (`pnpm test`) with fake ports, in the repo (not in the build).
+- Unit tests: the 18 baseline scenarios with the same outcome, plus: failure while applying at start / at success
+  (everything reverted), refund in reverse order, entries on two actors (pickpocket with a fake relay), "not now"
+  for a closed check choice, `fromLegacy` for each old component type.
