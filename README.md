@@ -17,7 +17,7 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-Last tested on 2026-12-04 in 13 systems, see [Compatibility](#compatibility).
+Last tested on 2026-12-07 in 13 systems, see [Compatibility](#compatibility).
 
 **Ready-made content:** [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e) as a module of their own,
 a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box (dnd5e), and
@@ -225,7 +225,9 @@ Click **Craft…** to open the crafting window.
 
 ![img.png](pictures/crafting.png)
 
-- It lists every recipe in your world that you may see (not those in compendiums).
+- It lists every recipe you may see: in your world, and in the compendiums you may see (the compendium's ownership,
+  set by the Gamemaster, decides; no import needed). A world recipe of the same name, or imported from a compendium,
+  replaces the compendium's: import a recipe to change it or to give it its own permission.
 - Filters:
   - **available**: you have at least one of the ingredients
   - **usable**: you have all ingredients in the needed quantity
@@ -561,8 +563,8 @@ Instead of creating everything yourself, use what comes with this module or as a
 
 ### Tool Recipes (dnd5e)
 This module includes the compendium **D&D 2024 Tool Recipes**: one recipe for every tool that can craft something by the D&D 2024 rules, e.g. "Smith's Tools Recipes".
-1. Import the recipes into your world (they go into the folder "Tools").
-2. Give the players permission to see them.
+Players see them when they may see the compendium (its ownership, set by the Gamemaster). Import them into your
+world (they go into the folder "Tools") only to change them or to give single recipes their own permission.
 
 When crafting, the player chooses what to make from everything the tool can craft.
 - Proficiency with the tool is needed.
@@ -635,7 +637,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-06, beavers-crafting 4.21.4, Beaver's System Interface 2.5.0): create recipes of every check
+**Tested in** (2026-12-07, beavers-crafting 5.1.0, Beaver's System Interface 2.5.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |

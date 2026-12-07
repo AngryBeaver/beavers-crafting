@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.0
+### Crafting
+- Recipes in compendiums can be crafted without importing them: the crafting window, the recipe list and the token
+  menu list the recipes of every compendium the user may see (its ownership decides, as in the sidebar). A world
+  recipe of the same name, or imported from the compendium, replaces it. Loaded once per login, again when a
+  compendium changes.
+
 ## 5.0.0
 A new core: the same crafting, built so that it can not lose items or money halfway and so that code has one API.
 Recipes, craftings and code of 4.x keep working; code written for 4.x until 6.0.

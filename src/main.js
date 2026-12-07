@@ -22,9 +22,12 @@ import { initNearbyActor } from "./NearbyActor.js";
 import { initTokenActions } from "./TokenActions.js";
 import { LegacyReportApp } from "./foundry/report.js";
 import { clearTrustCache } from "./helpers/UserCode.js";
+import { RECIPE_INDEX_FIELD, loadPackRecipes, reloadPackRecipes } from "./apps/RecipeCompendium.js";
 
 //recipes open our own sheet, whatever item type the system uses for them
 Hooks.once("init", registerRecipeItemSheet);
+// recipes in compendiums are found by their flag in the index, loaded with the other index fields at startup
+Hooks.once("init", () => CONFIG.Item.compendiumIndexFields = [...new Set([...(CONFIG.Item.compendiumIndexFields ?? []), RECIPE_INDEX_FIELD])]);
 
 Hooks.on("beavers-system-interface.init", async function(){
     beaversSystemInterface.addModule(Settings.NAMESPACE);
@@ -242,6 +245,12 @@ Hooks.once("beavers-system-interface.ready", async function(){
 
   // whether user code may run depends on who changed it last
   for (const hook of ["createItem", "updateItem", "deleteItem", "updateUser"]) Hooks.on(hook, () => clearTrustCache());
+
+  // recipes in compendiums: loaded once per login, again when a compendium item or the compendium ownership changes
+  loadPackRecipes().then(() => CraftingApp.refreshAll());
+  const reloadPacks = () => reloadPackRecipes().then(() => CraftingApp.refreshAll());
+  for (const hook of ["createItem", "updateItem", "deleteItem"]) Hooks.on(hook, (item) => { if (item.pack) reloadPacks(); });
+  Hooks.on("updateSetting", (setting) => { if (setting.key === "core.compendiumConfiguration") reloadPacks(); });
 
   // learning = a recipe item lands on an actor, forgetting = it is removed
   Hooks.on("preCreateItem", (item) => RecipeKnowledge.guardLearning(item));

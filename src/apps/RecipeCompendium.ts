@@ -1,13 +1,54 @@
 import {Recipe} from "../Recipe.js";
 import {Settings} from "../Settings.js";
 import {AnyOf} from "../AnyOf.js";
-import { RecipeKnowledge } from "../RecipeKnowledge.js";
+import { RecipeKnowledge, isSameRecipe } from "../RecipeKnowledge.js";
 import { statusOf } from "../foundry/catalog.js";
 import { foundryPorts } from "../foundry/ports.js";
 
 function isAllowedToSee(item:Item):boolean{
   // @ts-ignore
   return item.testUserPermission(game.user, foundry.CONST.DOCUMENT_OWNERSHIP_LEVELS.LIMITED);
+}
+
+/* ---------- recipes in compendiums (FEATURES #39) ---------- */
+
+/** the flag that marks a recipe, also in the index of a compendium (main.js adds it to the index fields) */
+export const RECIPE_INDEX_FIELD = `flags.${Settings.NAMESPACE}.subtype`;
+
+let packItems: any[] | undefined;
+let loading: Promise<any[]> | undefined;
+
+/**
+ * The recipe documents of the Item compendiums this user may see: the compendium's ownership decides, as in the
+ * sidebar. Loaded once per login and kept in memory; loaded again when an item of a compendium or the compendium
+ * configuration changes.
+ */
+export function loadPackRecipes(): Promise<any[]> {
+    loading ??= (async () => {
+        const items: any[] = [];
+        // @ts-ignore
+        for (const pack of game.packs ?? []) {
+            if (pack.documentName !== "Item" || !pack.visible) continue;
+            try {
+                // the index Foundry already holds: it has the recipe flag (main.js adds it to the index fields at init).
+                // No getIndex: a pack a system indexed before that (pf2e's equipment, 5600 items) would be read anew
+                // from the server, 30 s and more; such a pack holds no recipes.
+                const ids = pack.index.filter(entry => Recipe.isRecipe(entry)).map(entry => entry._id);
+                if (ids.length) items.push(...await pack.getDocuments({_id__in: ids}));
+            } catch (e) {
+                console.warn(`Beavers Crafting | the recipes of the compendium ${pack.collection}:`, e);
+            }
+        }
+        packItems = items;
+        return items;
+    })();
+    return loading;
+}
+
+/** a compendium changed: load its recipes again */
+export function reloadPackRecipes() {
+    loading = undefined;
+    return loadPackRecipes();
 }
 
 export class RecipeCompendium {
@@ -36,8 +77,22 @@ export class RecipeCompendium {
             .map(item => Recipe.fromItem(item));
     }
 
+    /**
+     * the recipes of the compendiums (as far as loaded) the actor has not learned; a world recipe of the same name or
+     * imported from it replaces the compendium's: importing stays the way to change or hide a single recipe
+     */
+    static getPacksFor(actor): Recipe[] {
+        if (!packItems) return [];
+        // @ts-ignore
+        const world = game.items.filter(item => Recipe.isRecipe(item));
+        return packItems
+            .filter(item => !world.some(w => w.name === item.name || isSameRecipe(w, item)))
+            .filter(item => !RecipeKnowledge.findLearned(actor, item))
+            .map(item => Recipe.fromItem(item));
+    }
+
     static getAll(actor): Recipe[] {
-        return [...RecipeCompendium.getWorldFor(actor), ...RecipeCompendium.getForActor(actor)];
+        return [...RecipeCompendium.getWorldFor(actor), ...RecipeCompendium.getPacksFor(actor), ...RecipeCompendium.getForActor(actor)];
     }
 
     static _filterData(data: { [key: string]: { [key: string]: Component } }, filter: (component: Component) => boolean): Component[] {
@@ -83,7 +138,8 @@ export class RecipeCompendium {
      */
     static async filterForActor(actor, filter, craftable?: Map<string, boolean>) {
         const own = RecipeCompendium.getForActor(actor);
-        const list = (filter == FilterType.own) ? own : [...RecipeCompendium.getWorldFor(actor), ...own];
+        if (filter != FilterType.own) await loadPackRecipes();
+        const list = (filter == FilterType.own) ? own : RecipeCompendium.getAll(actor);
         const returnList: Recipe[] = [];
         const ports = foundryPorts();
         for (const recipe of list) {
