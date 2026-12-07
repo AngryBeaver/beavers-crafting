@@ -1,4 +1,5 @@
-import type { Crafting } from "./Crafting.js";
+import type { Crafting } from "./core/model.js";
+import type { Ctx } from "./core/ctx.js";
 import { Settings } from "./Settings.js";
 
 export const CHECK_RESULT_HOOK = `${Settings.NAMESPACE}.checkResult`;
@@ -7,10 +8,12 @@ export const CHECK_RESULT_HOOK = `${Settings.NAMESPACE}.checkResult`;
 export interface CheckResultContext {
   /** the crafting actor */
   actor: Actor;
-  /** the crafting: name, recipe, result; its progress does not contain this check yet */
-  crafting: Crafting;
+  /** the crafting (5.0 data: recipe, checks, ledger); its progress does not contain this check yet */
+  crafting: Crafting & { name: string; img: string };
   /** the check that was rolled: its type (e.g. "SkillTest") and data (e.g. skill and dc) */
   check: SerializedTest<any>;
+  /** the 5.0 API of the crafting (ctx.data, ctx.note, ctx.fail, …) */
+  ctx?: Ctx;
   /** the progress before this check: successes and fails so far, and how many are needed / allowed */
   progress: { hits: number; fails: number; maxHits: number; maxFails: number };
   /** the outcome of this check, change it to change what counts; { success: 0, fail: 0 } does not count at all */
@@ -23,7 +26,7 @@ export interface CheckResultContext {
   waitFor(promise: Promise<unknown>): void;
 }
 
-type CheckResultData = Pick<CheckResultContext, "actor" | "crafting" | "check" | "progress">;
+type CheckResultData = Pick<CheckResultContext, "actor" | "crafting" | "check" | "progress" | "ctx">;
 
 /**
  * Calls the hook "beavers-crafting.checkResult" after a check was rolled and before it counts.

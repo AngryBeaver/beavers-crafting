@@ -1,16 +1,11 @@
+import { v5 } from './foundry/api.js';
+import { CraftingFacade } from './foundry/facade.js';
 import {CraftingApp} from './apps/CraftingApp.js';
 import {registerRecipeItemSheet} from "./apps/RecipeItemSheet.js";
 import { rerenderItemDirectory, Settings} from './Settings.js';
-import {Crafting} from "./Crafting.js";
 import {RecipeCompendium} from "./apps/RecipeCompendium.js";
 import {Recipe} from "./Recipe.js";
 import {ActorSheetTab} from "./apps/ActorSheetTab.js";
-import {
-    itemTypeMigration,
-    migrateDeprecateTools,
-    migrateRecipeSkillToTests, migrateRecipeTestsToBeaversTests,
-    migrateRecipeToOrConditions,
-} from "./migration.js";
 import {Container} from "./Container.js";
 import {ActorSheetCraftedInventory} from "./apps/ActorSheetCraftedInventory.js";
 import {ActorSheetContainer} from "./apps/ActorSheetContainer.js";
@@ -25,9 +20,8 @@ import { LearnRequests } from "./LearnRequests.js";
 import { initCraftingHooks, addBuiltinHook } from "./CraftingHooks.js";
 import { initNearbyActor } from "./NearbyActor.js";
 import { initTokenActions } from "./TokenActions.js";
-import { clearTrustCache, initRecipeEditingGuard } from "./helpers/UserCode.js";
-import { AnyOf } from "./AnyOf.js";
-import { Script } from "./Script.js";
+import { LegacyReportApp } from "./foundry/report.js";
+import { clearTrustCache } from "./helpers/UserCode.js";
 
 //recipes open our own sheet, whatever item type the system uses for them
 Hooks.once("init", registerRecipeItemSheet);
@@ -40,28 +34,6 @@ Hooks.on("ready", async function(){
         ui.notifications.error("Beavers Crafting | missing module Beavers System Interface", {permanent:true});
     }
 })
-
-/**
- * migrates the data of an old world, step by step (2 → 3 → 400). Only on the client of the active Gamemaster: the
- * version is a world setting and the migrations update every recipe and crafting.
- */
-async function migrate(){
-    if (!game.users.activeGM?.isSelf) return;
-    let version = Settings.get(Settings.MAJOR_VERSION);
-    if (version >= 400) return;
-    if(version == 2){
-        await migrateDeprecateTools();
-        await migrateRecipeSkillToTests();
-        await Settings.set(Settings.MAJOR_VERSION,3);
-        version = 3;
-    }
-    if(version == 3){
-        await migrateRecipeToOrConditions();
-    }
-    await new Promise(resolve => setTimeout(resolve, 10000));
-    await migrateRecipeTestsToBeaversTests();
-    await Settings.set(Settings.MAJOR_VERSION,400);
-}
 
 function debug(){
     const originalCall = Hooks.call;
@@ -83,23 +55,27 @@ function debug(){
 Hooks.once("beavers-system-interface.ready", async function(){
     Settings.init();
     initCraftingHooks();
+    game.settings.registerMenu(Settings.NAMESPACE, "legacyReport", {
+        name: game.i18n.localize("beaversCrafting.legacyReport.menuName"),
+        label: game.i18n.localize("beaversCrafting.legacyReport.menuLabel"),
+        hint: game.i18n.localize("beaversCrafting.legacyReport.menuHint"),
+        icon: "fas fa-clipboard-list",
+        restricted: true,
+        type: LegacyReportApp,
+    });
     initNearbyActor(() => CraftingApp.refreshAll());
     initTokenActions();
     if (game.system.id === "dnd5e") initDnd5e();
     if(!game[Settings.NAMESPACE])game[Settings.NAMESPACE]={};
-    game[Settings.NAMESPACE].Crafting = Crafting;
+    // 5.0: the 4.x calls on the 5.0 engine (until 6.0)
+    game[Settings.NAMESPACE].Crafting = CraftingFacade;
     game[Settings.NAMESPACE].RecipeCompendium = RecipeCompendium;
     game[Settings.NAMESPACE].Recipe = Recipe;
     game[Settings.NAMESPACE].Settings = Settings;
     game[Settings.NAMESPACE].RecipeKnowledge = RecipeKnowledge;
     game[Settings.NAMESPACE].addBuiltinHook = addBuiltinHook;
-    game[Settings.NAMESPACE].migrateRecipeAddItemType = itemTypeMigration;
-    game[Settings.NAMESPACE].migrateRecipeSkillToTests= migrateRecipeSkillToTests;
-    game[Settings.NAMESPACE].migrateDeprecateTools= migrateDeprecateTools;
-    game[Settings.NAMESPACE].migrateRecipeToOrConditions= migrateRecipeToOrConditions;
-    game[Settings.NAMESPACE].migrateRecipeTestsToBeaversTests= migrateRecipeTestsToBeaversTests;
+    game[Settings.NAMESPACE].v5 = v5;
     hookChatLog();
-    migrate();
     beaversSystemInterface.addExtension(Settings.NAMESPACE,{componentAddFlags:["crafted","isCrafted","noStack","fastCrafted","anyOfTarget"]})
 
     // other modules add their crafting hooks here: game["beavers-crafting"].addBuiltinHook({...})
@@ -264,8 +240,6 @@ Hooks.once("beavers-system-interface.ready", async function(){
     return Container.preDeleteItem(item, options, userId);
   });
 
-  // what players may change on recipes, AnyOf and Scripts (setting "Player editing of recipes")
-  initRecipeEditingGuard((item) => Recipe.isRecipe(item) ? "recipe" : AnyOf.isAnyOf(item) ? "anyOf" : Script.isScript(item) ? "script" : undefined);
   // whether user code may run depends on who changed it last
   for (const hook of ["createItem", "updateItem", "deleteItem", "updateUser"]) Hooks.on(hook, () => clearTrustCache());
 

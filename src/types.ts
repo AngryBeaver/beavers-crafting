@@ -1,64 +1,3 @@
-interface ResultApi {
-    hasError: ()=>boolean,
-    addChatComponent: (componentChatData:ComponentChatData)=>void,
-    updateActorProperty:(key:string,value:any)=>void,
-    updateComponent: (type: ComponentType, componentData: ComponentData, fn: (componentResult:ComponentResultData,quantity: number)=>void)=>void,
-    deleteComponent: (type: ComponentType, componentData: ComponentData)=>void,
-    payCurrency: (currency:Currency)=>void
-}
-
-interface ResultData {
-    _actorUpdate:{
-        [key:string]: string
-    };
-    _hasException:boolean;
-    _components: {
-        required: ComponentResultsData,
-        consumed: ComponentResultsData,
-        produced: ComponentResultsData
-    }
-    _tests?: {
-        hits: number,
-        fails: number,
-        maxFails:number,
-        maxHits: number
-    }
-    _currencyResult?: CurrencyResultData
-    _chatAddition: {
-        [key: string]:ComponentChatData
-    }
-    _recipe: RecipeData;
-}
-
-interface CraftingData {
-    uuid?: string,
-    name: string,
-    img: string,
-    startAt: number,
-    lastAt: number,
-    endAt: number,
-    result: ResultData
-    recipe: RecipeData
-    /** the recipe item the crafting was started from: its macro may run when that item has the same, trusted code */
-    recipeUuid?: string,
-    isFinished?:boolean,
-    restore: any[]
-}
-
-interface ComponentResultsData {
-    _data: ComponentResultData[];
-}
-
-interface ComponentResultData {
-    component: ComponentData,
-    isProcessed: boolean,
-    originalQuantity: number,
-    userInteraction: UserInteraction,
-    reason?: string
-}
-
-type UserInteraction =  "always" | "never" | "onSuccess";
-
 type ComponentType = "consumed" | "required" | "produced";
 type DataType = "required" | "input" | "output";
 
@@ -107,11 +46,6 @@ interface PreCastData {
 interface Currency {
     name: string;
     value: number;
-}
-
-interface CurrencyResultData extends Currency{
-    hasError: boolean;
-    isConsumed: boolean
 }
 
 interface MacroResult<t> {

@@ -20,8 +20,11 @@ export interface CraftingHookRow {
 
 /** the hooks a row can run on, with the names its macro gets the hook's arguments as */
 export const CRAFTING_HOOKS: Record<string, { params: string[] }> = {
-  start: { params: ["recipe", "actor"] },
+  start: { params: ["recipe", "actor", "waitFor", "ctx"] },
+  chosen: { params: ["ctx", "ingredient", "section", "preview"] },
   checkResult: { params: ["context"] },
+  check: { params: ["ctx", "info"] },
+  finish: { params: ["ctx", "success"] },
   processed: { params: ["data"] },
   preLearn: { params: ["actor", "item"] },
   forget: { params: ["actor", "item"] },
@@ -124,6 +127,8 @@ function runHookRows(key: string, args: unknown[]) {
     if (!row.active || row.hook !== key) continue;
     const run = runRow(row, args);
     if (key === "checkResult") (args[0] as any).waitFor(run);
+    // 5.0 moments: the first argument is ctx
+    if (key === "chosen" || key === "check" || key === "finish") (args[0] as any).waitFor(run);
     if (key === "start") (args[2] as ((p: unknown) => void) | undefined)?.(run);
   }
 }

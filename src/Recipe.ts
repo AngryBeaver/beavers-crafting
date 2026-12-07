@@ -1,10 +1,8 @@
 import {Settings} from "./Settings.js";
 import {sanitizeUuid} from "./helpers/Utility.js";
-import {Result} from "./Result.js";
-import { recipeSkillToTests, recipeTestsToBeaversTests } from "./migration.js";
+import { beaversTestsOf, toolComponent } from "./core/legacy.js";
+import { recipeToLegacy } from "./core/compat.js";
 import { markReplaced } from "./helpers/Compat.js";
-import { isHandlerMacro, MacroPhase, runMacroHandler } from "./helpers/RecipeMacro.js";
-import { assertTrustedCode, compileFunction, logCodeError, trustDerivedCode } from "./helpers/UserCode.js";
 
 /** the icon of each kind: the recipe sheet's kind select and the crafting window */
 export const RECIPE_KIND_ICONS: { [kind in RecipeKind]: string } = {
@@ -52,6 +50,8 @@ export class Recipe implements RecipeData {
     macro: string
     /** see codeSource; not part of the recipe data */
     _codeSource?: string;
+    /** the recipe as 5.0 stored it (the recipe sheet saves this shape); undefined for 4.x data */
+    source5?: any;
     folder?: string;
     instruction?: string;
     kind: RecipeKind;
@@ -72,14 +72,19 @@ export class Recipe implements RecipeData {
 
     static fromItem(item): Recipe {
         const flags = foundry.utils.getProperty(item,`flags.${Settings.NAMESPACE}.recipe`) || {};
-        const data = foundry.utils.mergeObject({input: {}, output: {}, required: {}}, flags, {inplace: false});
-        return new Recipe(item.uuid, item.id, item.name, item.img, data);
+        // 5.0 stores the recipe in its own shape (the recipe sheet): read in the 4.x shape, the 5.0 data is kept
+        const source = flags.version === 5 ? recipeToLegacy(flags) : flags;
+        const data = foundry.utils.mergeObject({input: {}, output: {}, required: {}}, source, {inplace: false});
+        const recipe = new Recipe(item.uuid, item.id, item.name, item.img, data);
+        if (flags.version === 5) recipe.source5 = foundry.utils.deepClone(flags);
+        return recipe;
     }
 
     static clone(recipe: Recipe): Recipe {
         const data = recipe.serialize();
         const clone = new Recipe(recipe.uuid, recipe.id, recipe.name, recipe.img, data);
         clone._codeSource = recipe._codeSource;
+        clone.source5 = recipe.source5;
         return clone;
     }
 
@@ -130,11 +135,14 @@ export class Recipe implements RecipeData {
         this.required = migrate(data.attendants || {}) || deserializeComponents(data.required || {});
         this.input = migrate(data.ingredients || {}) || deserializeComponents(data.input || {});
         this.output = migrate(data.results || {}) || deserializeComponents(data.output || {});
-        this.tests = data.tests;
-        this.beaversTests = data.beaversTests;
+        // older data (tests, skill: data version 2 and 3) is read as beaversTests, see core/legacy.ts
+        this.beaversTests = beaversTestsOf(data);
         //own copy: a crafting may change it (macros) without touching the recipe it came from
         this.currency = data.currency ? {...data.currency} : undefined;
-        this.tool = data.tool;
+        // data version 2: the tool is a requirement
+        if (typeof data.tool === "string" && data.tool) {
+            this.required[`tool${Object.keys(this.required).length + 1}`] = {[data.tool]: beaversSystemInterface.componentCreate(toolComponent(data.tool))};
+        }
         this.macro = data.macro || "";
         this.folder = data.folder;
         this.instruction = data.instruction;
@@ -142,7 +150,6 @@ export class Recipe implements RecipeData {
         this.activation = (Array.isArray(data.activation) ? data.activation : Object.values(data.activation || {}))
             .filter((a: any): a is ActivationType => a in ACTIVATION_ICONS);
         this.timeToCraft = data.timeToCraft && data.timeToCraft in TIME_TO_CRAFT_ICONS ? data.timeToCraft : undefined;
-        recipeTestsToBeaversTests(this)
     }
 
     /** the ways it is started: what is set, the crafting window when nothing is */
@@ -329,48 +336,6 @@ export class Recipe implements RecipeData {
 
     removeTool() {
         delete this.tool;
-    }
-
-    /** a handler of the new macro form (see helpers/RecipeMacro.ts); recipeData is this recipe */
-    async runMacro(phase: MacroPhase, result: Result, actor, ...args): Promise<MacroResult<Result>> {
-        const macroResult: MacroResult<Result> = {
-            value: result
-        }
-        try {
-            const before = this.macro;
-            assertTrustedCode("recipe", this.codeSource, this.macro, this.name);
-            await runMacroHandler(this.macro, phase, {result, actor, recipeData: this}, ...args);
-            // the macro may rewrite itself (beavers-looting): what trusted code wrote is trusted
-            trustDerivedCode(this.codeSource, before, this.macro);
-        } catch (err) {
-            logCodeError(`recipe macro ${phase}`, err);
-            macroResult.error = err;
-        }
-        return macroResult;
-    }
-
-    async executeMacro(recipeData: RecipeData, result: Result, actor): Promise<MacroResult<Result>> {
-        const macroResult: MacroResult<Result> = {
-            value: result
-        }
-        if (this.macro === undefined || this.macro === "") {
-            return macroResult;
-        }
-        if (isHandlerMacro(this.macro)) {
-            return this.runMacro("start", result, actor);
-        }
-
-        try {
-            const before = this.macro;
-            assertTrustedCode("recipe", this.codeSource, this.macro, this.name);
-            const fn = compileFunction(["result", "actor", "recipeData"], this.macro);
-            macroResult.value = await fn(result, actor, recipeData);
-            trustDerivedCode(this.codeSource, before, recipeData?.macro ?? this.macro);
-        } catch (err) {
-            logCodeError("recipe macro", err);
-            macroResult.error = err;
-        }
-        return macroResult;
     }
 
     async update() {

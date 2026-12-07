@@ -1,5 +1,4 @@
 import {Settings} from "./Settings.js";
-import {RecipeCompendium} from "./apps/RecipeCompendium.js";
 import {assertTrustedCode, compileFunction, logCodeError} from "./helpers/UserCode.js";
 
 /** what an AnyOf matches: items of the actor (default) or actors whose tokens are next to the crafter */

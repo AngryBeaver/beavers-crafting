@@ -1,0 +1,25 @@
+<form class="bc-legacy-report">
+  <p>{{localize "beaversCrafting.legacyReport.intro"}}</p>
+  {{#if count}}
+    <table>
+      <thead>
+        <tr>
+          <th>{{localize "beaversCrafting.legacyReport.name"}}</th>
+          <th>{{localize "beaversCrafting.legacyReport.where"}}</th>
+          <th>{{localize "beaversCrafting.legacyReport.uses"}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each uses}}
+          <tr>
+            <td>{{#if uuid}}<a data-uuid="{{uuid}}">{{name}}</a>{{else}}<i class="fas fa-link"></i> {{name}}{{/if}}</td>
+            <td>{{where}}</td>
+            <td>{{uses}}</td>
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  {{else}}
+    <p><i class="fas fa-check"></i> {{localize "beaversCrafting.legacyReport.none"}}</p>
+  {{/if}}
+</form>

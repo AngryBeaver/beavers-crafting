@@ -1,5 +1,182 @@
-# Macros
-When writing a macro your code has access to 3 properties.
+# Code
+
+Since 5.0 recipe code, crafting hooks and Foundry hooks use one API: `ctx`, the crafting. Code written for 4.x
+(`result`, `recipeData`, `requiredChosen` / `inputChosen` / `resultChosen`, a plain macro body) keeps working until
+6.0, see [4.x API](#4x-api-works-until-60) below. The setting **Code on the 4.x API** lists what still uses it.
+
+Types for your editor: `modules/beavers-crafting/types/beavers-crafting.d.ts`.
+
+## Recipe code
+One object with a function per moment, each is optional. The code sees `ctx` and `actor` (who crafts).
+```js
+{
+  chosen(ingredient, section, preview) {}, // each requirement, cost and result once it is chosen (also in the crafting window: preview)
+  start() {},                              // before anything is taken
+  check(info) {},                          // a check was rolled, before it counts
+  finish(success) {},                      // at the end, before the results are given / the costs are refunded
+}
+```
+An error or `ctx.fail(reason)` stops the crafting; it counts as failed, what was taken is given back.
+
+## ctx
+| | |
+|---|---|
+| `ctx.actor`, `ctx.crafter` | the crafting actor (document, uuid) |
+| `ctx.target`, `ctx.targetActor` | the first actor matched in **Required** (e.g. the dead wolf), can be set |
+| `ctx.recipe` | the recipe of this crafting (5.0 shape: `requires`, `costs`, `results`, `checks`, …) |
+| `ctx.preview` | the crafting window shows what would happen: nothing is rolled, asked or changed |
+| `ctx.status`, `ctx.crafting` | after the start: `running`, `succeeded`, `failed`, and the stored crafting |
+| `ctx.requires`, `ctx.costs`, `ctx.results` | lists: `list()`, `find(nameOrTest)`, `add({name, ref, qty, kind})`, `remove(…)`, `money(currency, qty)` |
+| `ctx.costs.keepOnFail(…)` | this cost is used up even when the crafting fails |
+| `ctx.results.giveOnFail(…)` | this result is given even when the crafting fails |
+| `ctx.checks` | the checks (`steps[].options[]` with `type` and `data`), change them before the start |
+| `ctx.data` | stored with the crafting: what your code decided (the code itself always comes from the recipe item) |
+| `ctx.note(text)` | a line for the chat card |
+| `ctx.fail(reason)` | the crafting fails with this reason, no error is logged |
+| `ctx.waitFor(promise)` | the crafting waits for it; for Foundry hook listeners (call it before an `await`) |
+
+An ingredient: `{kind, ref, qty, name, img, keepOnFail?, giveOnFail?, data?}`; `kind` is `item`, `money`, `script`,
+`actor`, `anyOf`, `table` or `macro`, `ref` the uuid (the currency id for money). `data.actor` takes a cost from
+another actor, `data.from` takes a result from another actor when it is given. Crafting changes actors on the client
+of the user who crafts: Foundry refuses changes on an actor that user does not own. Crafting runs nothing on the
+Gamemaster's behalf; a recipe that needs the Gamemaster brings its own socket and checks what it is asked.
+
+## Examples
+### Dynamic DCs
+Iron makes the first check easy.
+```js
+{
+  chosen(ingredient, section) {
+    if (section === "costs" && ingredient.name === "Iron") ctx.checks.steps[0].options[0].data.dc = 1;
+  }
+}
+```
+
+### Keep or give back a cost on a failed crafting
+```js
+{
+  start() {
+    ctx.costs.keepOnFail("Charcoal");                // used up even when it fails
+    const ore = ctx.costs.find("Iron Ore");
+    if (ore) ore.keepOnFail = false;                 // given back on a fail, also when the recipe uses up its costs
+  }
+}
+```
+
+### Additional requirements
+A **Script** item is the easier way (see "Script requirements" below): it is checked before crafting, so the recipe
+list already shows it as not craftable. In code:
+```js
+{
+  start() {
+    if ((actor.system?.details?.level ?? 1) < 8) ctx.fail("Level 8 is needed");
+  }
+}
+```
+
+### Reward XP
+```js
+{
+  async finish(success) {
+    if (!success) return;
+    const xp = 200;
+    await actor.update({"system.details.xp.value": (actor.system?.details?.xp?.value ?? 0) + xp});
+    ctx.note(`${xp} XP`);
+  }
+}
+```
+
+### Simple spell slot consumption (dnd5e)
+```js
+{
+  async start() {
+    const slots = actor.system?.spells?.spell1?.value ?? 0;
+    if (slots < 1) ctx.fail("No spell slot of level 1 left");
+    await actor.update({"system.spells.spell1.value": slots - 1});
+  },
+  async finish(success) {
+    // the slot comes back when the crafting fails
+    if (!success) await actor.update({"system.spells.spell1.value": (actor.system?.spells?.spell1?.value ?? 0) + 1});
+  }
+}
+```
+
+### Half the price of the chosen result as cost (dnd5e)
+```js
+{
+  async chosen(ingredient, section) {
+    if (section !== "results") return;
+    const price = (await fromUuid(ingredient.ref))?.system.price;
+    if (!price?.value) return;
+    const perGold = CONFIG.DND5E.currencies[price.denomination]?.conversion || 1;
+    ctx.costs.money("cp", Math.ceil(price.value * 100 / perGold / 2));
+  }
+}
+```
+
+### A crafting hook or Foundry hook
+```js
+// every crafting of a weapon needs one success less
+Hooks.on("beavers-crafting.chosen", (ctx, ingredient, section, preview) => {
+  if (section !== "results") return;
+  ctx.waitFor(fromUuid(ingredient.ref).then((item) => {
+    const step = ctx.checks?.steps[0];
+    if (item?.type === "weapon" && step) step.hits = Math.max(1, step.hits - 1);
+  }));
+});
+```
+
+## Output macros
+Macro documents added as results run at the end of a successful crafting, with `ctx` and `actor` (and the 4.x
+`recipeData` and `result` until 6.0).
+
+## Script requirements
+A **Script** is an item (like AnyOf) with a small script. Create it with the item type "Script" and drop it into "Required" or "Cost" of a recipe.
+In "Required" it needs a `check`, in "Cost" a `pay` (see "Script costs" below); it can never be a result.
+
+```javascript
+{
+  check() {
+    if (actor.items.some(i => i.name === "Forge")) return true;
+    return "needs a Forge";
+  }
+}
+```
+- available: `actor` (who crafts) and `recipe` (the recipe)
+- `true`: the requirement is met
+- `false`: not met, the name of the script is shown as the reason
+- a text: not met, the text is shown as the reason; an error counts as not met as well
+- it runs whenever the recipe is evaluated (recipe list, crafting window, start), so it must only check, never change anything
+- like required items it is only checked when the setting "Recipes use required Items" is on
+- drop an actor on the script's sheet to test it
+
+## Script costs
+A Script in "Cost" is paid like the other costs: `pay()` runs when the items and the money are used up,
+`refund()` when a failed crafting gives the costs back ("Consume on fail" off). `check()` is optional here:
+it says whether the cost can be paid, so the recipe list and the crafting window already show "not craftable".
+
+```javascript
+// costs XP (dnd5e): the quantity in the recipe is the amount, e.g. "XP ×100"
+{
+  check(quantity) {
+    return (actor.system.details.xp.value ?? 0) >= quantity || `needs ${quantity} XP`;
+  },
+  pay(quantity) {
+    return actor.update({"system.details.xp.value": actor.system.details.xp.value - quantity});
+  },
+  refund(quantity) {
+    return actor.update({"system.details.xp.value": actor.system.details.xp.value + quantity});
+  }
+}
+```
+- `quantity`: the amount in the recipe; the same script several times in a section is checked and paid once with the sum
+- `pay()` and `refund()` may change the actor or its items; an error stops the crafting
+- without `refund()` a paid cost is not given back
+- uses of a feature: see the example in the README ("Script")
+
+# 4.x API (works until 6.0)
+
+When writing a macro for 4.x your code has access to 3 properties.
 - actor, 
 - recipeData,
 - result
@@ -132,7 +309,7 @@ Similar to update this will delete all appearance of that component in the craft
 - type: [ComponentType](https://github.com/AngryBeaver/beavers-crafting/blob/main/src/types.ts) is used to identify component
 - componentData: [ComponentData](https://github.com/AngryBeaver/beavers-crafting/blob/main/src/types.ts)
 
-## Examples
+## 4.x examples
 ### Dynamic DCs
 with this code your crafting will change the crafting dc based on ingredients used here if Iron is used the dc drops to 1
 ````javascript
@@ -263,46 +440,3 @@ if (inputKey) {
 ```
 
 
-## Script requirements
-A **Script** is an item (like AnyOf) with a small script. Create it with the item type "Script" and drop it into "Required" or "Cost" of a recipe.
-In "Required" it needs a `check`, in "Cost" a `pay` (see "Script costs" below); it can never be a result.
-
-```javascript
-{
-  check() {
-    if (actor.items.some(i => i.name === "Forge")) return true;
-    return "needs a Forge";
-  }
-}
-```
-- available: `actor` (who crafts) and `recipe` (the recipe)
-- `true`: the requirement is met
-- `false`: not met, the name of the script is shown as the reason
-- a text: not met, the text is shown as the reason; an error counts as not met as well
-- it runs whenever the recipe is evaluated (recipe list, crafting window, start), so it must only check, never change anything
-- like required items it is only checked when the setting "Recipes use required Items" is on
-- drop an actor on the script's sheet to test it
-
-## Script costs
-A Script in "Cost" is paid like the other costs: `pay()` runs when the items and the money are used up,
-`refund()` when a failed crafting gives the costs back ("Consume on fail" off). `check()` is optional here:
-it says whether the cost can be paid, so the recipe list and the crafting window already show "not craftable".
-
-```javascript
-// costs XP (dnd5e): the quantity in the recipe is the amount, e.g. "XP ×100"
-{
-  check(quantity) {
-    return (actor.system.details.xp.value ?? 0) >= quantity || `needs ${quantity} XP`;
-  },
-  pay(quantity) {
-    return actor.update({"system.details.xp.value": actor.system.details.xp.value - quantity});
-  },
-  refund(quantity) {
-    return actor.update({"system.details.xp.value": actor.system.details.xp.value + quantity});
-  }
-}
-```
-- `quantity`: the amount in the recipe; the same script several times in a section is checked and paid once with the sum
-- `pay()` and `refund()` may change the actor or its items; an error stops the crafting
-- without `refund()` a paid cost is not given back
-- uses of a feature: see the example in the README ("Script")

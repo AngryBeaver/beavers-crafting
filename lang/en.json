@@ -91,7 +91,7 @@
       "timeToCraftHint": "how the checks are rolled and the results arrive",
       "notInWindow": "Not in the crafting window",
       "notInWindowHint": "Started only by: {activations}. Click to see the activation.",
-      "macroHint": "Plain code runs when crafting starts, or one function per moment (see example). Available:",
+      "macroHint": "One function per moment: chosen, start, check, finish (see the example; 4.x code still runs until 6.0). Available:",
       "tag": {
         "anyOf": "any of",
         "macro": "macro",
@@ -144,9 +144,8 @@
     },
     "userCode": {
       "untrusted": "Beavers Crafting | the code of \"{name}\" was changed by a player and does not run. A Gamemaster opens it and trusts it.",
-      "refused": "Beavers Crafting | players may not change \"{name}\" (setting \"Player editing of recipes\").",
       "trust": "Trust this code",
-      "trustHint": "A player changed this code last: it does not run for others until a Gamemaster trusts it.",
+      "trustHint": "A player changed this code last: it does not run on a Gamemaster's computer until a Gamemaster trusts it.",
       "readOnlyCode": "Only a Gamemaster changes code (setting \"Player editing of recipes\")."
     },
     "script": {
@@ -261,6 +260,20 @@
       "learned": "{actor} learned \"{recipe}\".",
       "rejected": "The Gamemaster rejected learning \"{recipe}\"."
     },
+    "v5": {
+      "noTarget": "no target for {name}"
+    },
+    "legacyReport": {
+      "menuName": "Code on the 4.x API",
+      "menuLabel": "Show",
+      "menuHint": "Recipes and crafting hooks whose code still uses the API of 4.x (recipeData, result, requiredChosen, a macro body). It works until 6.0; the 5.0 API is ctx.",
+      "title": "Code on the 4.x API",
+      "intro": "This code works through the compatibility view until Beaver's Crafting 6.0. Move it to ctx (see macros.md) before then.",
+      "none": "No recipe and no crafting hook uses the 4.x API.",
+      "name": "Name",
+      "where": "Where",
+      "uses": "Uses"
+    },
     "craftingHooks": {
       "menu": {
         "name": "Crafting hooks",
@@ -292,13 +305,19 @@
       "hooks": {
         "start": "a crafting starts",
         "checkResult": "a check was rolled",
+        "chosen": "an ingredient was chosen (5.0)",
+        "check": "a check counts (5.0)",
+        "finish": "a crafting finishes (5.0)",
         "processed": "a crafting is done",
         "preLearn": "a recipe is about to be learned",
         "forget": "a recipe was forgotten"
       },
       "help": {
-        "start": "<code>recipe</code> and <code>actor</code> (who crafts): the recipe of this crafting, before anything is paid. Change it to change this crafting (before the first <code>await</code>).",
+        "start": "<code>recipe</code> and <code>actor</code> (who crafts): the recipe of this crafting, before anything is paid. Change it to change this crafting (before the first <code>await</code>). 5.0: <code>ctx</code> as well.",
         "checkResult": "<code>context.actor</code>, <code>context.crafting</code>, <code>context.check</code>, <code>context.progress</code> (successes and fails so far) and <code>context.result</code> (<code>{success, fail}</code>). Change <code>context.result</code> to change the check, <code>await context.reroll()</code> rolls it again, <code>context.rerolls</code> counts the rerolls. The crafting waits for the macro.",
+        "chosen": "<code>ctx</code>, <code>ingredient</code>, <code>section</code> (requires, costs, results) and <code>preview</code> (the crafting window shows it: change nothing outside ctx). <code>ctx.costs</code>, <code>ctx.results</code>, <code>ctx.data</code> change this crafting.",
+        "check": "<code>ctx</code> and <code>info</code>: <code>info.check</code>, <code>info.progress</code> and <code>info.result</code> (<code>{success, fail}</code>); change <code>info.result</code> to change what counts, <code>ctx.fail(reason)</code> ends the crafting.",
+        "finish": "<code>ctx</code> and <code>success</code>, before the results are given; <code>ctx.results</code> can still change them, <code>ctx.fail(reason)</code> fails it.",
         "processed": "<code>data.recipe</code>, <code>data.result</code> and <code>data.processed</code> (the item changes) of the finished crafting.",
         "preLearn": "<code>actor</code> and <code>item</code>, the recipe the actor is about to learn.",
         "forget": "<code>actor</code> and <code>item</code>, the recipe the actor forgot."
@@ -396,11 +415,11 @@
       },
       "recipeEditing": {
         "name": "Player editing of recipes",
-        "hint": "What players may change on their recipes, AnyOf and Scripts. Code a player changed runs for others only after a Gamemaster trusted it, unless unlocked.",
+        "hint": "What the sheets let players change on their recipes, AnyOf and Scripts. Code a player changed never runs on a Gamemaster's computer until a Gamemaster trusts it, whatever this setting.",
         "choices": {
           "locked": "Locked: players only read",
           "data": "Without code: players change costs, results and checks",
-          "unlocked": "Unlocked: players change everything, their code runs for everyone"
+          "unlocked": "Unlocked: players change everything, code too"
         }
       },
       "dnd5eCrafterDiscount": {

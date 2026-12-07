@@ -1,5 +1,48 @@
 # Changelog
 
+## 5.0.0
+A new core: the same crafting, built so that it can not lose items or money halfway and so that code has one API.
+Recipes, craftings and code of 4.x keep working; code written for 4.x until 6.0.
+
+### Crafting
+- Every crafting has a clear status (running, succeeded, failed) and a ledger of what was taken and given. An error
+  halfway (a missing item, a module that fails) gives back exactly what was taken; before, items or money could be
+  lost.
+- The crafting window, the recipe list, the token menu and crafting itself decide with the same check: what the window
+  shows craftable can be crafted. Choices made in the window (one of, AnyOf, the token) stay when it redraws, e.g.
+  when a token moves.
+- Craftings started with 4.x go on with 5.0.
+
+### Recipes
+- The recipe sheet saves the recipe in the shape of 5.0. Older recipes, also from before 4.0, are read as they are:
+  the world migrations are gone. A recipe saved by 5.0 can not be read by 4.x.
+- The recipe currency is an ordinary money cost (the coin button).
+
+### Code
+- One API for recipe code, crafting hooks and Foundry hooks: `ctx` (costs, results, checks, `ctx.data` stored with the
+  crafting, `ctx.note`, `ctx.fail`, `ctx.waitFor`). Recipe code is one object `{ chosen, start, check, finish }`; the
+  new moment `check` can change what a rolled check counts. See [Code](macros.md).
+- New hooks `beavers-crafting.chosen`, `.check`, `.finish` with `ctx`, also as crafting hook rows; `start` gets `ctx`
+  as fourth argument, `checkResult` `context.ctx`, `processed` `data.ctx`.
+- Types for macro authors: `types/beavers-crafting.d.ts`.
+- Code of 4.x (`result`, `recipeData`, `requiredChosen` / `inputChosen` / `resultChosen`, a plain macro body) works
+  through a compatibility view until 6.0, with a warning once per recipe. New setting **Code on the 4.x API** lists it.
+
+### Security
+- Code a player wrote never runs on a Gamemaster's computer: recipe code, AnyOf, Scripts and now also Macro results.
+  That is checked only on the Gamemaster's computer; on a player's computer everything runs (what a player can do there
+  they can do from the console anyway).
+- "Player editing of recipes" is a standard for players (what the sheets let them change), not a protection: the
+  refusal of changes made from the console is gone, and **Unlocked** no longer lets player code run on the Gamemaster's
+  computer. A Gamemaster trusts such code on its sheet.
+
+### For module authors
+- `game["beavers-crafting"].v5`: `craft`, `plan`, `evaluate`, `previewOf`, `statusOf`, `rollCheck`, `legacyReport`.
+- `game["beavers-crafting"].Crafting` stays as a facade over 5.0 until 6.0 (`from(…).craft()`, `fromRecipe`,
+  `new Crafting(data, actor)`). Removed: `Result`, `TestHandler`, `RecipeCompendium`'s checks (it still lists recipes),
+  `Recipe.runMacro` / `executeMacro`, `game["beavers-crafting"].migrate*`.
+- `checkResult`: `context.crafting` is the 5.0 crafting (`recipe`, `checks`, `data`; `name` and `img` as before).
+
 ## 4.21.5
 ### Fixes
 - beavers-looting did not work since 4.21.3 unless "Player editing of recipes" was **Unlocked**: every search and

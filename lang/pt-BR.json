@@ -89,7 +89,7 @@
       "timeToCraftHint": "como os testes são rolados e os resultados chegam",
       "notInWindow": "Fora da janela de criação",
       "notInWindowHint": "Iniciada apenas por: {activations}. Clique para ver a ativação.",
-      "macroHint": "Código simples executa quando a fabricação começa, ou uma função por momento (veja o exemplo). Disponível:",
+      "macroHint": "Uma função por momento: chosen, start, check, finish (veja o exemplo; código 4.x ainda funciona até a 6.0). Disponível:",
       "tag": {
         "anyOf": "qualquer",
         "macro": "macro",
@@ -211,6 +211,20 @@
         "ingredientMany": "{count} ingredientes"
       }
     },
+    "v5": {
+      "noTarget": "sem alvo para {name}"
+    },
+    "legacyReport": {
+      "menuName": "Código na API 4.x",
+      "menuLabel": "Mostrar",
+      "menuHint": "Receitas e ganchos de fabricação cujo código ainda usa a API 4.x (recipeData, result, requiredChosen, um corpo de macro). Funciona até a 6.0; a API 5.0 é ctx.",
+      "title": "Código na API 4.x",
+      "intro": "Este código funciona pela visão de compatibilidade até o Beaver's Crafting 6.0. Passe-o para ctx (veja macros.md) antes disso.",
+      "none": "Nenhuma receita e nenhum gancho de fabricação usa a API 4.x.",
+      "name": "Nome",
+      "where": "Onde",
+      "uses": "Usa"
+    },
     "craftingHooks": {
       "menu": {
         "name": "Hooks de fabricação",
@@ -242,13 +256,19 @@
       "hooks": {
         "start": "uma fabricação começa",
         "checkResult": "um teste foi rolado",
+        "chosen": "um ingrediente foi escolhido (5.0)",
+        "check": "um teste conta (5.0)",
+        "finish": "uma fabricação termina (5.0)",
         "processed": "uma fabricação termina",
         "preLearn": "uma receita vai ser aprendida",
         "forget": "uma receita foi esquecida"
       },
       "help": {
-        "start": "<code>recipe</code> e <code>actor</code> (quem fabrica): a receita desta fabricação, antes de qualquer pagamento. Altere-a para alterar esta fabricação (antes do primeiro <code>await</code>).",
+        "start": "<code>recipe</code> e <code>actor</code> (quem fabrica): a receita desta fabricação, antes de qualquer pagamento. Altere-a para alterar esta fabricação (antes do primeiro <code>await</code>). 5.0: <code>ctx</code> também.",
         "checkResult": "<code>context.actor</code>, <code>context.crafting</code>, <code>context.check</code>, <code>context.progress</code> (sucessos e falhas até agora) e <code>context.result</code> (<code>{success, fail}</code>). Altere <code>context.result</code> para alterar o teste, <code>await context.reroll()</code> rola de novo, <code>context.rerolls</code> conta as rerrolagens. A fabricação espera a macro.",
+        "chosen": "<code>ctx</code>, <code>ingredient</code>, <code>section</code> (requires, costs, results) e <code>preview</code> (a janela de fabricação o mostra: não mude nada fora de ctx). <code>ctx.costs</code>, <code>ctx.results</code>, <code>ctx.data</code> mudam esta fabricação.",
+        "check": "<code>ctx</code> e <code>info</code>: <code>info.check</code>, <code>info.progress</code> e <code>info.result</code> (<code>{success, fail}</code>); mude <code>info.result</code> para mudar o que conta, <code>ctx.fail(motivo)</code> encerra a fabricação.",
+        "finish": "<code>ctx</code> e <code>success</code>, antes de os resultados serem dados; <code>ctx.results</code> ainda pode mudá-los, <code>ctx.fail(motivo)</code> a faz falhar.",
         "processed": "<code>data.recipe</code>, <code>data.result</code> e <code>data.processed</code> (as mudanças de itens) da fabricação terminada.",
         "preLearn": "<code>actor</code> e <code>item</code>, a receita que o ator vai aprender.",
         "forget": "<code>actor</code> e <code>item</code>, a receita que o ator esqueceu."
