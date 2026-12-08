@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.2
+### Fixes
+- Recipes in compendiums (5.1.0) were not listed after logging in, only after a compendium had changed: right after the
+  login Foundry's index of a compendium does not have the recipe flag yet. Each compendium is now indexed once when the
+  recipes are loaded (compendiums of the system only when they are indexed already: they hold no recipes and can be
+  very large).
+
 ## 5.1.1
 ### Fixes
 - The window of the setting **Code on the 4.x API** opens at once and shows what it reads (world, actors, each

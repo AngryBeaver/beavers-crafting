@@ -25,20 +25,26 @@ let loading: Promise<any[]> | undefined;
  */
 export function loadPackRecipes(): Promise<any[]> {
     loading ??= (async () => {
-        const items: any[] = [];
         // @ts-ignore
-        for (const pack of game.packs ?? []) {
-            if (pack.documentName !== "Item" || !pack.visible) continue;
+        const packs = [...(game.packs ?? [])].filter(pack => pack.documentName === "Item" && pack.visible);
+        const found = await Promise.all(packs.map(async (pack) => {
             try {
-                // the index Foundry already holds: it has the recipe flag (main.js adds it to the index fields at init).
-                // No getIndex: a pack a system indexed before that (pf2e's equipment, 5600 items) would be read anew
-                // from the server, 30 s and more; such a pack holds no recipes.
+                // After the login a compendium has only the index of the server (name, type, img …): Foundry indexes
+                // it with the index fields (main.js adds the recipe flag at init) when it is first used. getIndex
+                // does that once and returns at once when it is done already. The system's own compendiums hold no
+                // recipes and can be very large (pf2e's equipment, 5600 items, 30 s): only when already indexed.
+                if (!pack.indexed) {
+                    if (pack.metadata?.packageType === "system") return [];
+                    await pack.getIndex();
+                }
                 const ids = pack.index.filter(entry => Recipe.isRecipe(entry)).map(entry => entry._id);
-                if (ids.length) items.push(...await pack.getDocuments({_id__in: ids}));
+                return ids.length ? await pack.getDocuments({_id__in: ids}) : [];
             } catch (e) {
                 console.warn(`Beavers Crafting | the recipes of the compendium ${pack.collection}:`, e);
+                return [];
             }
-        }
+        }));
+        const items = found.flat();
         packItems = items;
         return items;
     })();
