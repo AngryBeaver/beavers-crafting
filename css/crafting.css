@@ -735,3 +735,18 @@ beavers-recipe
   flex: 0 0 auto;
   width: auto;
 }
+
+/* the window "Code on the 4.x API" */
+.beavers-crafting-legacy-report .window-content { display: flex; flex-direction: column; }
+.beavers-crafting-legacy-report .legacy-report { display: flex; flex-direction: column; gap: 0.5rem; flex: 1; min-height: 0; }
+.beavers-crafting-legacy-report .report-list { flex: 1; min-height: 0; overflow-y: auto; }
+.beavers-crafting-legacy-report table { margin: 0; }
+.beavers-crafting-legacy-report td a[data-action="open"] { cursor: pointer; text-decoration: underline; }
+.beavers-crafting-legacy-report td code { white-space: normal; }
+.beavers-crafting-legacy-report .report-progress { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 0; }
+.beavers-crafting-legacy-report .report-progress .bar { height: 0.5rem; border-radius: 0.25rem; background: var(--color-border-light-tertiary, rgba(128, 128, 128, 0.3)); overflow: hidden; }
+.beavers-crafting-legacy-report .report-progress .bar span { display: block; height: 100%; background: var(--color-level-success, #3c9a3c); transition: width 0.2s; }
+.beavers-crafting-legacy-report .report-progress .status { display: flex; justify-content: space-between; gap: 1rem; margin: 0; }
+.beavers-crafting-legacy-report .report-progress .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beavers-crafting-legacy-report .report-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.beavers-crafting-legacy-report .report-footer button { flex: 0 0 auto; width: auto; }

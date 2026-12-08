@@ -223,7 +223,12 @@
       "none": "Aucune recette ni aucun crochet de fabrication n'utilise l'API 4.x.",
       "name": "Nom",
       "where": "Où",
-      "uses": "Utilise"
+      "uses": "Utilise",
+      "loading": "Lecture des recettes du monde, des acteurs et des compendiums…",
+      "world": "Recettes du monde",
+      "actors": "Recettes des acteurs",
+      "readAt": "{count} trouvés, lus à {time}",
+      "reread": "Relire"
     },
     "craftingHooks": {
       "menu": {

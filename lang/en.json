@@ -272,7 +272,12 @@
       "none": "No recipe and no crafting hook uses the 4.x API.",
       "name": "Name",
       "where": "Where",
-      "uses": "Uses"
+      "uses": "Uses",
+      "loading": "Reading the recipes of the world, the actors and the compendiums…",
+      "world": "World recipes",
+      "actors": "Recipes on actors",
+      "readAt": "{count} found, read at {time}",
+      "reread": "Read again"
     },
     "craftingHooks": {
       "menu": {

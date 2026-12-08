@@ -1,25 +1,37 @@
-<form class="bc-legacy-report">
-  <p>{{localize "beaversCrafting.legacyReport.intro"}}</p>
-  {{#if count}}
-    <table>
-      <thead>
-        <tr>
-          <th>{{localize "beaversCrafting.legacyReport.name"}}</th>
-          <th>{{localize "beaversCrafting.legacyReport.where"}}</th>
-          <th>{{localize "beaversCrafting.legacyReport.uses"}}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{#each uses}}
-          <tr>
-            <td>{{#if uuid}}<a data-uuid="{{uuid}}">{{name}}</a>{{else}}<i class="fas fa-link"></i> {{name}}{{/if}}</td>
-            <td>{{where}}</td>
-            <td>{{uses}}</td>
-          </tr>
-        {{/each}}
-      </tbody>
-    </table>
-  {{else}}
-    <p><i class="fas fa-check"></i> {{localize "beaversCrafting.legacyReport.none"}}</p>
-  {{/if}}
-</form>
+<div class="legacy-report">
+    <p class="hint">{{localize "beaversCrafting.legacyReport.intro"}}</p>
+    {{#if loading}}
+        <div class="report-progress">
+            <p><i class="fas fa-spinner fa-spin"></i> {{localize "beaversCrafting.legacyReport.loading"}}</p>
+            <div class="bar"><span style="width: {{progress.percent}}%"></span></div>
+            <p class="status"><span class="label">{{progress.label}}</span> <span class="count">{{progress.done}} / {{progress.total}}</span></p>
+        </div>
+    {{else}}
+        <div class="report-list">
+            <table>
+                <thead>
+                <tr>
+                    <th>{{localize "beaversCrafting.legacyReport.name"}}</th>
+                    <th>{{localize "beaversCrafting.legacyReport.where"}}</th>
+                    <th>{{localize "beaversCrafting.legacyReport.uses"}}</th>
+                </tr>
+                </thead>
+                <tbody>
+                {{#each uses}}
+                    <tr>
+                        <td>{{#if uuid}}<a data-action="open" data-uuid="{{uuid}}">{{name}}</a>{{else}}<i class="fas fa-link"></i> {{name}}{{/if}}</td>
+                        <td>{{where}}</td>
+                        <td><code>{{uses}}</code></td>
+                    </tr>
+                {{else}}
+                    <tr><td colspan="3" class="hint"><i class="fas fa-check"></i> {{localize "beaversCrafting.legacyReport.none"}}</td></tr>
+                {{/each}}
+                </tbody>
+            </table>
+        </div>
+        <footer class="report-footer">
+            <span class="hint">{{localize "beaversCrafting.legacyReport.readAt" time=at count=count}}</span>
+            <button type="button" data-action="reread"><i class="fas fa-rotate"></i> {{localize "beaversCrafting.legacyReport.reread"}}</button>
+        </footer>
+    {{/if}}
+</div>

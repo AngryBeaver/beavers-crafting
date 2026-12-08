@@ -7,6 +7,7 @@ import { Settings } from "../Settings.js";
 import { isHandlerMacro } from "../helpers/RecipeMacro.js";
 import { getHookRows } from "../CraftingHooks.js";
 import { recipeOfItem } from "./models.js";
+import { Recipe } from "../Recipe.js";
 
 export interface LegacyUse {
   /** "recipe" or "hook" (a row of the crafting hooks) */
@@ -55,20 +56,33 @@ function useOf(item: any, where: string): LegacyUse | undefined {
   }
 }
 
-/** world items, the actors' items, the Item compendiums (packs: optional, they are loaded) */
-export async function legacyReport(options: { packs?: boolean; log?: boolean } = {}): Promise<LegacyUse[]> {
+/** what is read at the moment: a label and how far the report is */
+export type ReportProgress = (label: string, done: number, total: number) => void;
+
+/**
+ * world items, the actors' items, the Item compendiums (packs: optional). Of a compendium only its recipes are loaded:
+ * the index has the recipe flag (FEATURES #39), loading every document of a system's compendiums took minutes.
+ */
+export async function legacyReport(options: { packs?: boolean; log?: boolean; progress?: ReportProgress } = {}): Promise<LegacyUse[]> {
   const out: LegacyUse[] = [];
   const add = (use?: LegacyUse) => use && out.push(use);
+  const packs = options.packs === false ? [] : [...(game["packs"] ?? [])].filter((pack) => pack.documentName === "Item");
+  const total = 2 + packs.length;
+  let done = 0;
+  const step = (label: string) => options.progress?.(label, done++, total);
+  step(game["i18n"].localize("beaversCrafting.legacyReport.world"));
   for (const item of game["items"] ?? []) if (isRecipeItem(item)) add(useOf(item, "world"));
+  step(game["i18n"].localize("beaversCrafting.legacyReport.actors"));
   for (const actor of game["actors"] ?? []) {
     for (const item of actor.items ?? []) if (isRecipeItem(item)) add(useOf(item, actor.name));
   }
-  if (options.packs !== false) {
-    for (const pack of game["packs"] ?? []) {
-      if (pack.documentName !== "Item") continue;
-      for (const item of await pack.getDocuments()) if (isRecipeItem(item)) add(useOf(item, pack.title ?? pack.collection));
-    }
+  for (const pack of packs) {
+    step(pack.title ?? pack.collection);
+    const ids = pack.index.filter((entry) => Recipe.isRecipe(entry)).map((entry) => entry._id);
+    if (!ids.length) continue;
+    for (const item of await pack.getDocuments({ _id__in: ids })) if (isRecipeItem(item)) add(useOf(item, pack.title ?? pack.collection));
   }
+  options.progress?.("", total, total);
   for (const row of getHookRows()) {
     if (!row.active) continue;
     const uses = hookUsesOf(row.hook, row.code ?? "");
@@ -81,31 +95,73 @@ export async function legacyReport(options: { packs?: boolean; log?: boolean } =
   return out;
 }
 
-/** the module setting: a window with the report */
-export class LegacyReportApp extends FormApplication {
-  static get defaultOptions() {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      title: game["i18n"].localize("beaversCrafting.legacyReport.title"),
-      template: "modules/beavers-crafting/templates/legacy-report.hbs",
-      width: 640,
-      height: 520,
-      resizable: true,
-      classes: ["beavers-crafting", "legacy-report"],
+/* ---------- the module setting "Code on the 4.x API" ---------- */
+
+const { ApplicationV2, HandlebarsApplicationMixin } = (foundry as any).applications.api;
+const Base: any = HandlebarsApplicationMixin(ApplicationV2);
+
+/** the last report of this session: opening the window again shows it at once, "Read again" reads anew */
+let kept: { uses: LegacyUse[]; at: Date } | undefined;
+let reading: Promise<void> | undefined;
+let progress = { label: "", done: 0, total: 1 };
+
+/** the window opens at once and shows what is read; the result is kept for the session */
+export class LegacyReportApp extends Base {
+  static DEFAULT_OPTIONS = {
+    id: "beavers-crafting-legacy-report",
+    classes: ["beavers-crafting", "beavers-crafting-legacy-report"],
+    window: { title: "beaversCrafting.legacyReport.title", icon: "fas fa-file-code", resizable: true },
+    position: { width: 640, height: 520 },
+    actions: { reread: LegacyReportApp.reread, open: LegacyReportApp.open },
+  };
+
+  static PARTS = { report: { template: "modules/beavers-crafting/templates/legacy-report.hbs", scrollable: [".report-list"] } };
+
+  async _prepareContext() {
+    if (!kept) this.read();
+    const percent = Math.round((100 * progress.done) / Math.max(1, progress.total));
+    return {
+      loading: !kept,
+      progress: { ...progress, percent },
+      uses: (kept?.uses ?? []).map((u) => ({ ...u, uses: u.uses.join(", ") })),
+      count: kept?.uses.length ?? 0,
+      at: kept ? kept.at.toLocaleTimeString() : "",
+    };
+  }
+
+  /** reads in the background; the progress is written into the open window without rendering it anew */
+  read() {
+    reading ??= legacyReport({
+      progress: (label, done, total) => {
+        progress = { label, done, total };
+        this.showProgress();
+      },
+    }).then((uses) => {
+      kept = { uses, at: new Date() };
+    }).finally(() => {
+      reading = undefined;
+      progress = { label: "", done: 0, total: 1 };
+      if (this.rendered) this.render();
     });
   }
 
-  async getData(): Promise<any> {
-    const uses = await legacyReport();
-    return { uses: uses.map((u) => ({ ...u, uses: u.uses.join(", ") })), count: uses.length };
+  showProgress() {
+    const el: HTMLElement | null = this.element?.querySelector?.(".report-progress");
+    if (!el) return;
+    const percent = Math.round((100 * progress.done) / Math.max(1, progress.total));
+    el.querySelector<HTMLElement>(".label")!.textContent = progress.label;
+    el.querySelector<HTMLElement>(".count")!.textContent = `${progress.done} / ${progress.total}`;
+    el.querySelector<HTMLElement>(".bar span")!.style.width = `${percent}%`;
   }
 
-  activateListeners(html) {
-    super.activateListeners(html);
-    html.find("[data-uuid]").on("click", async (e) => {
-      const doc: any = await fromUuid($(e.currentTarget).data("uuid"));
-      doc?.sheet?.render(true);
-    });
+  static reread(this: LegacyReportApp) {
+    if (reading) return;
+    kept = undefined;
+    this.render();
   }
 
-  async _updateObject() {}
+  static async open(_event: Event, target: HTMLElement) {
+    const doc: any = await fromUuid(target.dataset.uuid ?? "");
+    doc?.sheet?.render(true);
+  }
 }

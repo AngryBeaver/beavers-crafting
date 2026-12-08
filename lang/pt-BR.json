@@ -223,7 +223,12 @@
       "none": "Nenhuma receita e nenhum gancho de fabricação usa a API 4.x.",
       "name": "Nome",
       "where": "Onde",
-      "uses": "Usa"
+      "uses": "Usa",
+      "loading": "Lendo as receitas do mundo, dos atores e dos compêndios…",
+      "world": "Receitas do mundo",
+      "actors": "Receitas nos atores",
+      "readAt": "{count} encontrados, lidos às {time}",
+      "reread": "Ler novamente"
     },
     "craftingHooks": {
       "menu": {

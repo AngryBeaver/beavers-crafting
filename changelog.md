@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.1
+### Fixes
+- The window of the setting **Code on the 4.x API** opens at once and shows what it reads (world, actors, each
+  compendium) with a progress bar. It reads only the recipes of a compendium, not all its items: much faster in
+  systems with large compendiums. The result is kept for the session; **Read again** reads anew. Same design as the
+  other settings windows.
+
 ## 5.1.0
 ### Crafting
 - Recipes in compendiums can be crafted without importing them: the crafting window, the recipe list and the token
