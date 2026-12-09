@@ -9,6 +9,7 @@ Recipes for everything your characters can work on over time:
 - character advancement, tech trees, skill trees, ability trees
 - downtime activities, faction or organisation reputation, quest logs, skill training
 
+
 A recipe can
 - require items, features, tools, classes or backgrounds
 - consume ingredients and money
