@@ -23,6 +23,10 @@ import { initTokenActions } from "./TokenActions.js";
 import { LegacyReportApp } from "./foundry/report.js";
 import { clearTrustCache } from "./helpers/UserCode.js";
 import { RECIPE_INDEX_FIELD, loadPackRecipes, reloadPackRecipes } from "./apps/RecipeCompendium.js";
+import { initOutdatedRecipes } from "./OutdatedRecipes.js";
+
+// old copies of compendium recipes in the world: the Gamemaster is asked after an update (5.1.4)
+initOutdatedRecipes();
 
 //recipes open our own sheet, whatever item type the system uses for them
 Hooks.once("init", registerRecipeItemSheet);

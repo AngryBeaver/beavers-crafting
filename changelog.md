@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.4
+### Old recipe copies in your world
+- After an update the Gamemaster is told when the world has old copies of compendium recipes: they are no longer
+  needed, crafting works from the compendium directly, and a world recipe with the same name hides the compendium's,
+  also for players who can't see it. One dialog lists them by module; "Delete them" removes them. Asked at every login
+  until "Delete them" or "Keep them" is chosen, again after the next update of a module.
+- Checked: the compendium of Beaver's Crafting (dnd5e tool recipes) and every module that asks for it in its
+  module.json: `"flags": { "beavers-crafting": { "outdatedCheck": true } }` (Beaver's Looting, Potions, Artificers
+  Crafting). Copies on actors keep working and are only counted.
+
 ## 5.1.2
 ### Fixes
 - Recipes in compendiums (5.1.0) were not listed after logging in, only after a compendium had changed: right after the

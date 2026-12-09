@@ -1,5 +1,17 @@
 {
   "beaversCrafting": {
+    "outdated": {
+      "title": "Beaver's Crafting: old recipe copies",
+      "intro": "Old recipe copies found. You no longer need them: crafting works from the compendium directly.",
+      "actors": "{count} on actors are old copies too; they keep working.",
+      "actorsOne": "1 on an actor is an old copy too; it keeps working.",
+      "delete": "Delete them",
+      "deleteOne": "Delete it",
+      "keep": "Keep them",
+      "keepOne": "Keep it",
+      "deleted": "{count} old recipe copies deleted.",
+      "deletedOne": "1 old recipe copy deleted."
+    },
     "actorLink": "Recipes",
     "chat": {
       "crafted": "Crafted",
