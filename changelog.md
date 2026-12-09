@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.5
+### Systems
+- Needs Beaver's System Interface 2.6.0: it includes the adapters for dnd5e, pf2e and Cyberpunk RED, the modules
+  bsa-dnd5e, bsa-pf2e and bsa-cyberpunk-red-core are no longer needed (and no longer recommended). New: Daggerheart.
+- Tested in 15 systems (Compatibility in the README).
+
 ## 5.1.4
 ### Old recipe copies in your world
 - After an update the Gamemaster is told when the world has old copies of compendium recipes: they are no longer
