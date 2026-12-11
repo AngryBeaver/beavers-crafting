@@ -1,5 +1,32 @@
 # Changelog
 
+## 5.2.0
+### For modules
+- [Code and API](macros.md) is now one page for all code, from a Script to a module, from easy to advanced; the
+  README shows what code can do and links there.
+- The API is directly on `game["beavers-crafting"]`: `craft`, `rollCheck`, `recipeOf`, `craftingOf`,
+  `craftingsOf`, `legacyReport`, `addBuiltinHook` and the new `registerKind`, `hasKind`. What [Code and API](macros.md)
+  lists stays; an endpoint is removed only after it warned for a whole major version. The warning names what to use
+  instead, or that there is no replacement.
+- Deprecated, still working with a warning once per session, removed in 6.0 (the rule holds from 5.2.0 on; 5.x is
+  left to move):
+  - `game["beavers-crafting"].v5` (5.0's name for the API): the same functions directly on `game["beavers-crafting"]`.
+  - `v5.plan`, `v5.evaluate`, `v5.previewOf`, `v5.statusOf`, `v5.craftRecipe`, `v5.craftChosen` (parts of the
+    crafting window; use `craft`).
+  - the 4.x objects `Crafting`, `Recipe`, `Settings`, `RecipeCompendium`, `RecipeKnowledge` (`Crafting`: use `craft`,
+    `Recipe`: `recipeOf`, `Settings`: `game.settings.get`; the others without a replacement).
+  - `v5.Machine`, `v5.foundryPorts`, `v5.recipeFromLegacy`, `v5.craftingFromLegacy`, `v5.recipeOfData` (reachable since
+    5.0, never announced; parts of crafting itself), without a replacement.
+- Modules can add their own ingredient kinds: `game["beavers-crafting"].registerKind({...})` (types:
+  `KindDefinition`). They are checked, carried out and undone like the built-in kinds. The built-in kinds can not be
+  replaced.
+- A recipe can list the modules it needs (`modules: [...]`): without them nobody is offered it (crafting window, token
+  context, the actor's own recipes) and it can't be crafted. The recipe sheet shows a badge "Needs N module(s)", red
+  "Module missing: not offered" when one is not active; its tooltip names them.
+- A recipe with an ingredient kind nobody registered (its module is not active) is refused before anything is taken.
+  Before, such an ingredient was skipped: the costs were taken and that result was never given.
+- Types for a row of **Crafting hooks** a module ships: `CraftingHookRow`.
+
 ## 5.1.5
 ### Systems
 - Needs Beaver's System Interface 2.6.0: it includes the adapters for dnd5e, pf2e and Cyberpunk RED, the modules

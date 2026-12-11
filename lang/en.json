@@ -103,6 +103,10 @@
       "timeToCraftHint": "how the checks are rolled and the results arrive",
       "notInWindow": "Not in the crafting window",
       "notInWindowHint": "Started only by: {activations}. Click to see the activation.",
+      "modulesNeeded": "Needs {count} module(s)",
+      "modulesNeededHint": "Offered only while these modules are active: {modules}.",
+      "modulesMissing": "Module missing: not offered",
+      "modulesMissingHint": "Needs: {modules}. Not active: {missing}. Nobody is offered this recipe and it can not be crafted until they are active.",
       "macroHint": "One function per moment: chosen, start, check, finish (see the example; 4.x code still runs until 6.0). Available:",
       "tag": {
         "anyOf": "any of",
@@ -273,7 +277,9 @@
       "rejected": "The Gamemaster rejected learning \"{recipe}\"."
     },
     "v5": {
-      "noTarget": "no target for {name}"
+      "noTarget": "no target for {name}",
+      "unknownKind": "needs the ingredient kind \"{kind}\" of a module that is not active",
+      "modulesMissing": "{recipe} needs the module(s) {modules}"
     },
     "legacyReport": {
       "menuName": "Code on the 4.x API",

@@ -110,6 +110,11 @@
                         <span>{{localize "beaversCrafting.recipeSheet.notInWindow"}}</span>
                     </button>
                 {{/if}}
+                {{#if modulesBadge}}
+                    <span class="brs-act-badge brs-mod-badge{{#if modulesBadge.missing}} missing{{/if}}" title="{{modulesBadge.hint}}">
+                        <i class="fa-solid fa-puzzle-piece"></i><span>{{modulesBadge.text}}</span>
+                    </span>
+                {{/if}}
             </div>
         </div>
         <button type="button" class="brs-hbtn" data-action="systemSheet" title="{{localize "beaversCrafting.recipeSheet.systemSheetHint"}}">

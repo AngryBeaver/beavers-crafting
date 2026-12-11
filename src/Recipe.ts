@@ -10,6 +10,12 @@ export const RECIPE_KIND_ICONS: { [kind in RecipeKind]: string } = {
     blueprint: "fa-compass-drafting",
 };
 
+/** the module ids of the list that are not installed and active in this world */
+export function missingModules(modules: string[] | undefined): string[] {
+    // @ts-ignore
+    return (modules ?? []).filter(id => !game.modules?.get(id)?.active);
+}
+
 /** where a recipe can be started, with its icon; none set: the crafting window */
 export const ACTIVATION_ICONS: { [type in ActivationType]: string } = {
     craftingWindow: "fa-hammer",
@@ -57,6 +63,8 @@ export class Recipe implements RecipeData {
     kind: RecipeKind;
     /** where it can be started; empty: the crafting window, as before */
     activation: ActivationType[];
+    /** ids of modules that must be active: otherwise it is not listed and can not be crafted */
+    modules: string[];
     /** instantly or by interaction; undefined: the world setting */
     timeToCraft?: TimeToCraft;
 
@@ -150,6 +158,12 @@ export class Recipe implements RecipeData {
         this.activation = (Array.isArray(data.activation) ? data.activation : Object.values(data.activation || {}))
             .filter((a: any): a is ActivationType => a in ACTIVATION_ICONS);
         this.timeToCraft = data.timeToCraft && data.timeToCraft in TIME_TO_CRAFT_ICONS ? data.timeToCraft : undefined;
+        this.modules = Array.isArray(data.modules) ? data.modules.filter(m => typeof m === "string" && m) : [];
+    }
+
+    /** the modules it needs that are not active */
+    get missingModules(): string[] {
+        return missingModules(this.modules);
     }
 
     /** the ways it is started: what is set, the crafting window when nothing is */
@@ -216,6 +230,9 @@ export class Recipe implements RecipeData {
         }
         if (this.timeToCraft) {
             serialized.timeToCraft = this.timeToCraft;
+        }
+        if (this.modules.length) {
+            serialized.modules = [...this.modules];
         }
         return serialized;
     }

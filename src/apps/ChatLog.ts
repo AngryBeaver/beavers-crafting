@@ -1,7 +1,7 @@
 import { Settings } from "../Settings.js";
 
 export function hookChatLog(){
-  if(game[Settings.NAMESPACE].Settings.get(Settings.DRAGGABLE_CHAT_RESULT)) {
+  if(Settings.get(Settings.DRAGGABLE_CHAT_RESULT)) {
     addDraggAble(ui.chat?.element);
   }
   //v13+ renders chat messages as HTMLElement, the jquery renderChatMessage hook is removed in v15

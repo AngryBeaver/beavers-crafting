@@ -91,7 +91,7 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
     }
   }
 
-  if (options.runCode === false) return p;
+  if (options.runCode === false) return unknownKinds(p, ports);
   // code "chosen": once per requirement, cost and result (requirements first: they can decide the cost)
   const ctx = contextForPlan(p);
   try {
@@ -103,6 +103,21 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
     }
   } catch (e) {
     p.error = e;
+  }
+  return unknownKinds(p, ports);
+}
+
+/**
+ * an ingredient of a kind nobody registered (the module that brings it is not active) makes the crafting impossible:
+ * otherwise its costs would be taken and its result never given
+ */
+function unknownKinds(p: Plan, ports: Ports): Plan {
+  const unknown = new Set<string>();
+  for (const section of SECTIONS) {
+    for (const ing of p[section]) if (!hasKind(ing.kind)) unknown.add(ing.kind);
+  }
+  for (const kind of unknown) {
+    p.problems.push(ports.text ? ports.text("beaversCrafting.v5.unknownKind", { kind }) : `unknown ingredient kind ${kind}`);
   }
   return p;
 }

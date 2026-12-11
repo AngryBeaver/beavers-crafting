@@ -1,26 +1,34 @@
 /**
- * The 5.0 core in Foundry, next to the 4.x code until the UI is connected (FEATURES #38, step 3):
- * game["beavers-crafting"].v5.craft(actorUuid, recipeUuid) and the parts it is made of.
+ * The public API of Beaver's Crafting 5.x: game["beavers-crafting"].v5 (macros.md "Code and API", with the versioning rule), and the
+ * crafting functions crafting itself uses.
  */
 import { plan, type PlanOptions } from "../core/plan.js";
+import { hasKind, registerPublicKind } from "../core/kinds.js";
 import { evaluate } from "../core/evaluate.js";
 import { Machine } from "../core/machine.js";
-import { recipeFromLegacy } from "../core/legacy.js";
-import { craftingFromLegacy } from "../core/legacyCrafting.js";
 import { foundryPorts } from "./ports.js";
 import { craftingOf, craftingsOf, recipeOfData, recipeOfItem } from "./models.js";
+import { deprecated, deprecatedProperty } from "./deprecate.js";
+import { recipeFromLegacy } from "../core/legacy.js";
+import { craftingFromLegacy } from "../core/legacyCrafting.js";
 import { Settings } from "../Settings.js";
-import { Recipe as LegacyRecipe } from "../Recipe.js";
+import { Recipe as LegacyRecipe, missingModules } from "../Recipe.js";
 import { RecipeKnowledge } from "../RecipeKnowledge.js";
 import type { Recipe } from "../core/model.js";
 import { effectiveRecipe, previewOf, statusOf } from "./catalog.js";
 import { legacyReport } from "./report.js";
+import { addBuiltinHook } from "../CraftingHooks.js";
 
 type CraftOptions = PlanOptions & { time?: "instantly" | "interaction" };
 
 /** plans and runs a 5.0 recipe; refusals are told as 4.x told them */
 async function run(actorUuid: string, recipe: Recipe, recipeUuid: string | undefined, options: CraftOptions) {
   const ports = foundryPorts();
+  const missing = missingModules(recipe.modules);
+  if (missing.length) {
+    ports.warn?.(game["i18n"].format("beaversCrafting.v5.modulesMissing", { recipe: recipe.name, modules: missing.join(", ") }));
+    return { refused: { reasons: [] } };
+  }
   recipe = effectiveRecipe(recipe);
   const p = await plan(recipe, actorUuid, ports, { ...options, recipeUuid });
   const machine = new Machine(ports);
@@ -48,44 +56,40 @@ export async function recipeOf(uuid: string) {
   return recipeOfItem(item);
 }
 
-export const v5 = {
-  plan,
-  evaluate,
-  Machine,
-  recipeFromLegacy,
-  craftingFromLegacy,
-  recipeOfData,
-  craftingOf,
-  craftingsOf,
-  foundryPorts,
-  recipeOf,
-  previewOf,
-  statusOf,
-  /** recipes and crafting hooks still on the 4.x API */
-  legacyReport,
+/**
+ * crafts a recipe as the crafting window holds it (4.x Recipe: its choices made, checks picked); the code comes from
+ * its recipe item (codeSource). Crafting itself (the 4.x facade) calls it directly.
+ */
+export async function craftRecipe(actorUuid: string, legacy: any, options: CraftOptions = {}) {
+  if (!(await mayCraft(actorUuid, legacy))) return { refused: { reasons: [] } };
+  const data = typeof legacy?.serialize === "function" ? legacy.serialize() : legacy;
+  const recipe = recipeOfData(data, legacy.name, legacy.img);
+  return run(actorUuid, recipe, legacy.codeSource ?? legacy.uuid, options);
+}
+
+/**
+ * crafts a 5.0 recipe with the choices made in the crafting window (Plan.choices); legacy: the Recipe of the window,
+ * for the blueprint check. The crafting window calls it directly.
+ */
+export async function craftChosen(actorUuid: string, recipe: Recipe, recipeUuid: string | undefined, choices: Record<string, number>, legacy?: any) {
+  if (!(await mayCraft(actorUuid, legacy))) return { refused: { reasons: [] } };
+  return run(actorUuid, recipe, recipeUuid, { choices });
+}
+
+const NS = 'game["beavers-crafting"]';
+const WINDOW = "It is a part of the crafting window, not of the API (see macros.md).";
+const REMOVED = `It is removed without a replacement. ${WINDOW}`;
+
+/**
+ * The API of Beaver's Crafting (macros.md "Code and API"): directly on game["beavers-crafting"]. What is here stays;
+ * what changes warns for a whole major version first (src/foundry/deprecate.ts), then it may be removed.
+ */
+export const api = {
   /** plans and crafts (time "instantly": all checks at once; "interaction": started) */
   async craft(actorUuid: string, recipeUuid: string, options: CraftOptions = {}) {
     const item: any = await fromUuid(recipeUuid);
     if (item && !(await mayCraft(actorUuid, LegacyRecipe.fromItem(item)))) return { refused: { reasons: [] } };
     return run(actorUuid, await recipeOf(recipeUuid), recipeUuid, options);
-  },
-  /**
-   * crafts a recipe as the crafting window holds it (4.x Recipe: its choices made, checks picked);
-   * the code comes from its recipe item (codeSource)
-   */
-  async craftRecipe(actorUuid: string, legacy: any, options: CraftOptions = {}) {
-    if (!(await mayCraft(actorUuid, legacy))) return { refused: { reasons: [] } };
-    const data = typeof legacy?.serialize === "function" ? legacy.serialize() : legacy;
-    const recipe = recipeOfData(data, legacy.name, legacy.img);
-    return run(actorUuid, recipe, legacy.codeSource ?? legacy.uuid, options);
-  },
-  /**
-   * crafts a 5.0 recipe with the choices made in the crafting window (Plan.choices); legacy: the Recipe of the
-   * window, for the blueprint check
-   */
-  async craftChosen(actorUuid: string, recipe: Recipe, recipeUuid: string | undefined, choices: Record<string, number>, legacy?: any) {
-    if (!(await mayCraft(actorUuid, legacy))) return { refused: { reasons: [] } };
-    return run(actorUuid, recipe, recipeUuid, { choices });
   },
   /** the next check of a running crafting stored on the actor; a crafting stored by 4.x goes on as well */
   async rollCheck(actorUuid: string, craftingId: string) {
@@ -94,4 +98,50 @@ export const v5 = {
     if (!data) throw new Error(`Beavers Crafting | no crafting ${craftingId}`);
     return { outcome: await new Machine(foundryPorts()).rollCheck(data), crafting: data };
   },
+  /** the recipe of a recipe item */
+  recipeOf,
+  /** a crafting stored on an actor (key: its id) */
+  craftingOf,
+  /** all craftings stored on an actor */
+  craftingsOf,
+  /** recipes and crafting hooks still on the 4.x API */
+  legacyReport,
+  /**
+   * another module adds an ingredient kind (types/beavers-crafting.d.ts, KindDefinition); call it in
+   * Hooks.once("beavers-crafting.ready", api => api.registerKind({...})). Built-in kinds can not be replaced.
+   */
+  registerKind: registerPublicKind,
+  /** whether an ingredient kind is registered */
+  hasKind,
+  /**
+   * a module ships a row of the setting "Crafting hooks" (types: CraftingHookRow); call it in
+   * Hooks.once("beavers-crafting.ready", api => api.addBuiltinHook({...})). The same name again replaces the row.
+   */
+  addBuiltinHook,
 };
+
+
+/**
+ * game["beavers-crafting"].v5, published in 5.0: the same functions, warns from 5.2.0, removed in 6.0.
+ * Its parts of the crafting window are removed in 6.0.
+ */
+export const v5 = {
+  craft: api.craft,
+  rollCheck: api.rollCheck,
+  recipeOf: api.recipeOf,
+  craftingOf: api.craftingOf,
+  craftingsOf: api.craftingsOf,
+  legacyReport: api.legacyReport,
+  plan: deprecated(`${NS}.v5.plan`, "6.0", `Use ${NS}.craft. ${WINDOW}`, plan),
+  evaluate: deprecated(`${NS}.v5.evaluate`, "6.0", `Use ${NS}.craft. ${WINDOW}`, evaluate),
+  previewOf: deprecated(`${NS}.v5.previewOf`, "6.0", REMOVED, previewOf),
+  statusOf: deprecated(`${NS}.v5.statusOf`, "6.0", REMOVED, statusOf),
+  craftRecipe: deprecated(`${NS}.v5.craftRecipe`, "6.0", `Use ${NS}.craft with the recipe item. ${WINDOW}`, craftRecipe),
+  craftChosen: deprecated(`${NS}.v5.craftChosen`, "6.0", `Use ${NS}.craft with the recipe item. ${WINDOW}`, craftChosen),
+};
+
+// reachable in v5 since 5.0 without being announced: they keep working, warn on the first read, removed in 6.0
+const INTERNAL = "It is removed without a replacement: it is a part of crafting itself, not of the API (see macros.md).";
+for (const [key, value] of Object.entries({ Machine, foundryPorts, recipeFromLegacy, craftingFromLegacy, recipeOfData })) {
+  deprecatedProperty(v5, key, `${NS}.v5.${key}`, "6.0", INTERNAL, value);
+}

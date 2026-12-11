@@ -18,7 +18,7 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-Last tested on 2026-12-09 in 15 systems, see [Compatibility](#compatibility).
+Last tested on 2026-12-11 in 15 systems, see [Compatibility](#compatibility).
 
 **Ready-made content:** [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e) as a module of their own,
 a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box (dnd5e), and
@@ -61,6 +61,17 @@ Right-click a token next to you and start a recipe on it, e.g. skin a dead wolf 
 - Other systems: Beaver's Crafting brings its own container item (experimental).
 - Dropping a Beaver's Crafting container onto an actor copies its predefined contents to the actor and puts them into the new container.
 
+### Your own rules
+Not every rule fits into items and checks. A few lines of code do the rest:
+- a requirement or cost that is not an item: a level, a Forge, uses of a feature, a spell slot, XP ([Script](#script))
+- a recipe that changes itself: the cost is half the price of the chosen item, the DC follows the creature you skin,
+  a lucky roll gives extra copies ([Macro](#macro))
+- a rule for every crafting: guild members pay less, a lucky charm lets you roll a failed check again
+  ([Hooks](#hooks))
+- other modules add their own kinds of ingredients and ship their recipes and hooks
+
+Everything about code is in [Code and API](macros.md).
+
 ## Contents
 <!-- TOC -->
 * [Create a recipe](#create-a-recipe)
@@ -70,6 +81,7 @@ Right-click a token next to you and start a recipe on it, e.g. skin a dead wolf 
 * [AnyOf](#anyof)
 * [Script](#script)
 * [Hooks](#hooks)
+* [Code and API](macros.md)
 * [Settings](#settings)
 * [Ready-made content](#ready-made-content)
 * [Good to know](#good-to-know)
@@ -192,15 +204,12 @@ is optional; the code sees `ctx` (this crafting) and `actor` (who crafts):
   finish(success) {}                       // the crafting ends, before the results are given
 }
 ```
-`chosen` can change quantities, add costs (`ctx.costs.money("gp", 5)`) or results; the crafting window shows these
-changes as a preview (`preview` is `true` there). Requirements are chosen first, so what was chosen for a
-requirement (e.g. a spell) can set the cost, see the [Scribe Spell Scroll](#scribe-spell-scroll-dnd5e) recipe.
-An error or `ctx.fail(reason)` stops the crafting, it counts as failed. `ctx.data` is stored with the crafting,
-`ctx.note(text)` adds a line to the chat card.
+`chosen` can change quantities, add costs or results; the crafting window shows these changes as a preview.
+Requirements are chosen first, so what was chosen for a requirement (e.g. a spell) can set the cost, see the
+[Scribe Spell Scroll](#scribe-spell-scroll-dnd5e) recipe.
 
-The sheet has an example to insert; the whole API and more examples are in [Code](macros.md). Code written for 4.x
-(`result`, `recipeData`, `requiredChosen` / `inputChosen` / `resultChosen`, plain code) still works until 6.0;
-the setting [Code on the 4.x API](#code-on-the-4x-api) lists it.
+The sheet has an example to insert. `ctx`, more examples (DC by the creature, extra copies, forgive a failed check,
+XP) are in [Code and API](macros.md#recipe-code).
 
 Example: the cost is half the price of the chosen result (dnd5e)
 ```js
@@ -342,54 +351,26 @@ return actor.type === "npc"            // any NPC
 ![anyOfActorsCrafting.png](pictures/anyOfActorsCrafting.png)
 
 ## Script
-A Script is an item (like AnyOf) with a small script. Create it with the item type "Script" and drop it into a recipe:
-- **Required** (needs `check()`): a requirement that is not an item, e.g. a level or a proficiency.
-- **Cost** (needs `pay()`): a cost that is not an item or money, e.g. uses of a feature.
+A Script is an item (like AnyOf) with a small script, for a requirement or cost that is not an item. Create it with
+the item type "Script" and drop it into a recipe:
+- **Required** (`check()`): e.g. a level, a proficiency, a Forge in the inventory
+- **Cost** (`pay()`, optional `refund()` for a failed crafting): e.g. uses of a feature, a spell slot, XP
 
-| function | returns / does |
-|---|---|
-| `check(quantity)` | `true` when it is there in this quantity (or can be paid); `false` or a text with the reason when not. Optional for a cost. |
-| `pay(quantity)` | pays the cost, at the moment the other costs are paid |
-| `refund(quantity)` | optional: gives it back when a failed crafting returns its costs |
-
-Like an item, a Script has a quantity in the recipe; the same Script several times in a section counts as one with the sum.
-A script that does not use `quantity` works as before. A Script with `pay()` can also be a requirement: then only `check()` runs,
-e.g. "at least one use left" without using it up.
-
-Available are `actor` (who crafts) and `recipe`. `check()` runs whenever the recipe is evaluated (recipe list, crafting window, start), so it must only check, never change anything.
-Test the check by dropping an actor on the script's sheet.
-
-**Example: uses of a feature as a cost** (dnd5e, the feature needs its uses set up, e.g. "Int modifier per long rest")
 ```js
+// Required: the actor needs a Forge
 {
-  check(quantity) {
-    const feature = actor.items.find(i => i.name === "Tinker's Magic");
-    if (!feature?.system.uses?.max) return "needs the feature Tinker's Magic with uses";
-    return feature.system.uses.value >= quantity || `needs ${quantity} uses of Tinker's Magic`;
-  },
-  pay(quantity) {
-    const feature = actor.items.find(i => i.name === "Tinker's Magic");
-    return feature.update({"system.uses.spent": feature.system.uses.spent + quantity});
-  },
-  refund(quantity) {
-    const feature = actor.items.find(i => i.name === "Tinker's Magic");
-    return feature.update({"system.uses.spent": Math.max(0, feature.system.uses.spent - quantity)});
+  check() {
+    return actor.items.some(i => i.name === "Forge") || "needs a Forge";
   }
 }
 ```
-dnd5e calculates `uses.value` (left) from `uses.max` and `uses.spent` (used): change `spent`. A long rest resets it, when the feature recovers on a long rest.
-Other systems keep uses elsewhere: look at the item with `console.log(actor.items.getName("Tinker's Magic"))`.
-
-More examples in [macros.md](macros.md#script-requirements).
+Drop an actor on the script's sheet to test it. The functions, and the costs uses of a feature, XP and spell slot as
+examples: [Script items](macros.md#script-items).
 
 ## Hooks
-Since 5.0 every hook gets `ctx`, the same API as recipe code (see [Code](macros.md#ctx)). Foundry does not wait for
-async listeners: pass what the crafting has to wait for to `ctx.waitFor(promise)`, in the listener itself.
-
-### beavers-crafting.chosen, .check, .finish
-`(ctx, ingredient, section, preview)` for each requirement, cost and result once it is chosen; `(ctx, info)` after a
-check was rolled, before it counts (`info.result` can be changed); `(ctx, success)` at the end, before the results
-are given.
+A hook changes **every** crafting, not only one recipe: guild members pay 10% less, a lucky charm lets you roll a
+failed check again, an Artificer crafts faster. Add one as a macro in [Crafting hooks](#crafting-hooks) (the GM
+switches it on or off) or with `Hooks.on` in a world script or module.
 ```js
 // a guild member pays 10% less
 Hooks.on("beavers-crafting.chosen", (ctx, ingredient, section) => {
@@ -398,73 +379,7 @@ Hooks.on("beavers-crafting.chosen", (ctx, ingredient, section) => {
   }
 });
 ```
-
-### beavers-crafting.start
-Fires for every crafting after all components are chosen and before anything is processed.
-The recipe can be changed here to change the crafting; the actor is who crafts, so a module can change the recipe
-for that actor, e.g. halve the crafting time for an Artificer.
-The crafting does not wait for an async listener by itself: pass its promise to `waitFor` (the third argument), then
-the recipe is checked after it is done. Macros in [Crafting hooks](#crafting-hooks) are waited for without that.
-The recipe is in the 4.x shape (until 6.0); since 5.0 the fourth argument is `ctx`.
-```js
-Hooks.on("beavers-crafting.start", (recipe, actor, waitFor, ctx) => {
-  waitFor((async () => {
-    const result = Object.values(recipe.output).flatMap((group) => Object.values(group))[0];
-    const item = await fromUuid(result.uuid);    // e.g. look at what is crafted
-    if (item?.type === "weapon") recipe.beaversTests.ands[1].hits = 1;
-  })());
-});
-```
-
-### beavers-crafting.checkResult
-Fires after each check of a crafting is rolled and before it counts. The listener gets one object and may change its
-`result`: turn a fail into a success or the other way round, roll again (`reroll()`), or set it to
-`{success: 0, fail: 0}` so the check does not count at all and can be rolled again.
-
-| Field | |
-|---|---|
-| `actor` | the crafting actor |
-| `crafting` | the crafting (5.0: `name`, `recipe`, `checks`, `data`); its progress does not contain this check yet |
-| `ctx` | the crafting as [ctx](macros.md#ctx) (since 5.0) |
-| `check` | the check that was rolled: `type` (e.g. `"SkillTest"`) and `data` (e.g. skill and dc) |
-| `progress` | before this check: `hits`, `fails` and the needed `maxHits` / allowed `maxFails` |
-| `result` | `{success, fail}` of this check, change it to change what counts |
-| `reroll()` | rolls the same check again, the new outcome replaces `result`; the hook is not called again for the new roll |
-| `rerolls` | how often `reroll()` was called for this check |
-| `waitFor(promise)` | the crafting waits for it (e.g. a dialog) before the result counts |
-
-Foundry does not wait for async hook listeners: pass what the crafting has to wait for to `waitFor`, and call
-`waitFor` in the listener itself, not after an `await`.
-```js
-// a lucky charm: a failed check may be rolled once more
-Hooks.on("beavers-crafting.checkResult", (context) => {
-  if (context.result.fail === 0 || !context.actor.items.getName("Lucky Charm")) return;
-  context.waitFor(foundry.applications.api.DialogV2.confirm({
-    window: {title: "Lucky Charm"},
-    content: `<p>${context.crafting.name}: the check failed. Roll again?</p>`,
-  }).then((again) => again && context.reroll()));
-});
-```
-
-### beavers-crafting.preLearn
-Fires before an actor learns a recipe, whatever the way (drag & drop, Learn, crafting, API).
-Return `false` to refuse it; show your own message why.
-```js
-Hooks.on("beavers-crafting.preLearn", (actor, recipeItem) => {
-  if (tooManyRecipes(actor)) {
-    ui.notifications.warn(`${actor.name} can't learn more recipes.`);
-    return false;
-  }
-});
-```
-
-### beavers-crafting.forget
-Fires after a recipe was removed from an actor (by Forget or any other way), on the client that removed it.
-```js
-Hooks.on("beavers-crafting.forget", (actor, recipeItem) => {
-  // e.g. remove what was made with it
-});
-```
+All hooks, their arguments and examples: [Hooks](macros.md#hooks).
 
 ## Settings
 ### Crafting hooks
@@ -475,32 +390,15 @@ own; hover a hook to see what it does.
 ![crafting-hooks.png](pictures/crafting-hooks.png)
 
 A hook has a name, the hook it runs on, a description and a macro. Below the macro you see what the macro gets for the
-chosen hook, e.g. `context` after a check is rolled (see [beavers-crafting.checkResult](#beavers-craftingcheckresult)).
+chosen hook, e.g. `context` after a check is rolled (see [Hooks](macros.md#hooks)).
 
 ![crafting-hook-lucky.png](pictures/crafting-hook-lucky.png)
 
 Hooks with a cube ship with Beaver's Crafting and are updated with it: they can be switched off but not deleted, and
 "Reset to the shipped version" undoes your changes. For dnd5e it ships [Lucky](#lucky-dnd5e).
 
-**From another module**: a module ships its own rows the same way. It adds them when Beaver's Crafting is ready; the
-GM sees them in the list, can switch them off, edit or reset them, and the cube names the module.
-```js
-Hooks.once("beavers-crafting.ready", (api) => {
-  api.addBuiltinHook({
-    name: "Artificer: halved crafting time", // the id of the row, keep it stable
-    hook: "start",                           // start, chosen, checkResult, check, finish, processed, preLearn, forget
-    module: "beavers-artificers-crafting",   // your module id, shown on the cube
-    version: 1,                              // raise it to replace the GM's stored copy on update
-    active: true,
-    description: "An Artificer needs half the time to craft magic items.",
-    code: `if (!actor.items.some(i => i.name === "Magic Item Tinker")) return;
-           /* change the recipe for this actor */`,
-  });
-});
-```
-The macro gets the parameters of its hook by name (for `start`: `recipe`, `actor`, `waitFor`, `ctx`; for `chosen`:
-`ctx`, `ingredient`, `section`, `preview`). A second row with the same name
-replaces the first.
+**From another module**: a module ships its own rows the same way; the GM sees them in the list, can switch them
+off, edit or reset them, and the cube names the module. See [Ship crafting hooks](macros.md#ship-crafting-hooks).
 
 ### Player editing of recipes
 A learned recipe is an item on the player's actor, so Foundry lets the player change it. This setting decides what
@@ -638,16 +536,16 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-09, beavers-crafting 5.1.5, Beaver's System Interface 2.6.0): create recipes of every check
+**Tested in** (2026-12-11, beavers-crafting 5.2.0, Beaver's System Interface 2.6.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
 |---|---|---|---|
-| Level Up: Advanced 5th Edition (a5e) | 1.5.4 | 14.368 | bsa-a5e 1.3.0 |
+| Level Up: Advanced 5th Edition (a5e) | 1.5.5 | 14.368 | bsa-a5e 1.3.0 |
 | Call of Cthulhu 7th Edition (CoC7) | 9.2 | 14.368 | built in |
 | Cyberpunk RED (cyberpunk-red-core) | 0.93.0 | 13.351 | built in |
 | 3.5e SRD (D35E) | 3.1.0 | 14.368 | bsa-D35E 1.1.0 |
-| Daggerheart (daggerheart) | 2.13.5 | 14.368 | built in |
+| Daggerheart (daggerheart) | 2.13.6 | 14.368 | built in |
 | DnD 4th Edition (dnd4e) | 0.9.3 | 14.368 | bsa-dnd4e 1.3.0 |
 | Dungeons & Dragons Fifth Edition (dnd5e) | 6.1.2 | 14.368 | built in |
 | Fallout: The Roleplaying Game (fallout) | 11.17.1 | 14.368 | bsa-fallout 2.1.0 |

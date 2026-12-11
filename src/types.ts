@@ -103,6 +103,8 @@ interface RecipeData {
     activation?: ActivationType[]
     /** instantly or by interaction; none: the world setting "Time to craft" */
     timeToCraft?: TimeToCraft
+    /** ids of modules that must be active; none: always */
+    modules?: string[]
 }
 
 type RecipeKind = "recipe" | "blueprint";

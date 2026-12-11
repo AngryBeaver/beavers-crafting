@@ -55,7 +55,8 @@ export function recipeToLegacy(recipe: Recipe, wrap: (c: any) => any = (c) => c)
   return {
     ...(recipe.legacy ? copy(recipe.legacy) : {}),
     name: recipe.name, img: recipe.img, kind: recipe.kind, folder: recipe.folder, instruction: recipe.instruction,
-    activation: [...recipe.activation], timeToCraft: recipe.time, macro: recipe.code ?? "",
+    activation: [...recipe.activation], modules: recipe.modules?.length ? [...recipe.modules] : undefined,
+    timeToCraft: recipe.time, macro: recipe.code ?? "",
     input: groups(recipe.costs, true), required: groups(recipe.requires), output: groups(recipe.results),
     currency: currency ? { name: currency.ref, value: currency.qty } : undefined,
     beaversTests: legacyTests(recipe.checks, recipe.consumeOnFail),

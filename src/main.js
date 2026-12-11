@@ -1,4 +1,4 @@
-import { v5 } from './foundry/api.js';
+import { api, v5 } from './foundry/api.js';
 import { CraftingFacade } from './foundry/facade.js';
 import {CraftingApp} from './apps/CraftingApp.js';
 import {registerRecipeItemSheet} from "./apps/RecipeItemSheet.js";
@@ -17,7 +17,8 @@ import { attachContentsToCreatedContainer, runCleanup } from "./ContainerHandler
 import { getTemplate, markDeleted } from "./helpers/Compat.js";
 import { RecipeKnowledge } from "./RecipeKnowledge.js";
 import { LearnRequests } from "./LearnRequests.js";
-import { initCraftingHooks, addBuiltinHook } from "./CraftingHooks.js";
+import { initCraftingHooks } from "./CraftingHooks.js";
+import { deprecatedProperty } from "./foundry/deprecate.js";
 import { initNearbyActor } from "./NearbyActor.js";
 import { initTokenActions } from "./TokenActions.js";
 import { LegacyReportApp } from "./foundry/report.js";
@@ -74,14 +75,19 @@ Hooks.once("beavers-system-interface.ready", async function(){
     initTokenActions();
     if (game.system.id === "dnd5e") initDnd5e();
     if(!game[Settings.NAMESPACE])game[Settings.NAMESPACE]={};
-    // 5.0: the 4.x calls on the 5.0 engine (until 6.0)
-    game[Settings.NAMESPACE].Crafting = CraftingFacade;
-    game[Settings.NAMESPACE].RecipeCompendium = RecipeCompendium;
-    game[Settings.NAMESPACE].Recipe = Recipe;
-    game[Settings.NAMESPACE].Settings = Settings;
-    game[Settings.NAMESPACE].RecipeKnowledge = RecipeKnowledge;
-    game[Settings.NAMESPACE].addBuiltinHook = addBuiltinHook;
-    game[Settings.NAMESPACE].v5 = v5;
+    // the API (macros.md "Code and API")
+    Object.assign(game[Settings.NAMESPACE], api);
+    // 5.0's name for the API: warns, removed in 6.0
+    deprecatedProperty(game[Settings.NAMESPACE], "v5", 'game["beavers-crafting"].v5', "6.0",
+      'Use game["beavers-crafting"] directly: the same functions, e.g. game["beavers-crafting"].craft.', v5);
+    // the 4.x objects: the 4.x calls on the 5.0 engine, removed in 6.0
+    const old = (key, value, instead) =>
+      deprecatedProperty(game[Settings.NAMESPACE], key, `game["beavers-crafting"].${key}`, "6.0", instead, value);
+    old("Crafting", CraftingFacade, 'Use game["beavers-crafting"].craft(actorUuid, recipeUuid) and .rollCheck.');
+    old("RecipeCompendium", RecipeCompendium, "It is removed without a replacement.");
+    old("Recipe", Recipe, 'Use game["beavers-crafting"].recipeOf(recipeUuid) for the recipe of an item.');
+    old("Settings", Settings, 'Use game.settings.get("beavers-crafting", key).');
+    old("RecipeKnowledge", RecipeKnowledge, "It is removed without a replacement.");
     hookChatLog();
     beaversSystemInterface.addExtension(Settings.NAMESPACE,{componentAddFlags:["crafted","isCrafted","noStack","fastCrafted","anyOfTarget"]})
 

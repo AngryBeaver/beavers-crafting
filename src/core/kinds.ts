@@ -36,9 +36,47 @@ export interface Kind {
 }
 
 const registry = new Map<string, Kind>();
+/** the kinds of crafting itself: other modules can not replace them */
+const builtin = new Set<string>();
+let registeringBuiltins = true;
 
 export function registerKind(kind: Kind) {
+  if (registeringBuiltins) builtin.add(kind.id);
+  else if (builtin.has(kind.id)) throw new Error(`Beavers Crafting | the ingredient kind "${kind.id}" is built in and can not be replaced`);
   registry.set(kind.id, kind);
+}
+
+/**
+ * The public form of a kind (game["beavers-crafting"].registerKind, FEATURES #41): the same functions without the
+ * ports of the core. They run on the client of the crafter (a player for their own crafting).
+ */
+export interface PublicKind {
+  id: string;
+  resolve?(ing: Ingredient, actor: string, preview: boolean, section?: Section): Promise<Resolved>;
+  evaluate?(ings: Ingredient[], actor: string, crafting?: Crafting): Promise<{ ok: boolean | "soft"; have?: number; reason?: string }[]>;
+  apply?(entries: Entry[], crafting: Crafting): Promise<any[]>;
+  revert?(entries: Entry[], crafting: Crafting): Promise<void>;
+}
+
+/** a kind of another module: checked and adapted to the core's Kind */
+export function registerPublicKind(kind: PublicKind) {
+  if (!kind || typeof kind.id !== "string" || !/^[\w.-]+$/.test(kind.id)) {
+    throw new Error("Beavers Crafting | registerKind: the kind needs an id (letters, digits, - _ .)");
+  }
+  const { id, resolve, evaluate, apply, revert } = kind;
+  registerKind({
+    id,
+    resolve: resolve && ((ing, actor, ports, preview, section) => resolve.call(kind, ing, actor, preview, section)),
+    evaluate: evaluate && (async (ings, actor, ports, crafting) => {
+      const lines = await evaluate.call(kind, ings, actor, crafting);
+      return ings.map((ing, i) => ({ ing, ok: lines?.[i]?.ok ?? false, have: lines?.[i]?.have, reason: lines?.[i]?.reason }));
+    }),
+    apply: apply && (async (entries, ports, crafting) => {
+      const undos = await apply.call(kind, entries, crafting);
+      return entries.map((e, i) => undos?.[i]);
+    }),
+    revert: revert && ((entries, ports, crafting) => revert.call(kind, entries, crafting)),
+  });
 }
 
 export function getKind(id: string): Kind {
@@ -178,3 +216,6 @@ registerKind({
     // what a macro did can not be undone
   },
 });
+
+/** from here on only other modules register (public): the kinds above are built in */
+registeringBuiltins = false;

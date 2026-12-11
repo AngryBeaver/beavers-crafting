@@ -10,6 +10,7 @@ import type { Crafting } from "../core/model.js";
 import { craftingOfData } from "./models.js";
 import { chatDataOf } from "./view.js";
 import { Settings } from "../Settings.js";
+import { craftRecipe } from "./api.js";
 
 const api = () => game[Settings.NAMESPACE].v5;
 
@@ -35,7 +36,7 @@ class PendingCrafting {
   crafting?: Crafting;
   async craft() {
     const res = this.recipe
-      ? await api().craftRecipe(this.actor.uuid, this.recipe)
+      ? await craftRecipe(this.actor.uuid, this.recipe)
       : await api().craft(this.actor.uuid, this.recipeUuid!);
     this.crafting = res.crafting;
     this.status = res.crafting?.status ?? "refused";

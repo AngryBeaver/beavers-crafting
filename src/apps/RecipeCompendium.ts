@@ -63,7 +63,8 @@ export class RecipeCompendium {
         // @ts-ignore
         return actor.items
             .filter(item => Recipe.isRecipe(item))
-            .map(item => Recipe.fromItem(item));
+            .map(item => Recipe.fromItem(item))
+            .filter(recipe => recipe.missingModules.length === 0);
     }
 
     static getAllItems(): Recipe[] {
@@ -97,8 +98,10 @@ export class RecipeCompendium {
             .map(item => Recipe.fromItem(item));
     }
 
+    /** every recipe the actor can be offered; recipes that need a module that is not active are left out */
     static getAll(actor): Recipe[] {
-        return [...RecipeCompendium.getWorldFor(actor), ...RecipeCompendium.getPacksFor(actor), ...RecipeCompendium.getForActor(actor)];
+        return [...RecipeCompendium.getWorldFor(actor), ...RecipeCompendium.getPacksFor(actor), ...RecipeCompendium.getForActor(actor)]
+            .filter(recipe => recipe.missingModules.length === 0);
     }
 
     static _filterData(data: { [key: string]: { [key: string]: Component } }, filter: (component: Component) => boolean): Component[] {

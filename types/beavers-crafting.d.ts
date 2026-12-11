@@ -50,6 +50,8 @@ declare namespace BeaversCrafting {
     folder?: string;
     instruction?: string;
     activation: string[];
+    /** ids of modules that must be active: otherwise the recipe is not listed and can not be crafted */
+    modules?: string[];
     time?: "instantly" | "interaction";
     requires: { id: string; options: Ingredient[] }[];
     costs: { id: string; options: Ingredient[] }[];
@@ -95,6 +97,66 @@ declare namespace BeaversCrafting {
     checks: { hits: number; fails: number; log: { type: string; success: number; fail: number; margin?: number }[] };
     notes?: string[];
     data: Record<string, any>;
+  }
+
+  /** one line of a crafting's ledger: an ingredient taken from / given to an actor */
+  interface Entry {
+    id: string;
+    kind: string;
+    ref: string;
+    qty: number;
+    name: string;
+    img: string;
+    data?: Record<string, any>;
+    /** uuid of the actor it is taken from / given to */
+    actor: string;
+    /** take: a cost; give: a result */
+    op: "take" | "give";
+    state: "open" | "done" | "reverted";
+    /** what apply returned for this entry, to undo it */
+    undo?: any;
+  }
+
+  /**
+   * A row of the setting "Crafting hooks" that a module ships, added with
+   *   Hooks.once("beavers-crafting.ready", api => api.addBuiltinHook({...}))
+   * The GM can switch it off, edit or reset it. The same name again replaces the row.
+   */
+  interface CraftingHookRow {
+    /** the id of the row, keep it stable */
+    name: string;
+    /** start, chosen, checkResult, check, finish, processed, preLearn, forget */
+    hook: string;
+    active: boolean;
+    /** body of an async function; it gets the arguments of its hook by name */
+    code: string;
+    description: string;
+    /** raise it to replace the GM's stored copy on update */
+    version?: number;
+    /** your module id, shown on the cube */
+    module?: string;
+  }
+
+  /**
+   * An ingredient kind of another module (FEATURES #41), registered with
+   *   Hooks.once("beavers-crafting.ready", api => api.registerKind({ id: "my-module.imbue", ... }))
+   * Ingredients with `kind: id` then work in recipes and in code (ctx.results.add) like the built-in kinds. Every
+   * function is optional and runs on the client of the crafter. A recipe with a kind nobody registered (its module is
+   * not active) is refused. The built-in kinds (item, money, script, actor, anyOf, table, macro) can not be replaced.
+   */
+  interface KindDefinition {
+    /** letters, digits, - _ . ; prefix it with your module id */
+    id: string;
+    /** turns the ingredient into concrete ones (a choice among candidates) or names a problem; preview: no dice, no dialogs */
+    resolve?(ing: Ingredient, actor: string, preview: boolean, section?: Section): Promise<
+      { ingredients: Ingredient[] } | { candidates: Ingredient[] } | { problem: string }
+    >;
+    /** requirements and costs: is it there? one line per ingredient, in their order; actor: uuid */
+    evaluate?(ings: Ingredient[], actor: string, crafting?: Crafting): Promise<{ ok: boolean | "soft"; have?: number; reason?: string }[]>;
+    /** carries the entries out (all of this kind, one actor, one op); returns one undo value per entry (stored, keep it plain data) */
+    apply?(entries: Entry[], crafting: Crafting): Promise<any[]>;
+    /** undoes entries that were carried out, with their entry.undo (the crafting failed later) */
+    revert?(entries: Entry[], crafting: Crafting): Promise<void>;
   }
 
   /** the one API of recipe code, crafting hooks and Foundry hooks */

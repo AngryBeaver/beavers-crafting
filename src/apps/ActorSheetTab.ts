@@ -1,5 +1,6 @@
 import {CraftingApp} from "./CraftingApp.js";
 import {Settings} from "../Settings.js";
+import { api } from "../foundry/api.js";
 import type { Crafting as V5Crafting } from "../core/model.js";
 import { craftingOfData } from "../foundry/models.js";
 import { chatDataOf, nextCheckOf } from "../foundry/view.js";
@@ -20,7 +21,7 @@ function tabCrafting(c: V5Crafting, actorUuid: string): TabCrafting {
             beaversTests: c.recipe.checks ? { failsInARow: c.recipe.checks.failsInARow } : undefined,
         },
         getChatData: () => chatDataOf(c),
-        continueCrafting: () => game[Settings.NAMESPACE].v5.rollCheck(actorUuid, c.id),
+        continueCrafting: () => api.rollCheck(actorUuid, c.id),
     };
 }
 import { sortByFolder } from "../helpers/Folder.js";

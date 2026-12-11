@@ -141,7 +141,7 @@ export function recipeFromLegacy(data: any, name = data?.name ?? "", img = data?
     });
   }
   const {
-    input, output, required, currency, beaversTests, macro, folder, instruction, kind, activation, timeToCraft,
+    input, output, required, currency, beaversTests, macro, folder, instruction, kind, activation, timeToCraft, modules,
     tests, skill, tool, attendants, ingredients, results, ...rest
   } = data ?? {};
   const checks = beaversTestsOf(data);
@@ -153,6 +153,7 @@ export function recipeFromLegacy(data: any, name = data?.name ?? "", img = data?
     folder: folder || undefined,
     instruction: instruction || undefined,
     activation: Array.isArray(activation) ? [...activation] : [],
+    modules: Array.isArray(modules) && modules.length ? [...modules] : undefined,
     time: timeToCraft === "instantly" || timeToCraft === "interaction" ? timeToCraft : undefined,
     requires: slots(requiredGroups),
     costs,

@@ -1,4 +1,4 @@
-import { ACTIVATION_ICONS, RECIPE_KIND_ICONS, TIME_TO_CRAFT_ICONS } from "../Recipe.js";
+import { ACTIVATION_ICONS, RECIPE_KIND_ICONS, TIME_TO_CRAFT_ICONS, missingModules } from "../Recipe.js";
 import { Settings } from "../Settings.js";
 import { getDataFrom } from "../helpers/Utility.js";
 import { AnyOf } from "../AnyOf.js";
@@ -313,6 +313,18 @@ export class RecipeSheet {
       },
     };
 
+    // the modules it needs (5.2.0): without them nobody is offered the recipe; only who opens the item sees why
+    const neededModules = recipe.modules ?? [];
+    const missing = missingModules(neededModules);
+    const modulesBadge = neededModules.length ? {
+      missing: missing.length > 0,
+      text: f(missing.length ? "modulesMissing" : "modulesNeeded", {count: neededModules.length}),
+      hint: f(missing.length ? "modulesMissingHint" : "modulesNeededHint", {
+        modules: neededModules.map(id => game["modules"]?.get(id)?.title ?? id).join(", "),
+        missing: missing.join(", "),
+      }),
+    } : undefined;
+
     const folded = Object.fromEntries([...this.folded].map(id => [id, true]));
     const codeLines = recipe.code ? recipe.code.split("\n").length : 0;
     return {
@@ -323,6 +335,7 @@ export class RecipeSheet {
       img: this.item.img,
       typeLabel: game["i18n"].localize(CONFIG.Item.typeLabels?.[this.item.type] || this.item.type),
       ...kindView(recipe.kind),
+      modulesBadge,
       folder: recipe.folder || "",
       folderParts: (recipe.folder || "").split(".").filter(p => p !== ""),
       instruction: recipe.instruction || "",

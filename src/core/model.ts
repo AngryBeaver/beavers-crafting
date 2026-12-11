@@ -58,6 +58,8 @@ export interface Recipe {
   folder?: string;
   instruction?: string;
   activation: string[];
+  /** ids of modules that must be active: otherwise the recipe is not listed and can not be crafted */
+  modules?: string[];
   /** undefined: the world setting */
   time?: Time;
   requires: Slot[];

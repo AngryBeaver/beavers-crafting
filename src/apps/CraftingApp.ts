@@ -13,6 +13,7 @@ import { choiceKey, type Plan } from "../core/plan.js";
 import type { Evaluation, EvaluationLine } from "../core/evaluate.js";
 import { foundryPorts } from "../foundry/ports.js";
 import { previewOf, recipeOfLegacy, SECTION_TYPE, statusOf, TYPE_SECTION } from "../foundry/catalog.js";
+import { craftChosen } from "../foundry/api.js";
 
 type SlotStatus = "success" | "error" | "unknown" | undefined;
 
@@ -652,7 +653,7 @@ export class CraftingApp extends Application {
                 return;
             }
             // the engine plans it again with the choices made here and runs it
-            game[Settings.NAMESPACE].v5.craftChosen(this.data.actor.uuid, this._withPickedChecks(this.data.v5),
+            craftChosen(this.data.actor.uuid, this._withPickedChecks(this.data.v5),
                 this.data.recipe.uuid, {...this.data.choices}, this.data.recipe)
                 .then(() => this.close());
         });

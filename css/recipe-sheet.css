@@ -1169,3 +1169,17 @@ body.theme-dark .application.beavers-crafting:is(.recipe-item-sheet, .subtype-it
 .beavers-crafting.brs .brs-act:hover .brs-ic.del {
     opacity: 1;
 }
+/* the modules a recipe needs (5.2.0): a note only, not a button; red when one is not active */
+.beavers-crafting.brs .brs-mod-badge {
+    display: inline-flex;
+    align-items: center;
+    cursor: default;
+}
+.beavers-crafting.brs .brs-mod-badge:hover {
+    background: var(--brs-acc-soft);
+}
+.beavers-crafting.brs .brs-mod-badge.missing {
+    border-color: color-mix(in srgb, var(--brs-bad) 55%, transparent);
+    background: color-mix(in srgb, var(--brs-bad) 12%, transparent);
+    color: var(--brs-bad);
+}

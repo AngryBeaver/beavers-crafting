@@ -63,6 +63,7 @@ function recipeSchema() {
     kind: new (f().StringField)({ required: false, initial: "recipe", choices: ["recipe", "blueprint"] }),
     folder: optionalText(), instruction: optionalText(),
     activation: list(text()),
+    modules: list(text()),
     time: new (f().StringField)({ required: false, nullable: true, initial: undefined, choices: ["instantly", "interaction"] }),
     requires: slotsField(), costs: slotsField(), results: slotsField(),
     checks: obj(),
