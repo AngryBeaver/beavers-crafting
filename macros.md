@@ -118,8 +118,9 @@ crafting) and `actor` (who crafts).
 - An error or `ctx.fail(reason)` stops the crafting; it counts as failed, what was taken is given back.
 - `check(info)`: `info.check` is the check that was rolled (`type`, `data`), `info.result` what it counts
   (`success`, `fail`; change it to change what counts), `info.progress` the hits and fails before it.
-  `info.result.margin` (how far the roll was above or below the DC) is empty for now: Beaver's System Interface does
-  not report it yet.
+  `info.result.margin`: how far the roll was above (+) or below (−) what it needed, in the system's own measure
+  (total − DC in the d20 systems, success levels in CoC7 and wfrp4e; Beaver's System Interface 2.7). Empty where the
+  system has none (e.g. IncrementStep): code checks for `undefined`. Only comparable within one system.
 
 ### ctx
 | | |

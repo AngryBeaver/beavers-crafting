@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.2.1
+- Recipe code and the hook `check` get the margin of a roll as `info.result.margin` (how far above or below what it
+  needed; Beaver's System Interface 2.7). It is kept in the crafting's check log and survives the hook `checkResult`.
+
 ## 5.2.0
 ### For modules
 - [Code and API](macros.md) is now one page for all code, from a Script to a module, from easy to advanced; the

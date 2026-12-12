@@ -54,7 +54,9 @@ export async function callCheckResultHook(data: CheckResultData, roll: () => Pro
       console.error(`Beavers Crafting | ${CHECK_RESULT_HOOK} listener:`, outcome.reason);
     }
   }
-  return { success: count(context.result?.success), fail: count(context.result?.fail) };
+  const margin = Number((context.result as TestResult & { margin?: number } | undefined)?.margin);
+  // the margin of the roll (Beaver's System Interface 2.7+): kept, also when a listener changed it or rolled again
+  return { success: count(context.result?.success), fail: count(context.result?.fail), ...(Number.isFinite(margin) ? { margin } : {}) };
 }
 
 /** a listener may set anything: only whole numbers ≥ 0 count */
