@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.3.1
+Not released yet.
+- the crafting window: money that recipe code adds (`ctx.costs.money`) shows the coins of its currency; before, a broken picture and the bare currency key ("gp")
+
 ## 5.3.0
 Not released yet.
 - needs Beaver's System Interface 2.7.0 (was 2.6.0); no longer recommends bsa-a5e, bsa-pf1, bsa-swade and bsa-wfrp4e:

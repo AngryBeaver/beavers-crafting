@@ -410,12 +410,14 @@ export class CraftingApp extends Application {
                 else if (!isMoney && !isActorAnyOf) have = line?.have;
             }
             const expanded = choosable && this.data.anyOfOpen === anyOfKey;
+            // money a recipe's code added (ctx.costs.money) comes without a picture: the coins of its currency
+            const money = isMoney ? getCurrencyComponent(ing.ref, ing.qty) : undefined;
             const need = isActor ? Number(component.quantity ?? ing.qty) : ing.qty;
             return {
                 type, group, key,
                 uuid: isMoney ? "" : ing.ref,
-                name: ing.name,
-                img: ing.img,
+                name: money && (!ing.name || ing.name === ing.ref) ? money.name ?? ing.name : ing.name,
+                img: money && !ing.img ? money.img : ing.img,
                 need,
                 have,
                 hasHave: have !== undefined,
