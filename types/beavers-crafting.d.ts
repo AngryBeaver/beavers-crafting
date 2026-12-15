@@ -147,8 +147,12 @@ declare namespace BeaversCrafting {
   interface KindDefinition {
     /** letters, digits, - _ . ; prefix it with your module id */
     id: string;
-    /** turns the ingredient into concrete ones (a choice among candidates) or names a problem; preview: no dice, no dialogs */
-    resolve?(ing: Ingredient, actor: string, preview: boolean, section?: Section): Promise<
+    /**
+     * turns the ingredient into concrete ones (a choice among candidates) or names a problem; preview: no dice, no
+     * dialogs. context (5.3.0): what the plan resolved before this ingredient (requires, then costs, then results), so
+     * the candidates can depend on an earlier pick
+     */
+    resolve?(ing: Ingredient, actor: string, preview: boolean, section?: Section, context?: { requires: Ingredient[]; costs: Ingredient[]; results: Ingredient[] }): Promise<
       { ingredients: Ingredient[] } | { candidates: Ingredient[] } | { problem: string }
     >;
     /** requirements and costs: is it there? one line per ingredient, in their order; actor: uuid */
@@ -157,6 +161,12 @@ declare namespace BeaversCrafting {
     apply?(entries: Entry[], crafting: Crafting): Promise<any[]>;
     /** undoes entries that were carried out, with their entry.undo (the crafting failed later) */
     revert?(entries: Entry[], crafting: Crafting): Promise<void>;
+    /**
+     * 5.3.0: the crafting window draws the candidates of an open choice of this kind (what resolve returned as
+     * candidates) with this HTML instead of the plain list; a click on an element with data-candidate="n" chooses
+     * candidate n. context.actor: uuid of the actor whose things are chosen; context.chosen: the candidate chosen before
+     */
+    view?(candidates: Ingredient[], context: { section: Section; actor: string; chosen?: number }): string | Promise<string>;
   }
 
   /** the one API of recipe code, crafting hooks and Foundry hooks */

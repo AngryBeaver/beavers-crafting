@@ -480,6 +480,29 @@ Hooks.once("beavers-crafting.ready", (api) => {
 ```
 - every function is optional (`resolve` as well: turn the ingredient into concrete ones, like an AnyOf does); they
   run on the client of the crafter. Types: `KindDefinition` in `types/beavers-crafting.d.ts`
+- a `resolve` that returns `{ candidates }` is a choice: the crafting window lists the candidates under the line
+  (5.3.0), the player picks one and the window shows what that choice gives; a result still to choose shows a
+  question mark. Without a pick in the window, the crafting asks when it starts
+- `resolve(ing, actorUuid, preview, section, context)`: `context` (5.3.0) holds what the plan resolved before this
+  ingredient, `{ requires, costs, results }` (sections in that order, slots in recipe order). So a cost can offer
+  only what fits the requirement picked above it; when that pick changes, the window asks for the cost again
+- a candidate's `data.have` is the count the plain list shows (have / need); without it its `qty`
+- `view(candidates, { section, actor, chosen })` (optional, 5.3.0) draws the candidates yourself: return HTML, every
+  element with `data-candidate="n"` chooses candidate `n` when clicked. Without `view` the window shows the plain
+  list (picture, name). Once a candidate is chosen in the window, `view` is called again with `chosen` set: what it
+  returns is that line (e.g. the item with its sockets, the chosen one marked, the others clickable to switch)
+
+```js
+api.registerKind({
+  id: "my-module.imbue",
+  async resolve(ing, actorUuid) {           // one candidate per free socket
+    return { candidates: [{ ...ing, name: "Longsword · socket 2", data: { item: "…", socket: 1 } }] };
+  },
+  view(candidates) {                        // optional: your own drawing of them
+    return candidates.map((c, i) => `<div data-candidate="${i}">${c.name}</div>`).join("");
+  },
+});
+```
 - the built-in kinds (`item`, `money`, `script`, `actor`, `anyOf`, `table`, `macro`) can not be replaced
 - a recipe with a kind nobody registered (its module is not active) is refused before anything is taken
 

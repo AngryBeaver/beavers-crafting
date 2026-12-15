@@ -4,7 +4,7 @@
  * Preview (crafting window): open choices stay open, nothing is rolled or asked.
  */
 import { copy, type Ingredient, type Recipe, type Section, type Slot } from "./model.js";
-import { getKind, hasKind } from "./kinds.js";
+import { getKind, hasKind, type ResolveContext } from "./kinds.js";
 import { contextForPlan, settle, type PlanState } from "./ctx.js";
 import type { Ports } from "./ports.js";
 
@@ -148,17 +148,55 @@ export async function resolveAdded(p: Plan, ports: Ports): Promise<void> {
   }
 }
 
+/**
+ * whose things an ingredient looks at: data.of = "target" (e.g. an item of the target, FEATURES 12), data.actor, or the
+ * crafter. An AnyOf of actors matches next to the crafter; of items in the crafter's inventory (results: in the world).
+ */
+function actorOf(p: Plan, ing: Ingredient): string | undefined {
+  return ing.data?.of === "target" ? p.target : ing.data?.actor ?? p.crafter;
+}
+
+/**
+ * the candidates of an open choice (Plan.open[].option), in the order the plan sees them: the index is the choice
+ * (Plan.choices[choiceKey(section, slot) + "/"]). Any kind that resolves to candidates, not only AnyOf (5.3.0).
+ */
+export async function candidatesOf(p: Plan, section: Section, ing: Ingredient, ports: Ports, slotId?: string): Promise<{ candidates: Ingredient[]; actor?: string }> {
+  const kind = hasKind(ing.kind) ? getKind(ing.kind) : undefined;
+  const actor = actorOf(p, ing);
+  if (!kind?.resolve || !actor) return { candidates: [], actor };
+  const result = await kind.resolve(ing, actor, ports, true, section, contextBefore(p, section, slotId ?? String(ing.data?.slot ?? "")));
+  if ("candidates" in result) return { candidates: result.candidates, actor };
+  if ("ingredients" in result) return { candidates: result.ingredients, actor };
+  return { candidates: [], actor };
+}
+
+/** what the plan resolved before a slot: the sections before it, and of its own section the slots before it */
+function contextBefore(p: Plan, section: Section, slotId: string): ResolveContext {
+  const at = SECTIONS.indexOf(section);
+  const slots = p.recipe[section].map((s) => s.id);
+  const before = slots.indexOf(slotId);
+  const of = (s: Section) => {
+    const i = SECTIONS.indexOf(s);
+    if (i < at) return copy(p[s]);
+    if (i > at) return [];
+    // its own section: what earlier slots gave (code adds have no slot of the recipe: not before)
+    return copy(p[s].filter((ing) => {
+      const n = slots.indexOf(String(ing.data?.slot ?? ""));
+      return n >= 0 && (before < 0 || n < before);
+    }));
+  };
+  return { requires: of("requires"), costs: of("costs"), results: of("results") };
+}
+
 async function resolve(p: Plan, section: Section, slot: Slot, ing: Ingredient, ports: Ports): Promise<Ingredient[] | "cancelled"> {
   const kind = hasKind(ing.kind) ? getKind(ing.kind) : undefined;
   if (!kind?.resolve) return [ing];
-  // an AnyOf of actors matches next to the crafter; of items in the crafter's inventory (results: in the world)
-  // whose things it looks at: data.of = "target" (e.g. an item of the target, FEATURES 12), data.actor, or the crafter
-  const actor = ing.data?.of === "target" ? p.target : ing.data?.actor ?? p.crafter;
+  const actor = actorOf(p, ing);
   if (!actor) {
     p.problems.push(ports.text ? ports.text("beaversCrafting.v5.noTarget", { name: ing.name }) : `no target for ${ing.name}`);
     return [];
   }
-  const result = await kind.resolve(ing, actor, ports, p.preview, section);
+  const result = await kind.resolve(ing, actor, ports, p.preview, section, contextBefore(p, section, slot.id));
   if ("problem" in result) {
     if (p.preview) {
       p.open.push({ section, slot, option: ing });

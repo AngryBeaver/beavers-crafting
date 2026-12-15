@@ -9,13 +9,17 @@ import { createDragDrop, renderTemplate } from "../helpers/Compat.js";
 import { RecipeKnowledge } from "../RecipeKnowledge.js";
 import { LearnRequests } from "../LearnRequests.js";
 import { copy, type Ingredient, type Recipe as RecipeV5, type Section } from "../core/model.js";
-import { choiceKey, type Plan } from "../core/plan.js";
+import { candidatesOf, choiceKey, type Plan } from "../core/plan.js";
+import { getKind, hasKind } from "../core/kinds.js";
 import type { Evaluation, EvaluationLine } from "../core/evaluate.js";
 import { foundryPorts } from "../foundry/ports.js";
 import { previewOf, recipeOfLegacy, SECTION_TYPE, statusOf, TYPE_SECTION } from "../foundry/catalog.js";
 import { craftChosen } from "../foundry/api.js";
 
 type SlotStatus = "success" | "error" | "unknown" | undefined;
+
+/** a result that waits for a choice shows this instead of its own picture (5.3.0, FEATURES #45 E) */
+const PLACEHOLDER_IMG = "icons/magic/symbols/question-stone-yellow.webp";
 
 interface SlotView {
     type: DataType,
@@ -30,6 +34,12 @@ interface SlotView {
     status: SlotStatus,
     missing: boolean,
     isAnyOf: boolean,
+    /** an open choice of any kind (an AnyOf, an imbuing): its candidates are listed inline (5.3.0) */
+    choosable?: boolean,
+    /** the kind draws its candidates itself (KindDefinition.view): its HTML */
+    customView?: string,
+    /** a line already chosen, drawn by its kind (KindDefinition.view with context.chosen): its HTML */
+    chosenView?: string,
     /** a Script requirement: no quantity, the reason when it is not met */
     isScript?: boolean,
     /** a Script needed more than once: show its quantity */
@@ -41,7 +51,7 @@ interface SlotView {
     crafted: boolean,
     /** the group was a choice or an AnyOf in the recipe and can be chosen again */
     changeable?: boolean,
-    /** AnyOf whose matching items are listed inline */
+    /** an open choice whose candidates are listed inline */
     expanded?: boolean,
     candidates?: CandidateView[],
 }
@@ -108,9 +118,13 @@ export class CraftingApp extends Application {
         /** the last preview */
         plan?: Plan,
         evaluation?: Evaluation,
-        /** matching candidates per open AnyOf, keyed "type|slot"; index = the index of the choice */
+        /** the candidates per open choice (an AnyOf or any kind that resolves to candidates), keyed "type|slot"; index = the index of the choice */
         anyOfCandidates: Map<string, Ingredient[]>,
-        /** key of the AnyOf slot whose candidates are shown inline */
+        /** the HTML of a kind that draws its candidates itself (KindDefinition.view), keyed like anyOfCandidates */
+        anyOfViews: Map<string, string>,
+        /** the HTML of lines already chosen that their kind draws (KindDefinition.view, context.chosen), keyed like anyOfCandidates */
+        chosenViews: Map<string, string>,
+        /** key of the open choice whose candidates are shown inline */
         anyOfOpen?: string,
         /** recipes crafted instantly: the check picked per step, the first one when not picked */
         checkPicks: Map<string, string>,
@@ -133,6 +147,8 @@ export class CraftingApp extends Application {
             filterItems: {},
             choices: {},
             anyOfCandidates: new Map(),
+            anyOfViews: new Map(),
+            chosenViews: new Map(),
             checkPicks: new Map(),
         };
         if (this.element.length > 0) {
@@ -254,6 +270,7 @@ export class CraftingApp extends Application {
         this.data.recipe = undefined;
         this.data.v5 = undefined;
         this.data.anyOfCandidates = new Map();
+        this.data.anyOfViews = new Map();
         this.data.anyOfOpen = undefined;
         const recipe = this.data.recipes.find(r => r.uuid === uuid);
         if (recipe) {
@@ -317,6 +334,10 @@ export class CraftingApp extends Application {
         }
         this.data.plan = plan;
         this.data.evaluation = evaluation;
+        await this._drawChosen(plan);
+        if (renderId !== this._sheetRenderId) {
+            return;
+        }
         const content = await renderTemplate('modules/beavers-crafting/templates/crafting-app-main.hbs',
             this._recipeView(this.data.v5, plan, evaluation));
         if (renderId !== this._sheetRenderId) {
@@ -325,6 +346,38 @@ export class CraftingApp extends Application {
         main.empty();
         main.append(content);
         this.activateRecipeSheetListener(main);
+    }
+
+    /**
+     * lines chosen in the window whose kind draws itself (KindDefinition.view): drawn with the chosen candidate, so a
+     * click on another one switches (e.g. another socket of the item)
+     */
+    async _drawChosen(plan: Plan) {
+        this.data.chosenViews = new Map();
+        const recipe = this.data.v5;
+        if (!recipe) return;
+        const ports = foundryPorts();
+        for (const section of ["requires", "costs", "results"] as Section[]) {
+            for (const s of recipe[section]) {
+                const key = choiceKey(section, s.id);
+                const index = this.data.choices[key + "/"];
+                const option = s.options[this.data.choices[key] ?? 0];
+                if (index === undefined || !option || option.kind === "anyOf") continue;
+                const kind = hasKind(option.kind) ? getKind(option.kind) : undefined;
+                if (!kind?.view || !plan[section].some(i => i.data?.slot === s.id)) continue;
+                try {
+                    const {candidates, actor} = await candidatesOf(plan, section, option, ports, s.id);
+                    if (!candidates[index]) continue;
+                    const html = await kind.view(candidates, {section, actor: actor ?? this.data.actor.uuid, chosen: index});
+                    if (typeof html !== "string" || !html) continue;
+                    const anyOfKey = CraftingApp._anyOfKey(SECTION_TYPE[section], s.id);
+                    this.data.anyOfCandidates.set(anyOfKey, candidates);
+                    this.data.chosenViews.set(anyOfKey, html);
+                } catch (e) {
+                    console.warn(`Beavers Crafting | the view of the ingredient kind "${option.kind}" failed`, e);
+                }
+            }
+        }
     }
 
     _recipeView(recipe: RecipeV5, plan: Plan, evaluation: Evaluation) {
@@ -337,7 +390,7 @@ export class CraftingApp extends Application {
         const lineOf = (section: Section, ing: Ingredient, openSlot?: string): EvaluationLine | undefined =>
             evaluation.lines.find(l => l.section === section && (openSlot ? l.slot === openSlot : !l.slot) && sameIng(l.ing, ing));
 
-        const slot = (ing: Ingredient, section: Section, group: string, key: string, line: EvaluationLine | undefined, clickable: boolean): SlotView => {
+        const slot = (ing: Ingredient, section: Section, group: string, key: string, line: EvaluationLine | undefined, clickable: boolean, choosable = false): SlotView => {
             const type = SECTION_TYPE[section];
             const component = ing.data?.component ?? {type: ing.kind === "anyOf" ? Settings.ANYOF_SUBTYPE : "Item", uuid: ing.ref};
             const isAnyOf = ing.kind === "anyOf";
@@ -347,7 +400,7 @@ export class CraftingApp extends Application {
             const isActor = ing.kind === "actor" || isActorAnyOf;
             const isScript = ing.kind === "script" || isActor;
             const anyOfKey = CraftingApp._anyOfKey(type, group);
-            const candidates = isAnyOf ? this.data.anyOfCandidates.get(anyOfKey) : undefined;
+            const candidates = choosable ? this.data.anyOfCandidates.get(anyOfKey) : undefined;
             let status: SlotStatus = undefined;
             let have: number | undefined = undefined;
             let reason: string | undefined = undefined;
@@ -356,7 +409,7 @@ export class CraftingApp extends Application {
                 if (isScript) reason = line?.reason;
                 else if (!isMoney && !isActorAnyOf) have = line?.have;
             }
-            const expanded = isAnyOf && this.data.anyOfOpen === anyOfKey;
+            const expanded = choosable && this.data.anyOfOpen === anyOfKey;
             const need = isActor ? Number(component.quantity ?? ing.qty) : ing.qty;
             return {
                 type, group, key,
@@ -369,11 +422,13 @@ export class CraftingApp extends Application {
                 status,
                 missing: status === "error",
                 isAnyOf,
+                choosable,
+                customView: expanded ? this.data.anyOfViews.get(anyOfKey) : undefined,
                 isScript,
                 isActor,
                 scriptQty: isScript && !isActor && ing.qty > 1,
                 reason,
-                clickable: clickable && !isAnyOf && !isScript && !isMoney,
+                clickable: clickable && !choosable && !isAnyOf && !isScript && !isMoney,
                 crafted: hasCraftedFlag && !!component.flags?.[Settings.NAMESPACE]?.isCrafted,
                 expanded,
                 candidates: expanded ? (candidates || [])
@@ -385,9 +440,10 @@ export class CraftingApp extends Application {
                         name: c.name,
                         img: c.img,
                         // world items (results) and tokens next to me have no meaningful quantity
-                        have: section === "results" || isActorAnyOf ? undefined : c.qty,
+                        // an AnyOf's candidate counts what there is; another kind may say it in data.have
+                        have: section === "results" || isActorAnyOf ? undefined : (c.data?.have ?? c.qty),
                         hasHave: section !== "results" && !isActorAnyOf,
-                        missing: section !== "results" && !isActorAnyOf && c.qty < ing.qty,
+                        missing: section !== "results" && !isActorAnyOf && (c.data?.have ?? c.qty) < ing.qty,
                     })) : undefined,
             };
         };
@@ -407,9 +463,11 @@ export class CraftingApp extends Application {
                     continue;
                 }
                 if (open?.option) {
-                    // an AnyOf whose candidate is not chosen yet
-                    const view = slot(open.option, section, s.id, "", lineOf(section, open.option, s.id), clickable);
+                    // a candidate still to choose: of an AnyOf, or of any kind that resolves to candidates (5.3.0)
+                    const view = slot(open.option, section, s.id, "", lineOf(section, open.option, s.id), clickable, true);
                     view.changeable = changeable;
+                    // a result that waits for the choice: a question mark until it is chosen
+                    if (section === "results") view.img = PLACEHOLDER_IMG;
                     out.push({group: s.id, isChoice: false, options: [view]});
                     continue;
                 }
@@ -420,6 +478,8 @@ export class CraftingApp extends Application {
                     view.changeable = changeable;
                     return view;
                 });
+                // chosen in the window and drawn by its kind: the line shows that drawing (e.g. the item and its sockets)
+                options[0].chosenView = this.data.chosenViews.get(CraftingApp._anyOfKey(SECTION_TYPE[section], s.id));
                 out.push({group: s.id, isChoice: false, options});
             }
             // added by code "chosen"
@@ -462,11 +522,12 @@ export class CraftingApp extends Application {
             if (group.isChoice) {
                 pending.push(group.options.map(o => o.name).join(" / "));
             } else {
-                group.options.filter(o => o.isAnyOf).forEach(o => pending.push(o.name));
+                group.options.filter(o => o.choosable).forEach(o => pending.push(o.name));
             }
         }
 
-        const checks = recipe.checks;
+        // the checks the crafting rolls: code "chosen" may have changed them (FEATURES #44)
+        const checks = plan.recipe.checks;
         const maxHits = (checks?.steps ?? []).reduce((sum, step) => sum + (Number(step.hits) || 0), 0);
         // crafted instantly: the checks are rolled at once, so an alternative is picked here, not in a dialog
         const pickChecks = this.data.recipe?.effectiveTimeToCraft === "instantly";
@@ -683,6 +744,18 @@ export class CraftingApp extends Application {
             void this._toggleAnyOf(type, group);
         });
 
+        // a kind that draws its candidates itself: any element with data-candidate="n" chooses candidate n
+        html.find(".bc-kind-view [data-candidate]").on("click", e => {
+            e.stopPropagation();
+            const [type, group] = ($(e.currentTarget).closest(".bc-kind-view").data("anyof") + "").split("|");
+            const index = Number(e.currentTarget.dataset.candidate);
+            if (!this.data.anyOfCandidates.get(CraftingApp._anyOfKey(type as DataType, group))?.[index]) {
+                return;
+            }
+            this._pickCandidate(type as DataType, group, index);
+            void this.renderRecipeSheet();
+        });
+
         html.find(".pickAnyOf").on("click", e => {
             const [type, group] = ($(e.currentTarget).data("anyof") + "").split("|");
             const index = Number($(e.currentTarget).data("index"));
@@ -750,7 +823,7 @@ export class CraftingApp extends Application {
         return type + "|" + slot;
     }
 
-    /** the AnyOf of a slot that waits for its candidate (last preview) */
+    /** the ingredient of a slot that waits for its candidate: an AnyOf or any kind that resolves (last preview) */
     _openAnyOf(type: DataType, slot: string): Ingredient | undefined {
         const section = TYPE_SECTION[type];
         return this.data.plan?.open.find(o => o.section === section && o.slot.id === slot)?.option;
@@ -766,16 +839,53 @@ export class CraftingApp extends Application {
                 return;
             }
             // scanned only when the user opens it, in the order the engine sees them (the index is the choice)
-            const candidates = await foundryPorts().matcher.candidates(option, this.data.actor.uuid, TYPE_SECTION[type]);
+            const section = TYPE_SECTION[type];
+            const plan = this.data.plan!;
+            // an AnyOf lists the matching items with how many there are; another kind lists what its resolve offers
+            const {candidates, actor} = option.kind === "anyOf"
+                ? {candidates: await foundryPorts().matcher.candidates(option, this.data.actor.uuid, section), actor: this.data.actor.uuid}
+                : await candidatesOf(plan, section, option, foundryPorts());
             this.data.anyOfCandidates.set(anyOfKey, candidates);
+            this.data.anyOfViews.delete(anyOfKey);
+            const kind = hasKind(option.kind) ? getKind(option.kind) : undefined;
+            if (kind?.view && candidates.length > 0) {
+                try {
+                    const chosen = this.data.choices[choiceKey(section, slot) + "/"];
+                    const html = await kind.view(candidates, {section, actor: actor ?? this.data.actor.uuid, chosen});
+                    if (typeof html === "string" && html) this.data.anyOfViews.set(anyOfKey, html);
+                } catch (e) {
+                    console.warn(`Beavers Crafting | the view of the ingredient kind "${option.kind}" failed, the plain list is shown`, e);
+                }
+            }
             this.data.anyOfOpen = anyOfKey;
         }
         await this.renderRecipeSheet();
     }
 
     _pickCandidate(type: DataType, slot: string, index: number) {
-        this.data.choices[choiceKey(TYPE_SECTION[type], slot) + "/"] = index;
+        const key = choiceKey(TYPE_SECTION[type], slot) + "/";
+        if (this.data.choices[key] !== index) this._clearLater(TYPE_SECTION[type], slot);
+        this.data.choices[key] = index;
         this.data.anyOfOpen = undefined;
+    }
+
+    /**
+     * a pick changed: the picks after it of kinds that resolve (not AnyOf) may depend on it (the essences that fit the
+     * socket picked above), so they are made again
+     */
+    _clearLater(section: Section, slotId: string) {
+        const recipe = this.data.v5;
+        if (!recipe) return;
+        const order: Section[] = ["requires", "costs", "results"];
+        let after = false;
+        for (const sec of order) {
+            for (const s of recipe[sec]) {
+                if (after && s.options.some(o => o.kind !== "anyOf" && hasKind(o.kind) && !!getKind(o.kind).resolve)) {
+                    delete this.data.choices[choiceKey(sec, s.id) + "/"];
+                }
+                if (sec === section && s.id === slotId) after = true;
+            }
+        }
     }
 
     /** the picked alternative of a check step: the one clicked, otherwise the first */
@@ -798,6 +908,7 @@ export class CraftingApp extends Application {
     /** bring back the options of a slot as the recipe defines them */
     _resetGroup(type: DataType, slot: string) {
         const key = choiceKey(TYPE_SECTION[type], slot);
+        this._clearLater(TYPE_SECTION[type], slot);
         delete this.data.choices[key];
         delete this.data.choices[key + "/"];
         this.data.anyOfOpen = undefined;

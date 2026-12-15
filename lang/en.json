@@ -238,6 +238,7 @@
       "missing": "Missing",
       "notEnough": "{actor} can't craft \"{recipe}\", missing: {items}",
       "anyOfHint": "Click or drop an item to choose",
+      "chooseHint": "Click to choose",
       "summary": {
         "itemOne": "{count} item",
         "itemMany": "{count} items",

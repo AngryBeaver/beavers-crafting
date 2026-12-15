@@ -200,6 +200,7 @@
       "missing": "Manquant",
       "notEnough": "{actor} ne peut pas fabriquer « {recipe} », manquant : {items}",
       "anyOfHint": "Cliquez ou déposez un objet pour choisir",
+      "chooseHint": "Cliquez pour choisir",
       "summary": {
         "producesOne": "produit {count} objet",
         "producesMany": "produit {count} objets",

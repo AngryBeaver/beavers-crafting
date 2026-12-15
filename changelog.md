@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.3.0
+Not released yet.
+- needs Beaver's System Interface 2.7.0 (was 2.6.0); no longer recommends bsa-a5e, bsa-pf1, bsa-swade and bsa-wfrp4e:
+  Beaver's System Interface 2.7.0 has them built in (the old modules can be uninstalled)
+- The crafting window shows the checks the crafting rolls: when recipe code or a crafting hook changes the checks
+  (`ctx.checks` in `chosen`), the window shows the changed ones, not the recipe's (FEATURES 44)
+- Any choice is made in the window: an ingredient of another module's kind that offers candidates (e.g. which item
+  and socket to imbue) opens its list under the line like an AnyOf; the pick shows at once what it gives. Before,
+  these were asked in a popup at the start
+- A result still to choose shows a question mark until it is chosen
+### For modules
+- `registerKind`: the new optional `view(candidates, { section, actor, chosen })` draws the candidates of a choice
+  yourself (HTML; `data-candidate="n"` picks candidate n), and the line once chosen. Without it the plain list
+  ([macros.md](macros.md#own-ingredient-kinds))
+- `resolve` gets a fifth argument, `context`: what was resolved before this ingredient (`{ requires, costs, results }`),
+  so its candidates can depend on an earlier pick. A changed pick asks the later picks of such kinds again
+- a candidate's `data.have` is the count the window's list shows
+
 ## 5.2.1
 - Recipe code and the hook `check` get the margin of a roll as `info.result.margin` (how far above or below what it
   needed; Beaver's System Interface 2.7). It is kept in the crafting's check log and survives the hook `checkResult`.

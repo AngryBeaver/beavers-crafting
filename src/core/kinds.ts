@@ -23,16 +23,44 @@ export type Resolved =
   /** can not be resolved */
   | { problem: string };
 
+/**
+ * what was resolved before an ingredient (5.3.0, FEATURES #45): the requirements, costs and results the plan has
+ * already resolved when it comes to this one (sections in order requires, costs, results; slots in recipe order).
+ * A kind can offer candidates that depend on an earlier pick (the essences that fit the socket picked above).
+ */
+export interface ResolveContext {
+  requires: Ingredient[];
+  costs: Ingredient[];
+  results: Ingredient[];
+}
+
+/** what the crafting window tells a kind that draws the candidates of a choice (FEATURES #45) */
+export interface ViewContext {
+  section: Section;
+  /** uuid of the actor whose things are chosen (the crafter, or the target) */
+  actor: string;
+  /**
+   * the index of the candidate chosen: set when the window draws a line already chosen (the view may draw it with the
+   * other candidates to switch to), undefined while the choice is open
+   */
+  chosen?: number;
+}
+
 export interface Kind {
   id: string;
   /** the ingredient is concrete only after resolving (AnyOf, table); preview: no dice, no dialogs */
-  resolve?(ing: Ingredient, actor: string, ports: Ports, preview: boolean, section?: Section): Promise<Resolved>;
+  resolve?(ing: Ingredient, actor: string, ports: Ports, preview: boolean, section?: Section, context?: ResolveContext): Promise<Resolved>;
   /** all ingredients of this kind for one actor and section, summed per ref; one line per ingredient */
   evaluate?(ings: Ingredient[], actor: string, ports: Ports, crafting?: Crafting): Promise<EvalLine[]>;
   /** carries out the entries (same actor, same op); returns one undo per entry */
   apply?(entries: Entry[], ports: Ports, crafting: Crafting): Promise<any[]>;
   /** reverts done entries (same actor, same op) */
   revert?(entries: Entry[], ports: Ports, crafting: Crafting): Promise<void>;
+  /**
+   * the crafting window (5.3.0, FEATURES #45): HTML for the candidates of an open choice of this kind, instead of the
+   * plain list; a click on an element with data-candidate="n" chooses candidate n
+   */
+  view?(candidates: Ingredient[], context: ViewContext): string | Promise<string>;
 }
 
 const registry = new Map<string, Kind>();
@@ -52,10 +80,11 @@ export function registerKind(kind: Kind) {
  */
 export interface PublicKind {
   id: string;
-  resolve?(ing: Ingredient, actor: string, preview: boolean, section?: Section): Promise<Resolved>;
+  resolve?(ing: Ingredient, actor: string, preview: boolean, section?: Section, context?: ResolveContext): Promise<Resolved>;
   evaluate?(ings: Ingredient[], actor: string, crafting?: Crafting): Promise<{ ok: boolean | "soft"; have?: number; reason?: string }[]>;
   apply?(entries: Entry[], crafting: Crafting): Promise<any[]>;
   revert?(entries: Entry[], crafting: Crafting): Promise<void>;
+  view?(candidates: Ingredient[], context: ViewContext): string | Promise<string>;
 }
 
 /** a kind of another module: checked and adapted to the core's Kind */
@@ -63,10 +92,10 @@ export function registerPublicKind(kind: PublicKind) {
   if (!kind || typeof kind.id !== "string" || !/^[\w.-]+$/.test(kind.id)) {
     throw new Error("Beavers Crafting | registerKind: the kind needs an id (letters, digits, - _ .)");
   }
-  const { id, resolve, evaluate, apply, revert } = kind;
+  const { id, resolve, evaluate, apply, revert, view } = kind;
   registerKind({
     id,
-    resolve: resolve && ((ing, actor, ports, preview, section) => resolve.call(kind, ing, actor, preview, section)),
+    resolve: resolve && ((ing, actor, ports, preview, section, context) => resolve.call(kind, ing, actor, preview, section, context)),
     evaluate: evaluate && (async (ings, actor, ports, crafting) => {
       const lines = await evaluate.call(kind, ings, actor, crafting);
       return ings.map((ing, i) => ({ ing, ok: lines?.[i]?.ok ?? false, have: lines?.[i]?.have, reason: lines?.[i]?.reason }));
@@ -76,6 +105,7 @@ export function registerPublicKind(kind: PublicKind) {
       return entries.map((e, i) => undos?.[i]);
     }),
     revert: revert && ((entries, ports, crafting) => revert.call(kind, entries, crafting)),
+    view: view && ((candidates, context) => view.call(kind, candidates, context)),
   });
 }
 

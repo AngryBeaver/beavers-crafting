@@ -18,7 +18,7 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-Last tested on 2026-12-12 in 16 systems, see [Compatibility](#compatibility).
+Last tested on 2026-12-15 in 16 systems, see [Compatibility](#compatibility).
 
 **Ready-made content:** [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e) as a module of their own,
 a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box (dnd5e), and
@@ -536,14 +536,14 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-12, beavers-crafting 5.2.1, Beaver's System Interface 2.7.0): create recipes of every check
+**Tested in** (2026-12-15, beavers-crafting 5.3.0, Beaver's System Interface 2.7.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
 |---|---|---|---|
 | Level Up: Advanced 5th Edition (a5e) | 1.5.5 | 14.371 | built in |
 | Call of Cthulhu 7th Edition (CoC7) | 9.2 | 14.371 | built in |
-| Cyberpunk RED (cyberpunk-red-core) | 0.93.0 | 13.351 | built in |
+| Cyberpunk RED (cyberpunk-red-core) | 0.93.1 | 13.351 | built in |
 | 3.5e SRD (D35E) | 3.1.0 | 14.371 | bsa-D35E 1.1.0 |
 | Daggerheart (daggerheart) | 2.13.6 | 14.371 | built in |
 | DnD 4th Edition (dnd4e) | 0.9.3 | 14.371 | bsa-dnd4e 1.3.0 |

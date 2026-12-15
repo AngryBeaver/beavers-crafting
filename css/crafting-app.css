@@ -1203,6 +1203,21 @@
     overflow-y: auto;
 }
 
+.beavers-crafting.crafting-app .bc-kind-view {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.beavers-crafting.crafting-app .bc-kind-view [data-candidate] {
+    cursor: pointer;
+}
+
+.beavers-crafting.crafting-app .bc-chosen-view .bc-kind-view {
+    flex: 1;
+    min-width: 0;
+    max-height: none;
+}
+
 .beavers-crafting.crafting-app .bc-none {
     padding: 4px 6px;
     font-size: 13px;
