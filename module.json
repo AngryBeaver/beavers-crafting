@@ -131,6 +131,12 @@
         "reason": "Search and harvest dead creatures: coins, gems, meat, hides, venom and the trophies of 111 monsters (dnd5e)"
       },
       {
+        "id": "beavers-imbued-gear",
+        "type": "module",
+        "manifest": "https://github.com/AngryBeaver/beavers-imbued-gear/releases/latest/download/module.json",
+        "reason": "Sockets and essences: magic items that grow with you; imbue, meld and upgrade as recipes (dnd5e)"
+      },
+      {
         "id": "beavers-potions",
         "type": "module",
         "manifest": "https://github.com/AngryBeaver/beavers-potions/releases/latest/download/module.json",

@@ -1,11 +1,17 @@
 # Changelog
 
+## 5.3.2
+- recommends Beaver's Imbued Gear (sockets and essences for dnd5e); README: a section on it under Ready-made content
+- the crafting window: a check picked there is the one rolled also when the recipe code sets the checks (`ctx.checks` in
+  `chosen`, e.g. Imbued Gear's "Jeweler's Tools or Arcana"); before, a dialog asked again
+- a result added by code can carry flags (`ctx.results.add({ …, data: { flags } })`): the created item gets them
+- hook `beavers-crafting.chatCardResult` (result, row, crafting): a module can add to a result's row of the chat card
+  (`row.extra`, HTML), e.g. Imbued Gear the sockets of looted gear
+
 ## 5.3.1
-Not released yet.
 - the crafting window: money that recipe code adds (`ctx.costs.money`) shows the coins of its currency; before, a broken picture and the bare currency key ("gp")
 
 ## 5.3.0
-Not released yet.
 - needs Beaver's System Interface 2.7.0 (was 2.6.0); no longer recommends bsa-a5e, bsa-pf1, bsa-swade and bsa-wfrp4e:
   Beaver's System Interface 2.7.0 has them built in (the old modules can be uninstalled)
 - The crafting window shows the checks the crafting rolls: when recipe code or a crafting hook changes the checks

@@ -133,6 +133,7 @@ crafting) and `actor` (who crafts).
 | `ctx.requires`, `ctx.costs`, `ctx.results` | lists: `list()`, `find(nameOrTest)`, `add({name, ref, qty, kind})`, `remove(…)`, `money(currency, qty)` |
 | `ctx.costs.keepOnFail(…)` | this cost is used up even when the crafting fails |
 | `ctx.results.giveOnFail(…)` | this result is given even when the crafting fails |
+| `ctx.results.add({ …, data: { flags } })` | a result with flags of its own: the created item gets them (5.3.2), e.g. who made it or a loot level |
 | `ctx.checks` | the checks (`steps[].options[]` with `type` and `data`), change them before the start |
 | `ctx.data` | stored with the crafting: what your code decided (the code itself always comes from the recipe item) |
 | `ctx.note(text)` | a line for the chat card |
@@ -288,6 +289,7 @@ Foundry does not wait for async listeners: pass what the crafting has to wait fo
 | `beavers-crafting.checkResult` | `context` | the same moment, with `reroll()` and `waitFor` |
 | `beavers-crafting.finish` | `ctx, success` | at the end, before the results are given |
 | `beavers-crafting.processed` | `data` (`data.ctx`, `data.crafting`) | the crafting has ended |
+| `beavers-crafting.chatCardResult` | `result, row, crafting` | the chat card is built: each result (`result.data.flags`); set `row.extra` (HTML, escape it yourself) to show more in its row |
 | `beavers-crafting.preLearn` | `actor, item` | before an actor learns a recipe; return `false` to refuse |
 | `beavers-crafting.forget` | `actor, item` | after a recipe was removed from an actor |
 | `beavers-crafting.ready` | `api` (`game["beavers-crafting"]`) | once, when Beaver's Crafting is ready (not in the setting) |

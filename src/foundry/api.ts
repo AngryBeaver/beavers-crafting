@@ -71,9 +71,9 @@ export async function craftRecipe(actorUuid: string, legacy: any, options: Craft
  * crafts a 5.0 recipe with the choices made in the crafting window (Plan.choices); legacy: the Recipe of the window,
  * for the blueprint check. The crafting window calls it directly.
  */
-export async function craftChosen(actorUuid: string, recipe: Recipe, recipeUuid: string | undefined, choices: Record<string, number>, legacy?: any) {
+export async function craftChosen(actorUuid: string, recipe: Recipe, recipeUuid: string | undefined, choices: Record<string, number>, legacy?: any, checkPicks?: Record<number, number>) {
   if (!(await mayCraft(actorUuid, legacy))) return { refused: { reasons: [] } };
-  return run(actorUuid, recipe, recipeUuid, { choices });
+  return run(actorUuid, recipe, recipeUuid, { choices, checkPicks });
 }
 
 const NS = 'game["beavers-crafting"]';

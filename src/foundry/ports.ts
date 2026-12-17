@@ -30,6 +30,8 @@ export function componentOf(ing: Pick<Ingredient, "kind" | "ref" | "qty" | "name
   const component = beaversSystemInterface.componentCreate(
     stored ? { ...stored, quantity } : { type: "Item", uuid: ing.ref, id: ing.ref.split(".").pop(), name: ing.name, img: ing.img, quantity },
   );
+  // a result with flags of its own (ctx.results.add({ …, data: { flags } })): the created item gets them (5.3.2)
+  if (ing.data?.flags) (component as any).flags = foundry.utils.mergeObject((component as any).flags ?? {}, ing.data.flags, { inplace: false });
   return component;
 }
 

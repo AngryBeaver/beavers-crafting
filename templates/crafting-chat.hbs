@@ -28,7 +28,7 @@
             {{#each card.produced}}
                 <div class="bcc-prod {{#if lost}}lost{{/if}}" data-type="output" data-id="{{uuid}}">
                     <img src="{{img}}" alt="">
-                    <span class="n">{{name}}</span>
+                    <span class="n">{{name}}{{#if extra}} {{{extra}}}{{/if}}</span>
                     <span class="q">×{{quantity}}</span>
                 </div>
             {{/each}}

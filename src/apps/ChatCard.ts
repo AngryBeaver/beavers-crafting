@@ -11,7 +11,8 @@ interface ChatCardView {
     sub: string;
     pips?: Pip[];
     reason: string;
-    produced: { uuid: string, name: string, img: string, quantity: number, lost: boolean }[];
+    /** extra: HTML a module adds to the row (hook "beavers-crafting.chatCardResult") */
+    produced: { uuid: string, name: string, img: string, quantity: number, lost: boolean, extra?: string }[];
     used: ChipView[];
     tools: ChipView[];
 }

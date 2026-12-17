@@ -130,6 +130,8 @@ export class CraftingApp extends Application {
         checkPicks: Map<string, string>,
         /** the recipe the picked checks belong to */
         checkPicksRecipe?: string,
+        /** how many check steps the window shows (the checks code "chosen" set) */
+        checkStepCount?: number,
         /** started from a token (token context): this recipe, with the token filled into these AnyOf lines */
         preset?: { recipe: string, token, anyOfs: { slot: string, index: number }[], applied?: boolean },
     };
@@ -544,6 +546,7 @@ export class CraftingApp extends Application {
                 alts: step.options.map((test, i) => ({checkKey: String(i), test, picked: String(i) === picked})),
             };
         });
+        this.data.checkStepCount = checkSteps.length;
         const tests = checks?.steps.length ? {fails: checks.fails, failsInARow: checks.failsInARow} : undefined;
 
         // header: kind + "Folder › Sub", then summary tags
@@ -717,7 +720,7 @@ export class CraftingApp extends Application {
             }
             // the engine plans it again with the choices made here and runs it
             craftChosen(this.data.actor.uuid, this._withPickedChecks(this.data.v5),
-                this.data.recipe.uuid, {...this.data.choices}, this.data.recipe)
+                this.data.recipe.uuid, {...this.data.choices}, this.data.recipe, this._checkPicksByIndex())
                 .then(() => this.close());
         });
 
@@ -904,6 +907,17 @@ export class CraftingApp extends Application {
             const picked = Number(this._checkPick(String(s), step.options.map((_, i) => String(i))));
             if (step.options.length > 1 && step.options[picked]) step.options = [step.options[picked]];
         });
+        return out;
+    }
+
+    /**
+     * crafted instantly: the picked check of each step the window shows (the checks code "chosen" set as well, FEATURES
+     * #44), so the crafting keeps only those after its code ran; the first one where nothing was clicked
+     */
+    _checkPicksByIndex(): Record<number, number> | undefined {
+        if (this.data.recipe?.effectiveTimeToCraft !== "instantly") return undefined;
+        const out: Record<number, number> = {};
+        for (let s = 0; s < (this.data.checkStepCount ?? 0); s++) out[s] = Number(this.data.checkPicks.get(String(s)) ?? 0) || 0;
         return out;
     }
 

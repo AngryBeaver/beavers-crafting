@@ -27,15 +27,19 @@ export function checksOf(c: Crafting) {
   return { maxHits, maxFails, hits, fails };
 }
 
+/** results: the ones that are (or will be) given to the crafter; on a failure only those given on failure */
+function givesOf(c: Crafting): Entry[] {
+  return c.ledger.filter((e) => e.op === "give" && e.actor === c.crafter
+    && (c.status !== "failed" || e.when === "finish" || e.when === "fail" || e.state === "done"));
+}
+
 /** the chat data of 4.x (types.ts ChatData) for a 5.0 crafting */
 export function chatDataOf(c: Crafting): ChatData {
   const ended = c.status !== "running";
   const statusOf = (e: Entry): ComponentStatus =>
     e.state === "done" ? (ended ? "success" : "locked") : "undefined";
   const takes = c.ledger.filter((e) => e.op === "take" && e.actor === c.crafter);
-  // results: the ones that are (or will be) given; on a failure only those given on failure
-  const gives = c.ledger.filter((e) => e.op === "give" && e.actor === c.crafter
-    && (c.status !== "failed" || e.when === "finish" || e.when === "fail" || e.state === "done"));
+  const gives = givesOf(c);
   const t = checksOf(c);
   const tests = {
     maxHits: c.recipe.checks ? t.maxHits : 1, maxFails: c.recipe.checks ? t.maxFails : 1, hits: t.hits, fails: t.fails,
@@ -59,9 +63,22 @@ export function chatDataOf(c: Crafting): ChatData {
 
 /** the chat card when a crafting has ended, as 4.x posted it */
 export async function sendChatCard(c: Crafting) {
-  let content = await renderTemplate(`modules/${Settings.NAMESPACE}/templates/crafting-chat.hbs`, {
-    card: chatCardView(chatDataOf(c), !!c.recipe.checks),
+  const card = chatCardView(chatDataOf(c), !!c.recipe.checks);
+  // a module can add to a result's row (HTML, its own to escape), e.g. the sockets of looted gear:
+  // Hooks.on("beavers-crafting.chatCardResult", (result, row, crafting) => { row.extra = "…"; })
+  const gives = givesOf(c);
+  card.produced.forEach((row, i) => {
+    const e = gives[i];
+    if (!e) return;
+    const extra = { extra: "" };
+    try {
+      Hooks.callAll(`${Settings.NAMESPACE}.chatCardResult`, { kind: e.kind, ref: e.ref, name: e.name, img: e.img, qty: e.qty, data: e.data }, extra, c);
+    } catch (err) {
+      console.error("Beavers Crafting | hook chatCardResult", err);
+    }
+    if (extra.extra) row.extra = extra.extra;
   });
+  let content = await renderTemplate(`modules/${Settings.NAMESPACE}/templates/crafting-chat.hbs`, { card });
   for (const note of c.notes ?? []) content += `<p>${(foundry.utils as any).escapeHTML(note)}</p>`;
   if (c.failure?.message && c.failure.reason !== "check") content += `<p class="bc-failure">${(foundry.utils as any).escapeHTML(c.failure.message)}</p>`;
   content = await enrichHTML(content);

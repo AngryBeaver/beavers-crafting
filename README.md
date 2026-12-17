@@ -17,12 +17,12 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-Last tested on 2026-12-15 in 16 systems, see [Compatibility](#compatibility).
+Last tested on 2026-12-17 in 16 systems (pf1 12.0 does not work yet), see [Compatibility](#compatibility).
 
 **Ready-made content:** [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e) as a module of their own,
 a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box (dnd5e), and
-[Artificer recipes](#artificer-recipes-dnd5e) and [looting and harvesting](#looting-and-harvesting-dnd5e) of dead
-creatures as modules of their own (dnd5e). See [Ready-made content](#ready-made-content).
+[Artificer recipes](#artificer-recipes-dnd5e), [looting and harvesting](#looting-and-harvesting-dnd5e) of dead
+creatures and [sockets and essences](#sockets-and-essences-dnd5e) as modules of their own (dnd5e). See [Ready-made content](#ready-made-content).
 
 ## Features
 ### Crafting
@@ -499,6 +499,15 @@ Searching and harvesting dead creatures is a module of its own:
 - Only what fits the creature is offered; each body can be searched once. The recipes use
   [Token context](#activation) and an [AnyOf of actors](#any-actor-next-to-you).
 
+### Sockets and Essences (dnd5e)
+Magic items that grow with your character are a module of their own:
+[Beaver's Imbued Gear](https://github.com/AngryBeaver/beavers-imbued-gear) (needs Beaver's Looting).
+- Weapons, armor and worn gear come with up to 6 sockets: faint, strong or mythic, rolled by the level of the loot.
+- 498 essences over 8 levels (+2d6 fire damage, +2 to hit, a fire ward, darkvision, Blur, an extra spell slot …).
+- Imbue, Unsocket, Meld, Fuse, Add Socket and Upgrade Socket are recipes: the item and the socket are picked in the
+  crafting window like an AnyOf, with a Jeweler's Tools, Alchemist's Supplies or Arcana check.
+- With Beaver's Looting, searched bodies drop gear with sockets and essences of what the creature stands out for.
+
 ### Lucky (dnd5e)
 If the actor has the Lucky feat, a failed crafting check can be retried once for a Luck Point: the player gets 15
 seconds to choose Retry or Cancel, then the result is kept. A retry that fails again cannot be retried. It is the
@@ -535,7 +544,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-15, beavers-crafting 5.3.0, Beaver's System Interface 2.7.0): create recipes of every check
+**Tested in** (2026-12-17, beavers-crafting 5.3.2, Beaver's System Interface 2.7.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
@@ -548,7 +557,7 @@ type, craft them from the crafting window, advance them on the actor sheet, resu
 | DnD 4th Edition (dnd4e) | 0.9.3 | 14.371 | bsa-dnd4e 1.3.0 |
 | Dungeons & Dragons Fifth Edition (dnd5e) | 6.1.2 | 14.371 | built in |
 | Fallout: The Roleplaying Game (fallout) | 11.17.1 | 14.371 | bsa-fallout 2.1.0 |
-| Pathfinder 1e (pf1) | 11.11 | 13.351 | built in |
+| Pathfinder 1e (pf1) | 11.11 | 13.351 | built in; **pf1 12.0 does not work yet**: it moved its skills, the adapter finds none |
 | Pathfinder Second Edition (pf2e) | 7.12.2 | 13.351 | built in |
 | Fabula Ultima (projectfu) | 5.0.1 | 14.371 | built in |
 | Starfinder First Edition (sfrpg) | 14.0.2 | 14.371 | bsa-sfrpg 1.2.0 |

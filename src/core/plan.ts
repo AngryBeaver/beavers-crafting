@@ -37,6 +37,20 @@ export interface PlanOptions {
   recipeUuid?: string;
   /** false: the code "chosen" is not run (the recipe list checks many recipes, as 4.x did without code) */
   runCode?: boolean;
+  /**
+   * the check picked per step in the crafting window (step index → option index): only that option stays, after the
+   * code "chosen" set the checks (an Imbue's "Jeweler's Tools or Arcana"), so no dialog asks again while it rolls
+   */
+  checkPicks?: Record<number, number>;
+}
+
+/** keeps only the picked option of each check step that has several (an index out of range keeps all) */
+function applyCheckPicks(p: Plan, picks: Record<number, number> | undefined) {
+  if (!picks || !p.recipe.checks) return;
+  p.recipe.checks.steps.forEach((step, s) => {
+    const picked = picks[s];
+    if (step.options.length > 1 && picked !== undefined && step.options[picked]) step.options = [step.options[picked]];
+  });
 }
 
 const SECTIONS: Section[] = ["requires", "costs", "results"];
@@ -104,6 +118,7 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
   } catch (e) {
     p.error = e;
   }
+  applyCheckPicks(p, options.checkPicks);
   return unknownKinds(p, ports);
 }
 
