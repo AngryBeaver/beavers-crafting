@@ -544,7 +544,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-19, beavers-crafting 5.3.3, Beaver's System Interface 2.7.1): create recipes of every check
+**Tested in** (2026-12-19, beavers-crafting 5.3.4, Beaver's System Interface 2.7.1): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
@@ -563,7 +563,7 @@ type, craft them from the crafting window, advance them on the actor sheet, resu
 | Starfinder First Edition (sfrpg) | 14.0.2 | 14.371 | bsa-sfrpg 1.2.0 |
 | Starfinder Second Edition (sf2e) | 1.7.2 | 14.371 | built in |
 | Savage Worlds Adventure Edition (swade) | 6.0.4 | 14.371 | built in |
-| Systems Without Number (swnr) | 2.3.3 | 14.371 | built in |
+| Systems Without Number (swnr) | 2.3.4 | 14.371 | built in |
 | Warhammer Fantasy Roleplay 4th / 5th Edition (wfrp4e) | 10.2.1 | 14.371 | built in |
 
 "built in": the adapter is part of Beaver's System Interface, no bsa module needed.

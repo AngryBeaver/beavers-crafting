@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.3.4
+- a recipe crafted through the API (`craft` with its uuid, e.g. Imbued Gear's socket actions) shows the name and image of
+  its item too: 5.3.3 fixed the crafting window, here the chat and the notifications kept the ones of the first save (#191)
+
 ## 5.3.3
 - a recipe shows the name and image of its item: before, the crafting window and the chat kept the ones of the first
   save, e.g. "Loot" of an item made with Foundry's Create Item and renamed later, or the original's name of a

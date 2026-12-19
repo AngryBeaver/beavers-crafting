@@ -142,7 +142,8 @@ function sameItem(component: any, deleted: any): boolean {
 /** the 5.0 recipe of a recipe item, whatever shape its flag has */
 export function recipeOfItem(item: any): Recipe {
   const flag = foundry.utils.deepClone(foundry.utils.getProperty(item, `flags.${NS}.recipe`) ?? {});
-  const source = isLegacyRecipe(flag) ? { ...flag, name: item.name, img: item.img } : { ...flag, name: flag.name || item.name, img: flag.img || item.img };
+  // the item's name and image win, in every shape: the stored copy keeps the old ones after a rename or a duplicate (#191)
+  const source = { ...flag, name: item.name || flag.name, img: item.img || flag.img };
   return getModels().RecipeModel.fromSource(source, { strict: false }).toObject();
 }
 
