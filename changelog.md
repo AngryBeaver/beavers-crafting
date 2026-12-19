@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.3.3
+- a recipe shows the name and image of its item: before, the crafting window and the chat kept the ones of the first
+  save, e.g. "Loot" of an item made with Foundry's Create Item and renamed later, or the original's name of a
+  duplicated recipe (#191)
+
 ## 5.3.2
 - recommends Beaver's Imbued Gear (sockets and essences for dnd5e); README: a section on it under Ready-made content
 - the crafting window: a check picked there is the one rolled also when the recipe code sets the checks (`ctx.checks` in

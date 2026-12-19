@@ -149,8 +149,9 @@ export function recipeOfItem(item: any): Recipe {
 /** a recipe in any shape (4.x data, 5.0 data) as 5.0 data */
 export function recipeOfData(data: any, name?: string, img?: string): Recipe {
   const source = foundry.utils.deepClone(data ?? {});
-  if (name !== undefined && !source.name) source.name = name;
-  if (img !== undefined && !source.img) source.img = img;
+  // the item's name and image win: the stored copy keeps the old ones after a rename or a duplicate (#191)
+  if (name) source.name = name;
+  if (img) source.img = img;
   return getModels().RecipeModel.fromSource(source, { strict: false }).toObject();
 }
 
