@@ -721,7 +721,12 @@ export class CraftingApp extends Application {
             // the engine plans it again with the choices made here and runs it
             craftChosen(this.data.actor.uuid, this._withPickedChecks(this.data.v5),
                 this.data.recipe.uuid, {...this.data.choices}, this.data.recipe, this._checkPicksByIndex())
-                .then(() => this.close());
+                .then(() => this.close())
+                // an error: shown, the window stays open with what was chosen
+                .catch(e => {
+                    console.error("Beavers Crafting | crafting failed:", e);
+                    ui.notifications?.error(`Beavers Crafting | ${e?.message ?? e}`);
+                });
         });
 
         html.find(".bc-pick").on("click", e => {

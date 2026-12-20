@@ -171,7 +171,8 @@ Hooks.once("beavers-system-interface.ready", async function(){
 
   Hooks.on(`renderApplicationV2`, async (app, html, data, options) => {
     CraftedItemSheet.bind(app, html, data);
-    if (app.actor) {
+    // only actor sheets: the sheet of an owned item or a token config has an actor too
+    if (app.actor && app.document instanceof Actor) {
       if (!Settings.isDisabledActor(app.actor)) {
         new ActorSheetTab(app, html, data);
       }

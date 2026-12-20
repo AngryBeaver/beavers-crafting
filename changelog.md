@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.3.5
+- the crafting tab is added to actor sheets only: before, the sheet of an item an actor owns (and other windows that
+  belong to an actor, e.g. a token's configuration) got it as well
+- a cost that can not be given back when a crafting fails (e.g. it was deleted meanwhile) no longer leaves the crafting
+  running forever: it ends as failed, the other costs are given back
+- the crafting window: an error while crafting is shown, the window stays open; before, nothing happened
+- README: the download count badge counts all releases; it counted only the newest 100, so it shrank with every release
+
 ## 5.3.4
 - a recipe crafted through the API (`craft` with its uuid, e.g. Imbued Gear's socket actions) shows the name and image of
   its item too: 5.3.3 fixed the crafting window, here the chat and the notifications kept the ones of the first save (#191)

@@ -10,6 +10,7 @@
  * | running  | hits reach the plan / no checks      | finish(true)       |
  * | running  | fails reach the plan                 | finish(false)      |
  * | finish   | code finish throws                   | failed (code)      |
+ * | finish(false) | a refund fails                  | failed (apply), the rest refunded |
  * | finish(true)  |                                 | succeeded          |
  * | finish(false) |                                 | failed (check)     |
  */
@@ -182,7 +183,9 @@ export class Machine {
         failure = { reason: reasonOf(e), message: message(e) };
       }
     }
-    await revertEntries(crafting, (entry) => entry.when === "start" && entry.refundOnFail, this.ports);
+    // a cost that can not be given back (e.g. it was deleted meanwhile): the crafting still ends, failed because of it
+    const refundError = await revertEntries(crafting, (entry) => entry.when === "start" && entry.refundOnFail, this.ports);
+    if (refundError !== undefined) failure = { reason: "apply", message: message(refundError) };
     try {
       await applyMoment(crafting, "fail", this.ports);
       await applyMoment(crafting, "finish", this.ports);

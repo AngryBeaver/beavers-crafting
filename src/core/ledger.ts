@@ -83,12 +83,22 @@ export async function applyMoment(crafting: Crafting, moment: Moment, ports: Por
   }
 }
 
-/** reverts the done entries that match, last first */
-export async function revertEntries(crafting: Crafting, test: (e: Entry) => boolean, ports: Ports): Promise<void> {
+/**
+ * reverts the done entries that match, last first. Never throws: a run that can not be reverted (e.g. the item is gone)
+ * stays done and the others are still reverted; the first error is returned, so the crafting can end as failed
+ */
+export async function revertEntries(crafting: Crafting, test: (e: Entry) => boolean, ports: Ports): Promise<unknown> {
   const done = crafting.ledger.filter((e) => e.state === "done" && test(e)).reverse();
+  let error: unknown = undefined;
   for (const batch of batches(done)) {
-    await getKind(batch[0].kind).revert?.(batch, ports, crafting);
-    batch.forEach((e) => (e.state = "reverted"));
-    await ports.store.save(crafting);
+    try {
+      await getKind(batch[0].kind).revert?.(batch, ports, crafting);
+      batch.forEach((e) => (e.state = "reverted"));
+      await ports.store.save(crafting);
+    } catch (e) {
+      console.error("Beavers Crafting | could not revert:", e);
+      error ??= e;
+    }
   }
+  return error;
 }

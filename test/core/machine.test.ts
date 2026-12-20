@@ -182,6 +182,13 @@ describe("what 4.x could not do", () => {
     const out = await craft(full((r) => (r.costs[0].options[0].keepOnFail = true)), { items: stock, gp: 20 });
     expect(out).toMatchObject({ items: { Coal: 2, Hammer: 1, Ore: 3 }, gp: 20, status: "failed" });
   });
+  it("a refund that fails: the crafting still ends failed (apply), the other costs are refunded", async () => {
+    world.outcomes = ["fail"];
+    world.failOn = { op: "untake", call: 1 };
+    const out = await craft(full(), { items: stock, gp: 20 });
+    expect(out).toMatchObject({ items: { Coal: 1, Hammer: 1, Ore: 3 }, gp: 20, status: "failed" });
+    expect(out.result.crafting?.failure?.reason).toBe("apply");
+  });
   it("a closed check choice is 'not now': nothing counted, still running", async () => {
     const r = full((r) => r.checks!.steps[0].options.push({ type: "SkillTest", data: { name: "skill" } }));
     world.picks = [undefined];

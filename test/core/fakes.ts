@@ -27,9 +27,9 @@ export class World {
   code: CodeHandlers = {};
   saves: Crafting[] = [];
   warnings: string[] = [];
-  /** make the n-th call of take / give / addMoney throw (counting from 1) */
-  failOn?: { op: "take" | "give" | "money"; call: number };
-  calls = { take: 0, give: 0, money: 0 };
+  /** make the n-th call of take / give / addMoney / untake throw (counting from 1) */
+  failOn?: { op: "take" | "give" | "money" | "untake"; call: number };
+  calls = { take: 0, give: 0, money: 0, untake: 0 };
   log: string[] = [];
 
   actor(uuid: string, data: Partial<FakeActor> = {}): FakeActor {
@@ -37,7 +37,7 @@ export class World {
     return this.actors[uuid];
   }
 
-  private maybeFail(op: "take" | "give" | "money") {
+  private maybeFail(op: "take" | "give" | "money" | "untake") {
     this.calls[op]++;
     if (this.failOn?.op === op && this.failOn.call === this.calls[op]) throw new Error(`fake ${op} failed`);
   }
@@ -70,6 +70,7 @@ export class World {
           return entries.map((e) => ({ name: e.name, qty: e.qty }));
         },
         async untake(actor, entries: Entry[]) {
+          world.maybeFail("untake");
           const a = world.actors[actor];
           for (const e of entries) {
             // without an undo (a crafting from 4.x): the item of the entry, as the Foundry port does
