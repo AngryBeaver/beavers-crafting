@@ -4,8 +4,12 @@
 name: Download count
 
 on:
-  release:
-    types: [published]
+  # a release made by the Release workflow (GITHUB_TOKEN) does not trigger "release: published": follow that workflow
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  push:
+    branches: [main]
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
