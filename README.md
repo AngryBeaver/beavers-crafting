@@ -17,7 +17,7 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-Last tested on 2026-12-19 in 16 systems, see [Compatibility](#compatibility).
+Last tested on 2026-12-20 in 16 systems, see [Compatibility](#compatibility).
 
 **Ready-made content:** [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e) as a module of their own,
 a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box (dnd5e), and
@@ -55,10 +55,8 @@ Right-click a token next to you and start a recipe on it, e.g. skin a dead wolf 
 ### Containers
 ![container.png](pictures/container.png)
 
-- Recipes can produce containers, including their contents.
-- dnd5e: the system's own container type is used.
-- Other systems: Beaver's Crafting brings its own container item (experimental).
-- Dropping a Beaver's Crafting container onto an actor copies its predefined contents to the actor and puts them into the new container.
+- Recipes can produce containers, including their contents: a book of recipes, a bag of supplies.
+- dnd5e: the system's own container type is used. Other systems: Beaver's Crafting brings its own [Container](#container).
 
 ### Your own rules
 Not every rule fits into items and checks. A few lines of code do the rest:
@@ -79,6 +77,7 @@ Everything about code is in [Code and API](macros.md).
 * [Recipes and blueprints](#recipes-and-blueprints-1)
 * [AnyOf](#anyof)
 * [Script](#script)
+* [Container](#container)
 * [Hooks](#hooks)
 * [Code and API](macros.md)
 * [Settings](#settings)
@@ -366,6 +365,22 @@ the item type "Script" and drop it into a recipe:
 Drop an actor on the script's sheet to test it. The functions, and the costs uses of a feature, XP and spell slot as
 examples: [Script items](macros.md#script-items).
 
+## Container
+A container holds items, e.g. a book of recipes or a bag of supplies, for systems without containers of their own
+(dnd5e has them). Create it with the item type "Container" and drop items onto its sheet to put them in.
+
+![container.png](pictures/container.png)
+
+- **Mode**: book or bag, two examples of a container; the picture follows, unless you gave it one of your own.
+- Its contents are shown in the container, not on the actor's sheet or in the items directory.
+- An item next to the container (on the same actor, or both in the world) is moved in; an item from somewhere else
+  (another actor, a compendium) is copied in. **Take out** (arrow) puts it back among the other items.
+- **As a result** of a recipe, the container arrives with a copy of its contents; each one crafted is a container of
+  its own. A crafting that fails after it was given takes back the container with its contents.
+- **Dropped onto an actor** (or imported from a compendium): the contents are copied with it.
+- **Deleted**: the setting *Container content handling* decides whether its contents are moved out, deleted with it,
+  or you are asked.
+
 ## Hooks
 A hook changes **every** crafting, not only one recipe: guild members pay 10% less, a lucky charm lets you roll a
 failed check again, an Artificer crafts faster. Add one as a macro in [Crafting hooks](#crafting-hooks) (the GM
@@ -544,7 +559,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-19, beavers-crafting 5.3.4, Beaver's System Interface 2.7.1): create recipes of every check
+**Tested in** (2026-12-20, beavers-crafting 5.4.0, Beaver's System Interface 2.7.1): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
@@ -563,7 +578,7 @@ type, craft them from the crafting window, advance them on the actor sheet, resu
 | Starfinder First Edition (sfrpg) | 14.0.2 | 14.371 | bsa-sfrpg 1.2.0 |
 | Starfinder Second Edition (sf2e) | 1.7.2 | 14.371 | built in |
 | Savage Worlds Adventure Edition (swade) | 6.0.4 | 14.371 | built in |
-| Systems Without Number (swnr) | 2.3.4 | 14.371 | built in |
+| Systems Without Number (swnr) | 2.4.0 | 14.371 | built in |
 | Warhammer Fantasy Roleplay 4th / 5th Edition (wfrp4e) | 10.2.1 | 14.371 | built in |
 
 "built in": the adapter is part of Beaver's System Interface, no bsa module needed.

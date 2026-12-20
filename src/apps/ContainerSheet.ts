@@ -1,11 +1,11 @@
-import {Container} from "../Container.js";
-import {getDataFrom} from "../helpers/Utility.js";
-import {Settings} from "../Settings.js";
-import {createDragDrop, renderTemplate} from "../helpers/Compat.js";
+import { Container } from "../Container.js";
+import { getDataFrom } from "../helpers/Utility.js";
+import { createDragDrop, renderTemplate } from "../helpers/Compat.js";
 
 /**
- * Content of the container sheet (ContainerItemSheet): mode, the contents and a drop area to add items.
- * The contents are other items, changing them does not touch the container: the sheet is re-rendered by hand.
+ * Content of the container sheet (ContainerItemSheet): the mode (saved by the sheet's form, like an AnyOf's "Matches"),
+ * the contents and a drop area to put items in. The contents are other items: changing them does not touch the
+ * container, so the sheet is drawn again by hand.
  */
 export class ContainerSheet {
     app;
@@ -23,7 +23,7 @@ export class ContainerSheet {
     }
 
     async renderBody(): Promise<string> {
-        return renderTemplate('modules/beavers-crafting/templates/container-sheet.hbs', {
+        return renderTemplate("modules/beavers-crafting/templates/container-sheet.hbs", {
             container: this.container,
             contents: await this.container.getContents(),
             editable: this.editable,
@@ -33,29 +33,22 @@ export class ContainerSheet {
     attach(content: HTMLElement) {
         const html = $(content);
         const render = () => this.app.render();
-        const contentItem = async (e) => fromUuid($(e.currentTarget).closest('.content-item').data("uuid")) as Promise<any>;
+        const row = (e) => $(e.currentTarget).closest(".content-item");
+        const contentItem = async (e) => fromUuid(row(e).data("uuid")) as Promise<any>;
 
-        html.find('select.container-mode').on("change", async (e) => {
-            const mode = (e.target as HTMLSelectElement).value;
-            const img = mode === 'recipes' ? 'icons/sundries/books/book-worn-brown.webp' : 'icons/containers/bags/sack-simple-leather-brown.webp';
-            await this.item.update({[`flags.${Settings.NAMESPACE}.container.mode`]: mode, img});
-        });
-
-        html.find('.item-edit').on("click", async (e) => {
+        html.find(".item-edit").on("click", async (e) => {
             (await contentItem(e))?.sheet.render(true);
         });
 
-        html.find('.item-delete').on("click", async (e) => {
-            const item = await contentItem(e);
-            if (item) {
-                await item.delete();
-                render();
-            }
+        if (!this.editable) return;
+
+        html.find(".item-delete").on("click", async (e) => {
+            await (await contentItem(e))?.delete();
+            render();
         });
 
-        html.find('.item-remove').on("click", async (e) => {
-            const id = $(e.currentTarget).closest('.content-item').data("id");
-            await this.container.removeContent({id});
+        html.find(".item-remove").on("click", async (e) => {
+            await this.container.removeContent(row(e).data("id"));
             render();
         });
 
@@ -70,16 +63,17 @@ export class ContainerSheet {
             await item.update(update);
             render();
         };
-        html.find('.quantity-plus').on("click", e => changeQuantity(e, 1));
-        html.find('.quantity-minus').on("click", e => changeQuantity(e, -1));
+        html.find(".quantity-plus").on("click", (e) => changeQuantity(e, 1));
+        html.find(".quantity-minus").on("click", (e) => changeQuantity(e, -1));
 
-        if (this.editable) {
-            createDragDrop({
-                dropSelector: '.drop-area',
-                permissions: {drop: () => true},
-                callbacks: {drop: this._onDrop.bind(this)},
-            }).bind(content);
-        }
+        const drop = html.find(".bc-drop");
+        drop.on("dragover", () => drop.addClass("over"));
+        drop.on("dragleave drop", () => drop.removeClass("over"));
+        createDragDrop({
+            dropSelector: ".bc-drop",
+            permissions: {drop: () => true},
+            callbacks: {drop: this._onDrop.bind(this)},
+        }).bind(content);
     }
 
     async _onDrop(e) {
@@ -87,11 +81,7 @@ export class ContainerSheet {
         if (data?.type !== "Item") return;
         const item: any = await fromUuid(data.uuid);
         if (!item) return;
-        if (item.id === this.item.id) {
-            ui.notifications?.warn("Beavers Crafting | Cannot add a container to itself.");
-            return;
-        }
-        await this.container.addContent(beaversSystemInterface.componentFromEntity(item));
+        await this.container.addContent(item);
         this.app.render();
     }
 }

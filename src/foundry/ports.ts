@@ -7,11 +7,10 @@ import type { ChoiceOption, Code, Ports } from "../core/ports.js";
 import { Settings } from "../Settings.js";
 import { Script } from "../Script.js";
 import { AnyOf } from "../AnyOf.js";
-import { Container } from "../Container.js";
-import { dnd5eCopyContent, getActorContentPool } from "../ContainerHandler.js";
+import { copyContents, getActorContentPool, isAnyContainer } from "../ContainerHandler.js";
 import { anyOfActorCandidates, checkNearbyActor, tokenCandidate } from "../NearbyActor.js";
 import { callCheckResultHook } from "../CheckResultHook.js";
-import { markReplaced } from "../helpers/Compat.js";
+import { markDeleted, markReplaced } from "../helpers/Compat.js";
 import { legacyHooks, legacyRecipe, recipeCode, withDocs } from "./code.js";
 import { contextFor } from "../core/ctx.js";
 
@@ -53,12 +52,43 @@ function crafted(component: Component, actor: any) {
   foundry.utils.setProperty(component, `flags.${NS}.crafted`, { byId: actor.id, byName: actor.name });
 }
 
-/** containers do not stack: a fresh name makes BSA create a new one */
-async function noContainerStacking(components: Component[]) {
+type ContainerMark = { key: string; source: any } | undefined;
+
+/**
+ * A container given by a crafting (5.4.0): it does not stack (a fresh name makes BSA create a new one) and it is
+ * marked (flags.beavers-crafting.contentsFrom) so its contents are copied here, as part of the crafting, not by the
+ * hook for dropped containers. Per component its source container, undefined when it is no container.
+ */
+async function markContainers(components: Component[]): Promise<ContainerMark[]> {
+  const marks: ContainerMark[] = [];
   for (const component of components) {
-    const item = await component.getEntity().catch(() => undefined);
-    if (item && Container.isContainer(item)) component.name = "container" + foundry.utils.randomID();
+    const source = await component.getEntity().catch(() => undefined);
+    if (!isAnyContainer(source)) {
+      marks.push(undefined);
+      continue;
+    }
+    const key = foundry.utils.randomID();
+    component.name = "container" + key;
+    foundry.utils.setProperty(component, `flags.${NS}.contentsFrom`, key);
+    marks.push({ key, source });
   }
+  return marks;
+}
+
+/** the containers created: their contents copied in, the mark removed; per component what to take back */
+async function fillContainers(marks: ContainerMark[], created: any[]) {
+  const result: ({ created: string; contents: string[] } | undefined)[] = [];
+  for (const mark of marks) {
+    const container = mark && created.find((c) => c.getFlag?.(NS, "contentsFrom") === mark.key);
+    if (!container) {
+      result.push(undefined);
+      continue;
+    }
+    const contents = await copyContents(container, mark.source);
+    await container.update(markDeleted({}, `flags.${NS}.contentsFrom`));
+    result.push({ created: container.id, contents });
+  }
+  return result;
 }
 
 export function foundryPorts(code: Code = recipeCode): Ports {
@@ -85,10 +115,10 @@ export function foundryPorts(code: Code = recipeCode): Ports {
           crafted(component, doc);
           return component;
         });
-        await noContainerStacking(components);
+        const marks = await markContainers(components);
         const change = await beaversSystemInterface.actorComponentListAdd(doc, components);
-        await dnd5eCopyContent(components, change);
-        return entries.map((e, i) => ({ component: { ...components[i] } }));
+        const containers = await fillContainers(marks, (change.create ?? []) as any[]);
+        return entries.map((e, i) => ({ component: { ...components[i] }, ...containers[i] }));
       },
       async untake(actor, entries: Entry[]) {
         const components = entries.map((e) => {
@@ -99,7 +129,16 @@ export function foundryPorts(code: Code = recipeCode): Ports {
         await beaversSystemInterface.actorComponentListAdd(actorOf(actor), components);
       },
       async ungive(actor, entries: Entry[]) {
-        const components = entries.map((e) => {
+        const doc = actorOf(actor);
+        // a given container (5.4.0): its contents first (no question about deleting a container with contents), then
+        // the container, by id: its name in the undo is the fresh one that kept it from stacking
+        const containers = entries.filter((e) => e.undo?.created);
+        const present = (ids: string[]) => ids.filter((id) => doc.items.has(id));
+        const contents = present(containers.flatMap((e) => e.undo.contents ?? []));
+        if (contents.length) await doc.deleteEmbeddedDocuments("Item", contents);
+        const created = present(containers.map((e) => e.undo.created));
+        if (created.length) await doc.deleteEmbeddedDocuments("Item", created);
+        const components = entries.filter((e) => !e.undo?.created).map((e) => {
           const component = beaversSystemInterface.componentCreate(e.undo?.component ?? componentOf(e));
           component.quantity = -e.qty;
           return component;

@@ -910,6 +910,45 @@ body.theme-dark .application.beavers-crafting:is(.recipe-item-sheet, .subtype-it
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    gap: 10px;
+}
+.beavers-crafting.brs .bc-mode {
+    flex: 0;
+    align-items: center;
+    gap: 8px;
+}
+.beavers-crafting.brs .bc-mode label {
+    flex: 0 0 auto;
+}
+.beavers-crafting.brs .container-sheet .brs-sec-h {
+    cursor: default;
+}
+.beavers-crafting.brs .container-sheet .brs-ent {
+    display: flex;
+    flex-direction: column;
+}
+.beavers-crafting.brs .container-sheet .brs-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto auto;
+}
+.beavers-crafting.brs .container-sheet .brs-row + .brs-row {
+    border-top: 1px solid var(--brs-line);
+}
+.beavers-crafting.brs .bc-qty,
+.beavers-crafting.brs .bc-acts {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+.beavers-crafting.brs .bc-qty .quantity {
+    min-width: 34px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.beavers-crafting.brs .bc-empty {
+    margin: 0;
+    padding: 6px 2px;
+    color: var(--brs-muted);
+    font-style: italic;
 }
 .beavers-crafting.subtype-item-sheet .anyOf .bottom {
     margin: 0;

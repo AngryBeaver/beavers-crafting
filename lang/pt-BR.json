@@ -428,7 +428,6 @@
       "delete": "Excluir Item",
       "edit": "Editar Item",
       "empty": "O contêiner está vazio",
-      "experimental": "Este recurso está em estado experimental.",
       "deleteDialog": {
         "title": "Excluir Contêiner",
         "content": "O contêiner '{name}' contém itens. O que deve acontecer com eles?",

@@ -428,7 +428,6 @@
       "delete": "Supprimer l’objet",
       "edit": "Modifier l’objet",
       "empty": "Le conteneur est vide",
-      "experimental": "Cette fonctionnalité est dans un état expérimental.",
       "deleteDialog": {
         "title": "Supprimer le conteneur",
         "content": "Le conteneur '{name}' contient des objets. Que doit-il se passer avec eux ?",

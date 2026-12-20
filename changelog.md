@@ -1,5 +1,26 @@
 # Changelog
 
+## 5.4.0
+### The container
+Beaver's Crafting's own container (for systems without containers of their own) is no longer experimental.
+- its sheet has the look of the recipe sheet, also in the dark theme: mode, the contents (picture, name, quantity with
+  − / +, take out, delete) and the drop area; no "experimental" note
+- the mode (book / bag) is saved like the other fields of the sheet; the picture follows the mode only while it is the
+  picture of a mode, a picture of your own stays
+- putting an item in: one next to the container (same actor, both in the world) is moved in, one from another actor or
+  a compendium is copied in; before, an item of another actor was not added at all, and one from a compendium was
+  changed in the compendium (or failed). An actor's item can not go into a container in the world (a message says so)
+- crafted, a container arrives with its contents as one result of the crafting: Beaver's container and the dnd5e
+  container. Before, the contents were copied by a separate step afterwards, which could miss them (a container
+  made in the world)
+- a crafting that fails after the container was given (e.g. a later result can not be given) takes back the container
+  with its contents; before, the contents stayed, hidden, until the daily cleanup let them out
+- dnd5e: a crafted container no longer stacks onto one the actor has, each comes with its own contents
+- a container dropped onto an actor copies its contents once, on the client that dropped it (before, every client that
+  was online did)
+- the daily cleanup (items whose container is gone) also covers NPCs and all other actors, not only player characters
+- README: a section [Container](README.md#container) with a new picture
+
 ## 5.3.5
 - the crafting tab is added to actor sheets only: before, the sheet of an item an actor owns (and other windows that
   belong to an actor, e.g. a token's configuration) got it as well

@@ -517,7 +517,10 @@
       "delete": "Delete Item",
       "edit": "Edit Item",
       "empty": "Container is empty",
-      "experimental": "This feature is in an experimental state.",
+      "contents": "Contents",
+      "drop": "Drop an item to put it in",
+      "notItself": "A container can not be put into itself.",
+      "notFromActor": "An item of an actor can not be put into a container in the world.",
       "deleteDialog": {
         "title": "Delete Container",
         "content": "The container '{name}' contains items. What should happen with them?",

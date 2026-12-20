@@ -1,7 +1,20 @@
 import { rerenderItemDirectory, Settings } from "./Settings.js";
-import { findSourceChildrenComponents } from "./ContainerHandler.js";
+import { contentsOf, findSourceChildrenComponents } from "./ContainerHandler.js";
 import { markDeleted } from "./helpers/Compat.js";
 
+const NS = Settings.NAMESPACE;
+const CONTAINER_ID = `flags.${NS}.containerId`;
+/** the picture of each mode: a container still showing one of them gets the other's when the mode changes */
+export const MODE_IMG = {
+  recipes: "icons/sundries/books/book-worn-brown.webp",
+  items: "icons/containers/bags/sack-simple-leather-brown.webp",
+};
+
+/**
+ * Beaver's Crafting's own container (systems without containers of their own): mode "recipes" (a book) or "items"
+ * (a bag). Its contents are items next to it with flags.beavers-crafting.containerId, hidden on the actor sheet and in
+ * the item directory.
+ */
 export class Container {
   item;
 
@@ -10,60 +23,67 @@ export class Container {
   }
 
   static isContainer(item) {
-    const subtype = foundry.utils.getProperty(item, `flags.${Settings.NAMESPACE}.subtype`);
-    return subtype === "container";
+    return foundry.utils.getProperty(item, `flags.${NS}.subtype`) === "container";
   }
 
-  get mode() {
-    return foundry.utils.getProperty(this.item, `flags.${Settings.NAMESPACE}.container.mode`) || "recipes";
+  get mode(): "recipes" | "items" {
+    return foundry.utils.getProperty(this.item, `flags.${NS}.container.mode`) || "recipes";
   }
 
-  set mode(value) {
-    this.item.update({ [`flags.${Settings.NAMESPACE}.container.mode`]: value });
+  async getContents(): Promise<Component[]> {
+    return findSourceChildrenComponents(this.item);
   }
 
-  async getContents() {
-     return findSourceChildrenComponents(this.item);
-  }
-
-  async addContent(componentData,property:string = `flags.${Settings.NAMESPACE}.containerId`) {
-    const component = beaversSystemInterface.componentCreate(componentData);
-    const content = await beaversSystemInterface.uuidToDocument(component.uuid);
-    if (content.actor === this.item.actor) {
-      await content.update({ [property]: this.item.id });
-    } else if (this.item.actor && !content.actor) {
-      const itemData = content.toObject();
-      foundry.utils.setProperty(itemData, property, this.item.id);
-      beaversSystemInterface.objectAttributeSet(itemData, beaversSystemInterface.itemQuantityAttribute, component.quantity);
-      await this.item.actor.createEmbeddedDocuments("Item", [itemData]);
-    } else if (!this.item.actor && content.actor) {
-      console.warn("Beavers Crafting | Cannot add an actor item to a world container.");
+  /**
+   * Puts an item into the container: an item next to it (same actor, both in the world) is moved in, any other
+   * (another actor, a compendium, the world for a container on an actor) is copied in.
+   */
+  async addContent(content: any) {
+    const container = this.item;
+    if (content.id === container.id) {
+      ui.notifications?.warn("Beavers Crafting | " + (game as Game).i18n.localize("beaversCrafting.container.notItself"));
+      return;
     }
-    if (!this.item.actor) {
-      rerenderItemDirectory();
+    const sameParent = !content.pack && !container.pack && (content.parent ?? null) === (container.parent ?? null);
+    if (sameParent) {
+      await content.update({ [CONTAINER_ID]: container.id });
+    } else if (!container.parent && content.parent) {
+      ui.notifications?.warn("Beavers Crafting | " + (game as Game).i18n.localize("beaversCrafting.container.notFromActor"));
+      return;
+    } else {
+      const data = content.toObject();
+      delete data._id;
+      foundry.utils.setProperty(data, CONTAINER_ID, container.id);
+      if (container.parent) await container.parent.createEmbeddedDocuments("Item", [data]);
+      else await (Item as any).createDocuments([data], { pack: container.pack ?? undefined });
     }
+    if (!container.parent) rerenderItemDirectory();
   }
 
-  async removeContent(componentData) {
-    const itemCollection = this.item.actor ? this.item.actor.items : (game as any).items;
-    const item = itemCollection.find(i => i.id === componentData.id && foundry.utils.getProperty(i, `flags.${Settings.NAMESPACE}.containerId`) === this.item.id);
-    if (item) {
-      await item.update(markDeleted({}, `flags.${Settings.NAMESPACE}.containerId`));
-    }
-    if (!this.item.actor) {
-      rerenderItemDirectory();
-    }
+  /** takes an item out: it is among the other items again */
+  async removeContent(id: string) {
+    const content = (await contentsOf(this.item)).find((i) => i.id === id);
+    if (content) await content.update(markDeleted({}, CONTAINER_ID));
+    if (!this.item.parent) rerenderItemDirectory();
   }
 
+  /** a container still showing the picture of its mode gets the picture of the new mode */
+  static preUpdateItem(item, change) {
+    if (!Container.isContainer(item)) return;
+    const mode = foundry.utils.getProperty(change, `flags.${NS}.container.mode`);
+    if (!mode || mode === new Container(item).mode || change.img) return;
+    if (Object.values(MODE_IMG).includes(item.img) && MODE_IMG[mode]) change.img = MODE_IMG[mode];
+  }
+
+  /** a container with contents is deleted: its contents are moved out or deleted too (setting, or asked) */
   static async preDeleteItem(item, options, userId) {
     if (userId !== (game as Game)?.user?.id) return true;
     if (!Container.isContainer(item)) return true;
 
-    const contents = await findSourceChildrenComponents(item);
+    const contents = await contentsOf(item);
     if (contents.length === 0) return true;
 
     let action = Settings.get(Settings.CONTAINER_CONTENT_HANDLING);
-
     if (action === "ask") {
       // @ts-ignore
       action = await foundry.applications.api.DialogV2.wait({
@@ -86,33 +106,16 @@ export class Container {
       });
     }
 
-    if (action === "move" || (Settings.get(Settings.CONTAINER_CONTENT_HANDLING) === "ask" && (action === null || action === undefined))) {
-      const itemCollection = item.actor ? item.actor.items : (game as any).items;
-      const updates = [];
-      for (const componentData of contents) {
-        const contentItem = itemCollection.get(componentData.id);
-        if (contentItem) {
-          // @ts-ignore
-          updates.push(markDeleted({ _id: contentItem.id }, `flags.${Settings.NAMESPACE}.containerId`));
-        }
-      }
-      if (updates.length > 0) {
-        if (item.actor) {
-          await item.actor.updateEmbeddedDocuments("Item", updates);
-        } else {
-          await Item.updateDocuments(updates);
-        }
-      }
-    } else if (action === "remove") {
-      const itemCollection = item.actor ? item.actor.items : (game as any).items;
-      const idsToRemove = contents.map(c => c.id).filter(id => itemCollection.has(id));
-      if (idsToRemove.length > 0) {
-        if (item.actor) {
-          await item.actor.deleteEmbeddedDocuments("Item", idsToRemove);
-        } else {
-          await Item.deleteDocuments(idsToRemove);
-        }
-      }
+    const actor = item.parent;
+    if (action === "remove") {
+      const ids = contents.map((c) => c.id);
+      if (actor) await actor.deleteEmbeddedDocuments("Item", ids);
+      else await (Item as any).deleteDocuments(ids, { pack: item.pack ?? undefined });
+    } else {
+      // "move", and a closed dialog: nothing is lost
+      const updates = contents.map((c) => markDeleted({ _id: c.id }, CONTAINER_ID));
+      if (actor) await actor.updateEmbeddedDocuments("Item", updates);
+      else await (Item as any).updateDocuments(updates, { pack: item.pack ?? undefined });
     }
     return true;
   }

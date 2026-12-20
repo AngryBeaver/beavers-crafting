@@ -13,7 +13,7 @@ import {CraftedItemSheet} from "./apps/CraftedItemSheet.js";
 import "./compatibility/tidy5e.js";
 import {initDnd5e, dnd5eCreateItemDialog} from "./compatibility/dnd5e.js";
 import { hookChatLog } from "./apps/ChatLog.js";
-import { attachContentsToCreatedContainer, runCleanup } from "./ContainerHandler.js";
+import { copyContents, runCleanup } from "./ContainerHandler.js";
 import { getTemplate, markDeleted } from "./helpers/Compat.js";
 import { RecipeKnowledge } from "./RecipeKnowledge.js";
 import { LearnRequests } from "./LearnRequests.js";
@@ -204,8 +204,10 @@ Hooks.once("beavers-system-interface.ready", async function(){
     }
     if (foundry.utils.getProperty(createData, `flags.${Settings.NAMESPACE}.subtype`) === "container") {
       const srcUuid = createData?.uuid || createData?._stats?.compendiumSource;
-      // Remember source uuid when dropping from packs/world so we can copy contents after creation
-      if (srcUuid) {
+      // the source of a dropped or imported container, to copy its contents once created (createItem below);
+      // a crafted one (contentsFrom) gets them from the crafting
+      const crafted = foundry.utils.getProperty(createData, `flags.${Settings.NAMESPACE}.contentsFrom`);
+      if (srcUuid && !crafted) {
         doc.updateSource({ ["flags.beavers-crafting._sourceUuid"]: srcUuid });
       }
       if (!foundry.utils.getProperty(doc, `flags.${Settings.NAMESPACE}.container`)) {
@@ -221,27 +223,23 @@ Hooks.once("beavers-system-interface.ready", async function(){
   // recipes, containers … are items of the system's loot type marked by flags.beavers-crafting.subtype:
   // an item type of their own does not work in every supported system.
 
-  // After a container is created, copy its predefined contents over and assign to the created container
-  Hooks.on("createItem", async (doc, options) => {
+  // a container dropped onto an actor (or imported): the contents of the one it was made from are copied in,
+  // by the client that created it
+  Hooks.on("createItem", async (doc, options, userId) => {
+    if (userId !== game.user.id || !Container.isContainer(doc)) return;
+    const srcUuid = doc.getFlag(Settings.NAMESPACE, "_sourceUuid");
+    if (!srcUuid) return;
     try {
-      const isBeaversContainer = foundry.utils.getProperty(doc, `flags.${Settings.NAMESPACE}.subtype`) === "container";
-      if (!isBeaversContainer) return;
-
-      const srcUuid = doc.getFlag("beavers-crafting", "_sourceUuid");
-      if (!srcUuid) return;
       const source = await fromUuid(srcUuid).catch(() => undefined);
-      if (!source) return;
-
-      // Build a component from the source container and attach contents to the newly created container on the actor
-      const sourceComp = beaversSystemInterface.componentFromEntity(source);
-      await attachContentsToCreatedContainer(doc, sourceComp);
-
-      // cleanup temp flag
-      try { await doc.update(markDeleted({}, "flags.beavers-crafting._sourceUuid")); } catch (_) {}
+      if (source && source.uuid !== doc.uuid) await copyContents(doc, source);
+      await doc.update(markDeleted({}, `flags.${Settings.NAMESPACE}._sourceUuid`));
     } catch (e) {
-      console.warn("Beavers Crafting | create Container post-copy content failure:", e);
+      console.warn("Beavers Crafting | could not copy the contents of a container:", e);
     }
   });
+
+  // the picture follows the mode of a container (book / bag) unless it was changed
+  Hooks.on("preUpdateItem", (item, change) => Container.preUpdateItem(item, change));
 
   Hooks.on("getDialogHeaderButtons", (dialog, buttons) => {
     hookForCatchingDialogTitle(dialog, buttons); //v1
