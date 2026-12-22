@@ -41,6 +41,12 @@ describe("recipeFromLegacy", () => {
     expect(recipe.checks).toEqual({ fails: 2, failsInARow: true, steps: [{ hits: 2, options: [{ type: "SkillTest", data: { skill: "arc", dc: 10 } }, { type: "IncrementStep", data: {} }] }] });
     expect(recipe).toMatchObject({ version: 5, name: "Sword", img: "sword.png", kind: "blueprint", folder: "Smith", time: "interaction", consumeOnFail: true, code: "{ start() {} }", activation: ["tokenContext"], legacy: { somethingElse: 1 } });
   });
+  it("the options of an activation (5.5.0): kept as they are, not in legacy", () => {
+    const r = recipeFromLegacy({ activation: ["tokenContext"], activationOptions: { tokenContext: { atOnce: true } } });
+    expect(r.activationOptions).toEqual({ tokenContext: { atOnce: true } });
+    expect(r.legacy?.activationOptions).toBeUndefined();
+    expect(recipeFromLegacy({}).activationOptions).toBeUndefined();
+  });
   it("an empty recipe", () => {
     const empty = recipeFromLegacy({});
     expect(empty).toMatchObject({ requires: [], costs: [], results: [], checks: undefined, consumeOnFail: false, kind: "recipe", time: undefined });

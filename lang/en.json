@@ -356,6 +356,11 @@
         "label": "Token context",
         "hint": "right-click a token next to you: listed when the token fits an actor in Required, in reach and with no wall in between",
         "noActor": "Needs an actor or an AnyOf of actors in Required, otherwise no token fits."
+      },
+      "atOnce": {
+        "label": "At once",
+        "short": "at once",
+        "hint": "Starts without the crafting window. When something is still to choose or missing, the crafting window opens as usual."
       }
     },
     "timeToCraft": {

@@ -50,6 +50,12 @@ export interface CheckPlan {
   failsInARow?: boolean;
 }
 
+/** how an activation starts the crafting (5.5.0) */
+export interface ActivationOptions {
+  /** without the crafting window, when nothing is left to choose */
+  atOnce?: boolean;
+}
+
 export interface Recipe {
   version: 5;
   name: string;
@@ -58,6 +64,8 @@ export interface Recipe {
   folder?: string;
   instruction?: string;
   activation: string[];
+  /** per activation, how it starts (5.5.0): tokenContext.atOnce starts without the crafting window */
+  activationOptions?: Record<string, ActivationOptions>;
   /** ids of modules that must be active: otherwise the recipe is not listed and can not be crafted */
   modules?: string[];
   /** undefined: the world setting */

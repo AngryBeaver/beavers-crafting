@@ -1,5 +1,30 @@
 # Changelog
 
+## 5.5.0
+### Token context: at once
+![atOnce.png](pictures/atOnce.png) ![tokenMenu.png](pictures/tokenMenu.png)
+
+- the activation Token context has a switch **At once** on its row in the recipe sheet: a click on the recipe in the
+  token menu starts it right away, without the crafting window. When something is still to choose (an option, an
+  alternative check of a recipe crafted instantly) or missing, the crafting window opens as before. The section's
+  summary shows it: "Token context (at once)"
+- the token menu shows two lines per recipe: its name and, below it, the check it rolls (e.g. "Survival:dc 13"), with
+  what the recipe's code sets (a DC by the creature); a recipe that starts at once has a bolt
+- for modules and macros: the recipe data has `activationOptions` (`{ tokenContext: { atOnce: true } }`), options per
+  activation, kept only for activations that are set
+
+### API: started on a token
+- `craft(actorUuid, recipeUuid, { token: tokenUuid })`: the token fills the AnyOf lines of Required it fits, as a
+  click in the token menu does. On a client without a canvas (a mobile) the caller vouches the token is in reach: it
+  counts without the reach and wall check. With a canvas the normal check runs
+- `tokenActions(tokenUuid, actorUuid)`: what the token menu offers on a token: recipe, name, image, check, at once,
+  ready. See [Started on a token](macros.md#started-on-a-token)
+- an actor next to you chosen for an AnyOf of actors names its token: `flags["beavers-crafting"].token` on the
+  component of the chosen ingredient (uuid of the token document). Recipe code finds the token without a canvas, and
+  of a linked actor with several tokens the one that was chosen
+- the token menu: a second right-click while the first menu is still on its way (the previews take a moment) shows
+  only the second menu; a click elsewhere, Escape or panning also stops a menu on its way
+
 ## 5.4.0
 ### The container
 Beaver's Crafting's own container (for systems without containers of their own) is no longer experimental.

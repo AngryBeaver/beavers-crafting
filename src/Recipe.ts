@@ -63,6 +63,8 @@ export class Recipe implements RecipeData {
     kind: RecipeKind;
     /** where it can be started; empty: the crafting window, as before */
     activation: ActivationType[];
+    /** per activation, how it starts (5.5.0): tokenContext.atOnce starts without the crafting window */
+    activationOptions?: { [type in ActivationType]?: { atOnce?: boolean } };
     /** ids of modules that must be active: otherwise it is not listed and can not be crafted */
     modules: string[];
     /** instantly or by interaction; undefined: the world setting */
@@ -157,6 +159,8 @@ export class Recipe implements RecipeData {
         this.kind = data.kind === "blueprint" ? "blueprint" : "recipe";
         this.activation = (Array.isArray(data.activation) ? data.activation : Object.values(data.activation || {}))
             .filter((a: any): a is ActivationType => a in ACTIVATION_ICONS);
+        this.activationOptions = data.activationOptions && typeof data.activationOptions === "object"
+            ? foundry.utils.deepClone(data.activationOptions) : undefined;
         this.timeToCraft = data.timeToCraft && data.timeToCraft in TIME_TO_CRAFT_ICONS ? data.timeToCraft : undefined;
         this.modules = Array.isArray(data.modules) ? data.modules.filter(m => typeof m === "string" && m) : [];
     }
@@ -182,6 +186,12 @@ export class Recipe implements RecipeData {
 
     removeActivation(type: ActivationType) {
         this.activation = this.activation.filter(a => a !== type);
+        if (this.activationOptions) delete this.activationOptions[type];
+    }
+
+    /** started by this activation without the crafting window (5.5.0) */
+    startsAtOnce(type: ActivationType): boolean {
+        return this.isActivatedBy(type) && !!this.activationOptions?.[type]?.atOnce;
     }
 
     /** what is in effect: the recipe's own, otherwise the world setting */
@@ -227,6 +237,9 @@ export class Recipe implements RecipeData {
         }
         if (this.activation.length) {
             serialized.activation = [...this.activation];
+        }
+        if (this.activationOptions && Object.keys(this.activationOptions).length) {
+            serialized.activationOptions = foundry.utils.deepClone(this.activationOptions);
         }
         if (this.timeToCraft) {
             serialized.timeToCraft = this.timeToCraft;

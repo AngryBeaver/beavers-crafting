@@ -8,7 +8,7 @@ import { Settings } from "../Settings.js";
 import { Script } from "../Script.js";
 import { AnyOf } from "../AnyOf.js";
 import { copyContents, getActorContentPool, isAnyContainer } from "../ContainerHandler.js";
-import { anyOfActorCandidates, checkNearbyActor, tokenCandidate } from "../NearbyActor.js";
+import { anyOfActorCandidates, checkNearbyActor, tokenCandidate, vouchedActorFits, vouchedAnyOfCandidates } from "../NearbyActor.js";
 import { callCheckResultHook } from "../CheckResultHook.js";
 import { markDeleted, markReplaced } from "../helpers/Compat.js";
 import { legacyHooks, legacyRecipe, recipeCode, withDocs } from "./code.js";
@@ -91,7 +91,12 @@ async function fillContainers(marks: ContainerMark[], created: any[]) {
   return result;
 }
 
-export function foundryPorts(code: Code = recipeCode): Ports {
+/**
+ * the ports of Foundry; vouched.tokens (5.5.0): token documents the caller vouches are in reach. Used only on a client
+ * without a canvas (a mobile), where nothing can be checked; there they are the tokens next to the crafter.
+ */
+export function foundryPorts(code: Code = recipeCode, vouched: { tokens?: any[] } = {}): Ports {
+  const vouchedTokens = (): any[] | undefined => !canvas?.ready && vouched.tokens?.length ? vouched.tokens : undefined;
   return {
     hooks: legacyHooks,
     inventory: {
@@ -177,7 +182,10 @@ export function foundryPorts(code: Code = recipeCode): Ports {
         const anyOf = new AnyOf(item);
         const component = componentOf(ing);
         if (anyOf.target === "actors") {
-          const tokens = await anyOfActorCandidates(anyOf, component, actorOf(actor));
+          const vouchedFor = vouchedTokens();
+          const tokens = vouchedFor
+            ? await vouchedAnyOfCandidates(anyOf, component, actorOf(actor), vouchedFor)
+            : await anyOfActorCandidates(anyOf, component, actorOf(actor));
           return tokens.map((c) => ({ ...ingredientOf(c, "actor"), qty: 1 }));
         }
         const pool = section === "results" ? game["items"].contents : getActorContentPool(actorOf(actor));
@@ -186,7 +194,10 @@ export function foundryPorts(code: Code = recipeCode): Ports {
     },
     nearby: {
       check(ing, actor) {
-        return checkNearbyActor(componentOf(ing, ing.data?.component?.quantity ?? 1), actorOf(actor));
+        const component = componentOf(ing, ing.data?.component?.quantity ?? 1);
+        const vouchedFor = vouchedTokens();
+        if (vouchedFor && vouchedActorFits(component, vouchedFor)) return { ok: true };
+        return checkNearbyActor(component, actorOf(actor));
       },
     },
     tables: {

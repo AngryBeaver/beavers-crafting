@@ -3,13 +3,16 @@ import { RecipeCompendium } from "./apps/RecipeCompendium.js";
 import { RecipeKnowledge } from "./RecipeKnowledge.js";
 import { tokenFitsRecipe } from "./NearbyActor.js";
 import { CraftingApp } from "./apps/CraftingApp.js";
-import { effectiveRecipe, recipeOfLegacy } from "./foundry/catalog.js";
+import { effectiveRecipe, previewOf, recipeOfLegacy } from "./foundry/catalog.js";
+import { craftChosen } from "./foundry/api.js";
+import { choicesForToken } from "./TokenChoices.js";
 
 /**
  * Token context: right-click a token on the scene and the recipes that can be started on it are listed next to it.
  * A recipe is listed when it has the activation "token context" and the token fits an actor in its Required (a dropped
- * actor, or an AnyOf of actors) in reach of the crafter, with no wall in between. A click opens the crafting window
- * with the recipe selected and the token filled in.
+ * actor, or an AnyOf of actors) in reach of the crafter, with no wall in between. Each entry shows the recipe's name and
+ * below it the check it rolls. A click opens the crafting window with the recipe selected and the token filled in, or,
+ * with the activation option "at once" (5.5.0), starts it right away when nothing is left to choose or missing.
  *
  * Foundry gives right-clicks only to tokens the user owns (the token HUD), so the click is read from the board itself:
  * this also works for players on tokens of the GM, e.g. a dead wolf.
@@ -59,6 +62,42 @@ export interface TokenAction {
   recipe: Recipe,
   /** the AnyOf options the token fills: slot of Required, index of the option */
   anyOfs: { slot: string, index: number }[],
+  /** the choices the token makes (choiceKey → index), as the crafting window makes them */
+  choices: Record<string, number>,
+  /** the checks of the preview (code "chosen" may set them, e.g. the DC by the creature), as html: "Survival:dc 13";
+   *  steps joined by ", ", alternatives of a step by " / "; empty: no check */
+  check: string,
+  /** started without the crafting window (activation option "at once", 5.5.0) */
+  atOnce: boolean,
+  /** nothing to choose, nothing missing: it can start without the window */
+  ready: boolean,
+}
+
+/** a check as the crafting window shows it (Beaver's System Interface draws it, per game system) */
+function checkHtml(test: any): string {
+  const helper = (Handlebars as any).helpers?.["beavers-test"];
+  try {
+    return helper ? String(helper(test, { disabled: true, minimized: true })) : "";
+  } catch {
+    return "";
+  }
+}
+
+/** the plan of the action as the crafting window would show it: its checks and whether it can start at once */
+async function previewAction(recipe: Recipe, crafter, choices: Record<string, number>): Promise<{ check: string, ready: boolean }> {
+  try {
+    const { plan, evaluation } = await previewOf(crafter.uuid, recipeOfLegacy(recipe), { recipeUuid: recipe.uuid, choices });
+    const steps = plan.recipe.checks?.steps ?? [];
+    const check = steps.map(step => step.options.map(checkHtml).filter(s => s).join(" / ")).filter(s => s).join(", ");
+    // crafted instantly the checks are rolled at once: an alternative ("Arcana or Jeweler's Tools") is picked in the window
+    const mustPick = recipe.effectiveTimeToCraft === "instantly" && steps.some(step => step.options.length > 1);
+    const ready = !plan.error && !plan.cancelled && plan.open.length === 0 && plan.problems.length === 0
+      && evaluation.ok && evaluation.missing.length === 0 && evaluation.problems.length === 0 && !mustPick;
+    return { check, ready };
+  } catch (e) {
+    console.error("Beavers Crafting | token actions: preview of", recipe.name, e);
+    return { check: "", ready: false };
+  }
 }
 
 /** the recipes the crafter can start on the token */
@@ -66,17 +105,44 @@ export async function tokenActions(token, crafter): Promise<TokenAction[]> {
   const actions: TokenAction[] = [];
   for (const recipe of RecipeCompendium.getAll(crafter)) {
     if (!recipe.isActivatedBy("tokenContext") || !RecipeKnowledge.mayCraft(crafter, recipe)) continue;
-    const { fits, anyOfs } = await tokenFitsRecipe(effectiveRecipe(recipeOfLegacy(recipe)), token, crafter);
-    if (fits) actions.push({ recipe, anyOfs });
+    const v5 = effectiveRecipe(recipeOfLegacy(recipe));
+    const { fits, anyOfs } = await tokenFitsRecipe(v5, token, crafter);
+    if (!fits) continue;
+    const choices = await choicesForToken(v5, crafter.uuid, token, anyOfs);
+    const { check, ready } = await previewAction(recipe, crafter, choices);
+    actions.push({ recipe, anyOfs, choices, check, ready, atOnce: recipe.startsAtOnce("tokenContext") });
   }
   return actions.sort((a, b) => a.recipe.name.localeCompare(b.recipe.name));
+}
+
+/**
+ * a click on an action: started at once when the recipe says so and nothing is left to choose or missing (5.5.0),
+ * otherwise the crafting window opens with the recipe selected and the token filled in
+ */
+export async function startTokenAction(action: TokenAction, crafter, token) {
+  if (!action.atOnce || !action.ready) {
+    CraftingApp.openFor(crafter, action.recipe.uuid, token, action.anyOfs);
+    return;
+  }
+  // planned again by the crafting: what changed since the menu opened is refused with its reasons
+  await craftChosen(crafter.uuid, recipeOfLegacy(action.recipe), action.recipe.uuid, { ...action.choices }, action.recipe);
 }
 
 export function closeTokenActions() {
   document.getElementById(MENU_ID)?.remove();
 }
 
+/** closed by the user (click elsewhere, Escape, panning): a menu still on its way is not drawn */
+function dismissTokenActions() {
+  openSeq++;
+  closeTokenActions();
+}
+
+/** counts the right-clicks: the previews take a moment, only the last click draws its menu */
+let openSeq = 0;
+
 async function openMenu(clientX: number, clientY: number, controlled: any[]) {
+  const seq = ++openSeq;
   closeTokenActions();
   if (!canvas?.ready || !(canvas.tokens as any)?.active) return;
   // @ts-ignore
@@ -85,7 +151,9 @@ async function openMenu(clientX: number, clientY: number, controlled: any[]) {
   const crafter = crafterFor(token, controlled);
   if (!crafter) return;
   const actions = await tokenActions(token, crafter);
-  if (!actions.length) return;
+  // another right-click (or a close) came while the previews ran
+  if (seq !== openSeq || !actions.length) return;
+  closeTokenActions();
 
   const menu = document.createElement("div");
   menu.id = MENU_ID;
@@ -101,12 +169,32 @@ async function openMenu(clientX: number, clientY: number, controlled: any[]) {
     const img = document.createElement("img");
     img.src = action.recipe.img;
     img.alt = "";
+    // two lines: the name, and below it the check it rolls
+    const text = document.createElement("span");
+    text.className = "bc-ta-text";
     const name = document.createElement("span");
+    name.className = "bc-ta-name";
     name.textContent = action.recipe.name;
-    button.append(img, name);
+    text.append(name);
+    if (action.check) {
+      const check = document.createElement("span");
+      check.className = "bc-ta-check";
+      check.innerHTML = action.check;
+      text.append(check);
+    }
+    button.append(img, text);
+    if (action.atOnce && action.ready) {
+      const bolt = document.createElement("i");
+      bolt.className = "fas fa-bolt bc-ta-atonce";
+      button.append(bolt);
+      button.title = game["i18n"].localize("beaversCrafting.activation.atOnce.hint");
+    }
     button.addEventListener("click", () => {
       closeTokenActions();
-      CraftingApp.openFor(crafter, action.recipe.uuid, token, action.anyOfs);
+      startTokenAction(action, crafter, token).catch(err => {
+        console.error("Beavers Crafting | token actions:", err);
+        ui.notifications?.error(`Beavers Crafting | ${err?.message ?? err}`);
+      });
     });
     menu.append(button);
   }
@@ -134,7 +222,7 @@ export function initTokenActions() {
   };
   // capture on window: before Foundry handles the click and changes which tokens are selected
   window.addEventListener("pointerdown", (e) => {
-    if (!(e.target as HTMLElement)?.closest?.(`#${MENU_ID}`)) closeTokenActions();
+    if (!(e.target as HTMLElement)?.closest?.(`#${MENU_ID}`)) dismissTokenActions();
     down = e.button === 2 && isBoard(e)
       ? { x: e.clientX, y: e.clientY, controlled: [...(canvas?.tokens?.controlled || [])] }
       : undefined;
@@ -147,8 +235,8 @@ export function initTokenActions() {
     openMenu(e.clientX, e.clientY, start.controlled).catch(err => console.error("Beavers Crafting | token actions:", err));
   }, true);
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeTokenActions();
+    if (e.key === "Escape") dismissTokenActions();
   });
-  Hooks.on("canvasPan", closeTokenActions);
-  Hooks.on("canvasTearDown", closeTokenActions);
+  Hooks.on("canvasPan", dismissTokenActions);
+  Hooks.on("canvasTearDown", dismissTokenActions);
 }

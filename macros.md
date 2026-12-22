@@ -387,7 +387,8 @@ Hooks.on("beavers-crafting.preLearn", (actor, item) => {
 
 | Endpoint | |
 |---|---|
-| `craft(actorUuid, recipeUuid, options?)` | plans and crafts a recipe item; `options.time`: `"instantly"` (all checks at once) or `"interaction"` (started, waits in the Crafting tab); `options.choices`. Returns `{crafting}` or `{refused: {reasons}}` |
+| `craft(actorUuid, recipeUuid, options?)` | plans and crafts a recipe item; `options.time`: `"instantly"` (all checks at once) or `"interaction"` (started, waits in the Crafting tab); `options.choices`; `options.token` (5.5.0): uuid of a token document the crafting is started on, see [below](#started-on-a-token). Returns `{crafting}` or `{refused: {reasons}}` |
+| `tokenActions(tokenUuid, actorUuid)` | (5.5.0) the recipes the actor can start on the token, as the token menu lists them: `[{recipeUuid, name, img, check, atOnce, ready}]`; needs the canvas of the token's scene |
 | `rollCheck(actorUuid, craftingId)` | the next check of a crafting that waits in the Crafting tab |
 | `recipeOf(recipeUuid)` | the recipe of a recipe item |
 | `craftingOf(actor, id)`, `craftingsOf(actor)` | the craftings stored on an actor |
@@ -403,6 +404,27 @@ const recipe = actor?.items.getName("Healing Potion");
 if (recipe) await game["beavers-crafting"].craft(actor.uuid, recipe.uuid, { time: "instantly" });
 ```
 A refused crafting shows its reasons as a notification.
+
+### Started on a token
+`craft(actorUuid, recipeUuid, { token: tokenUuid })` starts a recipe on a token, like a click in the
+[token menu](README.md#activation): the token fills the AnyOf lines of Required it fits (`choices` you give win).
+- With a canvas, the token must be in reach with no wall in between, as always.
+- On a client **without a canvas** (a mobile with Foundry's "Disable Canvas", e.g. [Beaver's Mobile Pawn](https://github.com/AngryBeaver/beavers-mobile-pawn))
+  nothing can be checked: the caller vouches that the token is in reach, and it counts as next to the crafter.
+  Let a client with the scene (a table screen) check it first, e.g. with `tokenActions`.
+
+`tokenActions(tokenUuid, actorUuid)` lists what the token menu would offer, for a client that has the canvas:
+- `check`: the checks it rolls, as html (`"Survival:dc 13"`); empty: none
+- `atOnce`: the recipe starts without the crafting window (activation option *At once*)
+- `ready`: nothing to choose, nothing missing; `atOnce && ready`: `craft(…, { token })` starts it as the menu would
+
+```js
+// the table screen: what the character can do on the token next to it
+const actions = await game["beavers-crafting"].tokenActions(token.document.uuid, actor.uuid);
+// the mobile: start one
+const action = actions.find(a => a.atOnce && a.ready);
+if (action) await game["beavers-crafting"].craft(actor.uuid, action.recipeUuid, { token: token.document.uuid });
+```
 
 ## For modules
 

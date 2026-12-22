@@ -221,6 +221,11 @@
                     <span class="ico"><i class="fas {{icon}}"></i></span>
                     <span class="tx"><b>{{label}}{{#if default}} <small>({{localize "beaversCrafting.recipeSheet.activationDefault"}})</small>{{/if}}</b><small>{{hint}}</small>
                         {{#if warning}}<small class="warn"><i class="fas fa-triangle-exclamation"></i>{{warning}}</small>{{/if}}</span>
+                    {{#if canStartAtOnce}}
+                        <label class="brs-atonce" title="{{localize "beaversCrafting.activation.atOnce.hint"}}">
+                            <input type="checkbox" class="brs-switch" {{#unless @root.editable}}disabled{{/unless}} {{#if atOnce}}checked{{/if}}
+                                   name="recipe.activationOptions.{{type}}.atOnce"><i class="fas fa-bolt"></i>{{localize "beaversCrafting.activation.atOnce.label"}}</label>
+                    {{/if}}
                     {{#if (and @root.editable (not default))}}
                         <button type="button" class="brs-ic del activation-delete" data-activation="{{type}}"
                                 title="{{localize "beaversCrafting.recipeSheet.remove"}}"><i class="fas fa-trash"></i></button>

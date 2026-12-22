@@ -30,9 +30,9 @@ export function distanceOf(component: ComponentData): number {
 
 const i18n = (key: string, data?: object) => game["i18n"].format(`beaversCrafting.nearby.${key}`, data);
 
-/** is token one of the required actor: the same actor, a token made from it, or the same name */
+/** is token (a placeable or a token document) one of the required actor: the same actor, a token made from it, or the same name */
 function isOf(token, component: ComponentData): boolean {
-  const document = token.document;
+  const document = token.document ?? token;
   const id = component.uuid?.startsWith("Actor.") ? component.uuid.slice(6) : undefined;
   return (id !== undefined && (document.actorId === id || token.actor?.id === id))
     || token.actor?.uuid === component.uuid
@@ -158,9 +158,36 @@ export async function anyOfActorCandidates(anyOf: AnyOf, component: ComponentDat
 export function tokenCandidate(token, component: ComponentData): Component {
   const candidate = actorComponent(token.actor);
   candidate.name = token.name || candidate.name;
-  candidate.img = token.document?.texture?.src || candidate.img;
+  candidate.img = (token.document ?? token)?.texture?.src || candidate.img;
   candidate.quantity = distanceOf(component);
+  // which token it is (5.5.0): recipe code finds it without a canvas (a mobile), and of a linked actor the right one
+  const uuid = (token.document ?? token)?.uuid;
+  if (uuid) foundry.utils.setProperty(candidate, `flags.${Settings.NAMESPACE}.token`, uuid);
   return candidate;
+}
+
+/* ---------------------------------------------------------------- */
+/*  Vouched tokens (5.5.0): a client without a canvas, e.g. a mobile  */
+/* ---------------------------------------------------------------- */
+// craft(…, { token }) on a client whose canvas is off (Beaver's Mobile Pawn): the caller vouches that the token is in
+// reach (the table screen checked it), so the token counts without the reach and wall check. With a canvas the normal
+// check runs. Cheating is not guarded against: a player's own code could do the same in other ways.
+
+/** the candidates of an actor AnyOf among the vouched tokens (token documents) */
+export async function vouchedAnyOfCandidates(anyOf: AnyOf, component: ComponentData, crafter, tokens: any[]): Promise<Component[]> {
+  const candidates: Component[] = [];
+  for (const token of tokens) {
+    if (!token?.actor) continue;
+    if (!(await anyOf.executeActorMacro(token.actor, token, crafter)).value) continue;
+    const candidate = tokenCandidate(token, component);
+    if (!candidates.some((c) => c.uuid === candidate.uuid)) candidates.push(candidate);
+  }
+  return candidates;
+}
+
+/** an actor next to you, met by a vouched token (token document) */
+export function vouchedActorFits(component: ComponentData, tokens: any[]): boolean {
+  return tokens.some((token) => token?.actor && isOf(token, component));
 }
 
 /* ---------------------------------------------------------------- */

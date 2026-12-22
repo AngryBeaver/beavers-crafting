@@ -289,6 +289,11 @@
         "label": "Menu do token",
         "hint": "clique direito em um token ao seu lado: listada quando o token corresponde a um ator em Requerido, ao alcance e sem parede entre vocês",
         "noActor": "Precisa de um ator ou de um AnyOf de atores em Requerido, senão nenhum token corresponde."
+      },
+      "atOnce": {
+        "label": "Imediatamente",
+        "short": "imediatamente",
+        "hint": "Começa sem a janela de criação. Se ainda houver algo a escolher ou faltar algo, a janela de criação abre como de costume."
       }
     },
     "timeToCraft": {

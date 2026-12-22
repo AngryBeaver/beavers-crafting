@@ -715,6 +715,26 @@ beavers-recipe
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+/* two lines: the name, below it the check it rolls (5.5.0) */
+.beavers-crafting.bc-token-actions .bc-ta-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.beavers-crafting.bc-token-actions .bc-ta-check {
+    font-size: .8em;
+    opacity: .7;
+}
+.beavers-crafting.bc-token-actions .bc-ta-check .beavers-test {
+    display: inline;
+}
+/* started at once, without the crafting window */
+.beavers-crafting.bc-token-actions .bc-ta-atonce {
+    flex: none;
+    font-size: .8em;
+    color: var(--color-warm-1, #ee9b3a);
+}
 
 /* code a player changed last: a Gamemaster trusts it (recipe, AnyOf and Script sheets) */
 .bc-trust {

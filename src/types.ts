@@ -101,6 +101,8 @@ interface RecipeData {
     kind?: RecipeKind
     /** where it can be started; none: the crafting window */
     activation?: ActivationType[]
+    /** per activation, how it starts; tokenContext.atOnce: without the crafting window */
+    activationOptions?: { [type in ActivationType]?: { atOnce?: boolean } }
     /** instantly or by interaction; none: the world setting "Time to craft" */
     timeToCraft?: TimeToCraft
     /** ids of modules that must be active; none: always */

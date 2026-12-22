@@ -18,19 +18,35 @@ import type { Recipe } from "../core/model.js";
 import { effectiveRecipe, previewOf, statusOf } from "./catalog.js";
 import { legacyReport } from "./report.js";
 import { addBuiltinHook } from "../CraftingHooks.js";
+import { choicesForToken } from "../TokenChoices.js";
+import { tokenActions } from "../TokenActions.js";
 
-type CraftOptions = PlanOptions & { time?: "instantly" | "interaction" };
+type CraftOptions = PlanOptions & {
+  time?: "instantly" | "interaction";
+  /**
+   * uuid of a token document (5.5.0): the token the crafting is started on. It fills the AnyOf lines of Required it
+   * fits (choices given win). On a client without a canvas (a mobile) the caller vouches it is in reach: it counts
+   * without the reach and wall check. With a canvas the normal check runs.
+   */
+  token?: string;
+};
 
 /** plans and runs a 5.0 recipe; refusals are told as 4.x told them */
 async function run(actorUuid: string, recipe: Recipe, recipeUuid: string | undefined, options: CraftOptions) {
-  const ports = foundryPorts();
+  const { token: tokenUuid, ...planOptions } = options;
+  const token: any = tokenUuid ? await fromUuid(tokenUuid) : undefined;
+  if (tokenUuid && !token?.actor) throw new Error(`Beavers Crafting | token ${tokenUuid} not found`);
+  const ports = foundryPorts(undefined, { tokens: token ? [token] : [] });
   const missing = missingModules(recipe.modules);
   if (missing.length) {
     ports.warn?.(game["i18n"].format("beaversCrafting.v5.modulesMissing", { recipe: recipe.name, modules: missing.join(", ") }));
     return { refused: { reasons: [] } };
   }
   recipe = effectiveRecipe(recipe);
-  const p = await plan(recipe, actorUuid, ports, { ...options, recipeUuid });
+  if (token) {
+    planOptions.choices = { ...(await choicesForToken(recipe, actorUuid, token, undefined, ports)), ...(planOptions.choices ?? {}) };
+  }
+  const p = await plan(recipe, actorUuid, ports, { ...planOptions, recipeUuid });
   const machine = new Machine(ports);
   const time = options.time ?? recipe.time ?? Settings.get(Settings.TIME_TO_CRAFT);
   const result = time === "interaction" ? await machine.start(p) : await machine.craft(p);
@@ -97,6 +113,20 @@ export const api = {
     const data = craftingOf(actor, craftingId.replace(/\./g, "-"));
     if (!data) throw new Error(`Beavers Crafting | no crafting ${craftingId}`);
     return { outcome: await new Machine(foundryPorts()).rollCheck(data), crafting: data };
+  },
+  /**
+   * the recipes the actor can start on the token (token context, 5.5.0), as the token menu shows them; needs the
+   * canvas of the token's scene (reach and walls), e.g. on a table screen for a mobile. Start one with
+   * craft(actorUuid, recipeUuid, { token: tokenUuid }) when atOnce and ready, otherwise it needs the crafting window.
+   */
+  async tokenActions(tokenUuid: string, actorUuid: string): Promise<{ recipeUuid: string, name: string, img: string, check: string, atOnce: boolean, ready: boolean }[]> {
+    const document: any = await fromUuid(tokenUuid);
+    const crafter: any = await fromUuid(actorUuid);
+    const token = document?.object;
+    if (!token || !crafter) return [];
+    return (await tokenActions(token, crafter)).map(a => ({
+      recipeUuid: a.recipe.uuid, name: a.recipe.name, img: a.recipe.img, check: a.check, atOnce: a.atOnce, ready: a.ready,
+    }));
   },
   /** the recipe of a recipe item */
   recipeOf,

@@ -22,6 +22,8 @@ const TEST_ICONS = {
   ToolTest: "fa-screwdriver-wrench",
 };
 const ACTIVATIONS = Object.keys(ACTIVATION_ICONS) as ActivationType[];
+/** the activations that can start a recipe without the crafting window (5.5.0) */
+const AT_ONCE_ACTIVATIONS: ActivationType[] = ["tokenContext"];
 
 /** the kind select of the sheet's header: a recipe can be crafted by all who see it, a blueprint must be learned */
 function kindView(kind: RecipeKind) {
@@ -293,18 +295,25 @@ export class RecipeSheet {
       || (ing.kind === "anyOf" && (ing.data?.component?.flags?.[NS]?.anyOfTarget === "actors" || AnyOf.isActorAnyOfSync({...ing.data?.component, type: Settings.ANYOF_SUBTYPE, uuid: ing.ref})))));
     const activations = activationsOf(recipe);
     const timeToCraft = timeToCraftView(recipe.time);
+    const atOnce = (type: ActivationType) => !!recipe.activationOptions?.[type]?.atOnce;
+    // the summary: "Token context (at once)"
+    const summaryLabel = (type: ActivationType) => atOnce(type)
+      ? `${activationLabel(type)} (${game["i18n"].localize("beaversCrafting.activation.atOnce.short")})` : activationLabel(type);
     const activation = {
       rows: activations.map(type => ({
         type,
         icon: ACTIVATION_ICONS[type],
         label: activationLabel(type),
+        // the crafting window is the window: only the other activations can start without it
+        canStartAtOnce: AT_ONCE_ACTIVATIONS.includes(type),
+        atOnce: atOnce(type),
         hint: game["i18n"].localize(`beaversCrafting.activation.${type}.hint`),
         default: recipe.activation.length === 0,
         warning: type === "tokenContext" && !hasActorRequired ? game["i18n"].localize("beaversCrafting.activation.tokenContext.noActor") : "",
       })),
       addable: ACTIVATIONS.filter(type => !activations.includes(type))
         .map(type => ({type, icon: ACTIVATION_ICONS[type], label: activationLabel(type)})),
-      summary: [...activations.map(activationLabel), timeToCraft.summary].filter(s => s).join(" · "),
+      summary: [...activations.map(summaryLabel), timeToCraft.summary].filter(s => s).join(" · "),
       timeToCraft,
       // easy to miss: the recipe is not listed in the crafting window, a badge next to the name says so
       notInWindow: activations.includes("craftingWindow") ? undefined : {
@@ -405,6 +414,14 @@ export class RecipeSheet {
     if (!recipe.time) delete recipe.time;
     if (!recipe.folder) delete recipe.folder;
     if (!recipe.code) delete recipe.code;
+    // options only of activations that are set, and only what is on
+    if (recipe.activationOptions) {
+      const kept = Object.entries(recipe.activationOptions)
+        .filter(([type, o]) => recipe.activation.includes(type) && o?.atOnce)
+        .map(([type]) => [type, {atOnce: true}]);
+      if (kept.length) recipe.activationOptions = Object.fromEntries(kept);
+      else delete recipe.activationOptions;
+    }
     for (const section of ["requires", "costs", "results"] as Section[]) {
       recipe[section] = recipe[section].filter(slot => slot.options.length > 0);
     }
@@ -572,6 +589,7 @@ export class RecipeSheet {
     this.recipeElement.find(".activation-delete").on("click", e => {
       const type = e.currentTarget.dataset.activation as ActivationType;
       this.recipe.activation = this.recipe.activation.filter(a => a !== type);
+      if (this.recipe.activationOptions) delete this.recipe.activationOptions[type];
       void this.update();
     });
     this.recipeElement.find(".test-and").on("click", () => {

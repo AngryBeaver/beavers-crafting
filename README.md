@@ -48,7 +48,7 @@ Gamemaster to learn it. See [Recipes and blueprints](#recipes-and-blueprints-1).
 Right-click a token next to you and start a recipe on it, e.g. skin a dead wolf or loot a bandit. See
 [Activation](#activation).
 
-![tokenContext.png](pictures/tokenContext.png)
+![tokenMenu.png](pictures/tokenMenu.png)
 
 ### Downtime activities
 ![downtime.png](pictures/downtime.png)
@@ -169,16 +169,21 @@ This example means:
 ### Activation
 Where the recipe is started. The section is folded; nothing set means the crafting window, as before.
 
-![activation.png](pictures/activation.png)
+![atOnce.png](pictures/atOnce.png)
 
 - **Crafting window**: the recipe is listed in the crafting window.
 - **Token context**: right-click a token on the scene and the recipe is listed next to it, with its name and image.
   It is listed when the token fits an actor in Required ([an actor next to you](#required) or an
-  [AnyOf of actors](#any-actor-next-to-you)), is in reach and no wall is in between. A click opens the crafting window
-  with the recipe selected and the token filled in: check the costs and start it.
+  [AnyOf of actors](#any-actor-next-to-you)), is in reach and no wall is in between. Below its name the menu shows the
+  check it rolls (e.g. *Survival:dc 13*). A click opens the crafting window with the recipe selected and the token
+  filled in: check the costs and start it.
   See it in use: [Beaver's Looting](#looting-and-harvesting-dnd5e) searches and harvests dead creatures this way.
 
-  ![tokenContext.png](pictures/tokenContext.png)
+  ![tokenMenu.png](pictures/tokenMenu.png)
+- **At once**: a switch on the Token context row (see the picture above). A click in the token menu starts the recipe
+  right away, without the crafting window (a bolt marks it). When something is still to choose or missing, the
+  crafting window opens as usual. Together with Time to craft *Instantly* a click gives the results at once, e.g.
+  searching a body.
 - Add as many as you like with the buttons below the list; remove them all and it is the crafting window again.
   A recipe with only Token context is not listed in the crafting window: its sheet shows the badge **Not in the
   crafting window** next to the kind and folder, a click on it opens this section.
@@ -559,7 +564,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-20, beavers-crafting 5.4.0, Beaver's System Interface 2.7.1): create recipes of every check
+**Tested in** (2026-12-22, beavers-crafting 5.5.0, Beaver's System Interface 2.7.1): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
@@ -572,7 +577,7 @@ type, craft them from the crafting window, advance them on the actor sheet, resu
 | DnD 4th Edition (dnd4e) | 0.9.3 | 14.371 | bsa-dnd4e 1.3.0 |
 | Dungeons & Dragons Fifth Edition (dnd5e) | 6.1.2 | 14.371 | built in |
 | Fallout: The Roleplaying Game (fallout) | 11.17.1 | 14.371 | bsa-fallout 2.1.0 |
-| Pathfinder 1e (pf1) | 12.0 | 14.371 | built in |
+| Pathfinder 1e (pf1) | 12.1 | 14.371 | built in |
 | Pathfinder Second Edition (pf2e) | 7.12.2 | 13.351 | built in |
 | Fabula Ultima (projectfu) | 5.0.1 | 14.371 | built in |
 | Starfinder First Edition (sfrpg) | 14.0.2 | 14.371 | bsa-sfrpg 1.2.0 |

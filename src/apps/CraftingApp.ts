@@ -15,6 +15,7 @@ import type { Evaluation, EvaluationLine } from "../core/evaluate.js";
 import { foundryPorts } from "../foundry/ports.js";
 import { previewOf, recipeOfLegacy, SECTION_TYPE, statusOf, TYPE_SECTION } from "../foundry/catalog.js";
 import { craftChosen } from "../foundry/api.js";
+import { choicesForToken } from "../TokenChoices.js";
 
 type SlotStatus = "success" | "error" | "unknown" | undefined;
 
@@ -287,19 +288,7 @@ export class CraftingApp extends Application {
         const recipe = this.data.v5;
         if (!preset || preset.applied || !recipe || preset.recipe !== this.data.recipe?.uuid) return;
         preset.applied = true;
-        if (!preset.token?.actor || preset.token.destroyed) return;
-        const ports = foundryPorts();
-        for (const {slot: slotId, index} of preset.anyOfs) {
-            const slot = recipe.requires.find(s => s.id === slotId);
-            const option = slot?.options[index];
-            if (!slot || !option) continue;
-            const key = choiceKey("requires", slot.id);
-            const candidates = await ports.matcher.candidates(option, this.data.actor.uuid, "requires");
-            const found = candidates.findIndex(c => c.ref === preset.token.actor.uuid);
-            if (found < 0) continue;
-            if (slot.options.length > 1) this.data.choices[key] = index;
-            this.data.choices[key + "/"] = found;
-        }
+        Object.assign(this.data.choices, await choicesForToken(recipe, this.data.actor.uuid, preset.token, preset.anyOfs));
     }
 
     /** token context: the crafting window of the actor, with the recipe selected and the token filled in */

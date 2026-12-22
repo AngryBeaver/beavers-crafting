@@ -1193,6 +1193,19 @@ body.theme-dark .application.beavers-crafting:is(.recipe-item-sheet, .subtype-it
 .beavers-crafting.brs .brs-act .warn i {
     margin-right: 5px;
 }
+/* start at once (5.5.0): a switch on the row of its activation, left of the trash can */
+.beavers-crafting.brs .brs-act .brs-atonce {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: .85em;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.beavers-crafting.brs .brs-act .brs-atonce i {
+    color: var(--brs-acc);
+}
 /* time to craft: a row of its own below the activations, with its select */
 .beavers-crafting.brs .brs-act.brs-time {
     margin-top: 4px;
