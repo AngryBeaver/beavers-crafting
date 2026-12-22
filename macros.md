@@ -387,8 +387,8 @@ Hooks.on("beavers-crafting.preLearn", (actor, item) => {
 
 | Endpoint | |
 |---|---|
-| `craft(actorUuid, recipeUuid, options?)` | plans and crafts a recipe item; `options.time`: `"instantly"` (all checks at once) or `"interaction"` (started, waits in the Crafting tab); `options.choices`; `options.token` (5.5.0): uuid of a token document the crafting is started on, see [below](#started-on-a-token). Returns `{crafting}` or `{refused: {reasons}}` |
-| `tokenActions(tokenUuid, actorUuid)` | (5.5.0) the recipes the actor can start on the token, as the token menu lists them: `[{recipeUuid, name, img, check, atOnce, ready}]`; needs the canvas of the token's scene |
+| `craft(actorUuid, recipeUuid, options?)` | plans and crafts a recipe item; `options.time`: `"instantly"` (all checks at once) or `"interaction"` (started, waits in the Crafting tab); `options.choices`; `options.checkPicks` (5.5.1 documented): `{ [step]: option }`, the check picked per step that has alternatives; `options.token` (5.5.0): uuid of a token document the crafting is started on, see [below](#started-on-a-token). Returns `{crafting}` or `{refused: {reasons}}` |
+| `tokenActions(tokenUuid, actorUuid)` | (5.5.0) the recipes the actor can start on the token, as the token menu lists them: `[{recipeUuid, name, img, check, atOnce, ready, picks, readyWithPicks}]` (picks, readyWithPicks: 5.5.1); needs the canvas of the token's scene |
 | `rollCheck(actorUuid, craftingId)` | the next check of a crafting that waits in the Crafting tab |
 | `recipeOf(recipeUuid)` | the recipe of a recipe item |
 | `craftingOf(actor, id)`, `craftingsOf(actor)` | the craftings stored on an actor |
@@ -417,6 +417,10 @@ A refused crafting shows its reasons as a notification.
 - `check`: the checks it rolls, as html (`"Survival:dc 13"`); empty: none
 - `atOnce`: the recipe starts without the crafting window (activation option *At once*)
 - `ready`: nothing to choose, nothing missing; `atOnce && ready`: `craft(…, { token })` starts it as the menu would
+- `picks` (5.5.1): the check steps whose alternatives must be picked first, `[{ step, options: [{ index, check }] }]`
+  (`check` as html, e.g. Take Trophies: Survival or Medicine). Crafted instantly every check rolls at once, so the
+  crafting window asks for them; give them yourself with `craft(…, { token, checkPicks: { [step]: index } })`
+- `readyWithPicks` (5.5.1): ready once every step of `picks` is picked; nothing else to choose or missing
 
 ```js
 // the table screen: what the character can do on the token next to it
@@ -424,6 +428,12 @@ const actions = await game["beavers-crafting"].tokenActions(token.document.uuid,
 // the mobile: start one
 const action = actions.find(a => a.atOnce && a.ready);
 if (action) await game["beavers-crafting"].craft(actor.uuid, action.recipeUuid, { token: token.document.uuid });
+// one with a check to pick (Survival or Medicine): the player picks an option, e.g. the first of each step
+const picking = actions.find(a => a.atOnce && !a.ready && a.readyWithPicks);
+if (picking) {
+  const checkPicks = Object.fromEntries(picking.picks.map(p => [p.step, p.options[0].index]));
+  await game["beavers-crafting"].craft(actor.uuid, picking.recipeUuid, { token: token.document.uuid, checkPicks });
+}
 ```
 
 ## For modules

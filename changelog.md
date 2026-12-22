@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.5.1
+- API `tokenActions`: an action with a check to pick (Take Trophies: Survival or Medicine) lists the options,
+  `picks: [{ step, options: [{ index, check }] }]`, and `readyWithPicks` (ready once they are picked). Start it with
+  `craft(…, { token, checkPicks: { [step]: index } })`: a mobile (Beaver's Mobile Pawn) offers one button per option
+  instead of the crafting window. `checkPicks` of `craft` is documented now (macros.md).
+
 ## 5.5.0
 ### Token context: at once
 ![atOnce.png](pictures/atOnce.png) ![tokenMenu.png](pictures/tokenMenu.png)

@@ -118,14 +118,17 @@ export const api = {
    * the recipes the actor can start on the token (token context, 5.5.0), as the token menu shows them; needs the
    * canvas of the token's scene (reach and walls), e.g. on a table screen for a mobile. Start one with
    * craft(actorUuid, recipeUuid, { token: tokenUuid }) when atOnce and ready, otherwise it needs the crafting window.
+   * picks (5.5.1): check steps whose alternatives must be picked first (step, options: index and the check as html);
+   * readyWithPicks: then it can start, craft(…, { token, checkPicks: { [step]: index } }).
    */
-  async tokenActions(tokenUuid: string, actorUuid: string): Promise<{ recipeUuid: string, name: string, img: string, check: string, atOnce: boolean, ready: boolean }[]> {
+  async tokenActions(tokenUuid: string, actorUuid: string): Promise<{ recipeUuid: string, name: string, img: string, check: string, atOnce: boolean, ready: boolean, picks: { step: number, options: { index: number, check: string }[] }[], readyWithPicks: boolean }[]> {
     const document: any = await fromUuid(tokenUuid);
     const crafter: any = await fromUuid(actorUuid);
     const token = document?.object;
     if (!token || !crafter) return [];
     return (await tokenActions(token, crafter)).map(a => ({
       recipeUuid: a.recipe.uuid, name: a.recipe.name, img: a.recipe.img, check: a.check, atOnce: a.atOnce, ready: a.ready,
+      picks: a.picks, readyWithPicks: a.readyWithPicks,
     }));
   },
   /** the recipe of a recipe item */

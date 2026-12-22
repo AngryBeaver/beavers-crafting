@@ -71,6 +71,19 @@ export interface TokenAction {
   atOnce: boolean,
   /** nothing to choose, nothing missing: it can start without the window */
   ready: boolean,
+  /**
+   * the check steps with alternatives that must be picked before it starts (5.5.1; crafted instantly the checks roll at
+   * once): step index and its options (index, the check as html). Picked: craft(…, { checkPicks: { [step]: index } })
+   */
+  picks: CheckPick[],
+  /** ready once every step of picks is picked (5.5.1): nothing else to choose or missing */
+  readyWithPicks: boolean,
+}
+
+/** a check step whose alternatives must be picked (5.5.1) */
+export interface CheckPick {
+  step: number,
+  options: { index: number, check: string }[],
 }
 
 /** a check as the crafting window shows it (Beaver's System Interface draws it, per game system) */
@@ -84,19 +97,21 @@ function checkHtml(test: any): string {
 }
 
 /** the plan of the action as the crafting window would show it: its checks and whether it can start at once */
-async function previewAction(recipe: Recipe, crafter, choices: Record<string, number>): Promise<{ check: string, ready: boolean }> {
+async function previewAction(recipe: Recipe, crafter, choices: Record<string, number>): Promise<{ check: string, ready: boolean, picks: CheckPick[], readyWithPicks: boolean }> {
   try {
     const { plan, evaluation } = await previewOf(crafter.uuid, recipeOfLegacy(recipe), { recipeUuid: recipe.uuid, choices });
     const steps = plan.recipe.checks?.steps ?? [];
     const check = steps.map(step => step.options.map(checkHtml).filter(s => s).join(" / ")).filter(s => s).join(", ");
     // crafted instantly the checks are rolled at once: an alternative ("Arcana or Jeweler's Tools") is picked in the window
-    const mustPick = recipe.effectiveTimeToCraft === "instantly" && steps.some(step => step.options.length > 1);
-    const ready = !plan.error && !plan.cancelled && plan.open.length === 0 && plan.problems.length === 0
-      && evaluation.ok && evaluation.missing.length === 0 && evaluation.problems.length === 0 && !mustPick;
-    return { check, ready };
+    const picks: CheckPick[] = recipe.effectiveTimeToCraft !== "instantly" ? [] : steps
+      .map((step, s) => ({ step: s, options: step.options.map((o, index) => ({ index, check: checkHtml(o) })) }))
+      .filter(p => p.options.length > 1);
+    const readyWithPicks = !plan.error && !plan.cancelled && plan.open.length === 0 && plan.problems.length === 0
+      && evaluation.ok && evaluation.missing.length === 0 && evaluation.problems.length === 0;
+    return { check, ready: readyWithPicks && picks.length === 0, picks, readyWithPicks };
   } catch (e) {
     console.error("Beavers Crafting | token actions: preview of", recipe.name, e);
-    return { check: "", ready: false };
+    return { check: "", ready: false, picks: [], readyWithPicks: false };
   }
 }
 
@@ -109,8 +124,8 @@ export async function tokenActions(token, crafter): Promise<TokenAction[]> {
     const { fits, anyOfs } = await tokenFitsRecipe(v5, token, crafter);
     if (!fits) continue;
     const choices = await choicesForToken(v5, crafter.uuid, token, anyOfs);
-    const { check, ready } = await previewAction(recipe, crafter, choices);
-    actions.push({ recipe, anyOfs, choices, check, ready, atOnce: recipe.startsAtOnce("tokenContext") });
+    const { check, ready, picks, readyWithPicks } = await previewAction(recipe, crafter, choices);
+    actions.push({ recipe, anyOfs, choices, check, ready, picks, readyWithPicks, atOnce: recipe.startsAtOnce("tokenContext") });
   }
   return actions.sort((a, b) => a.recipe.name.localeCompare(b.recipe.name));
 }
