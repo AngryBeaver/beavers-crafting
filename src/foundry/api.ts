@@ -20,6 +20,7 @@ import { legacyReport } from "./report.js";
 import { addBuiltinHook } from "../CraftingHooks.js";
 import { choicesForToken } from "../TokenChoices.js";
 import { tokenActions } from "../TokenActions.js";
+import { resetUsed, usedOf } from "./bodies.js";
 
 type CraftOptions = PlanOptions & {
   time?: "instantly" | "interaction";
@@ -151,6 +152,13 @@ export const api = {
    * Hooks.once("beavers-crafting.ready", api => api.addBuiltinHook({...})). The same name again replaces the row.
    */
   addBuiltinHook,
+  /**
+   * the marks of a token (uuid of the token document) used up as a body in Cost (5.6.0): key (shared name or the
+   * line's id) → { by: crafter actor uuids, at: world time }
+   */
+  usedOf,
+  /** takes the marks of a token away (key: only that one), so it can pay again; a Gamemaster or the token's owner */
+  resetUsed,
 };
 
 

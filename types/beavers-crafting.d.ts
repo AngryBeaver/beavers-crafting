@@ -26,7 +26,10 @@ declare namespace BeaversCrafting {
     keepOnFail?: boolean;
     /** a result that is given even when the crafting fails */
     giveOnFail?: boolean;
-    /** what the kind needs besides ref; data.actor: the actor it is taken from / given to (default: the crafter) */
+    /**
+     * what the kind needs besides ref; data.actor: the actor it is taken from / given to (default: the crafter);
+     * data.once (5.6.0): a body in Cost, { id, shared?, perCrafter? }; data.token: the uuid of its token document
+     */
     data?: Record<string, any>;
   }
 

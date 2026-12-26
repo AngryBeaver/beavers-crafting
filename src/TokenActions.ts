@@ -6,6 +6,7 @@ import { CraftingApp } from "./apps/CraftingApp.js";
 import { effectiveRecipe, previewOf, recipeOfLegacy } from "./foundry/catalog.js";
 import { craftChosen } from "./foundry/api.js";
 import { choicesForToken } from "./TokenChoices.js";
+import { hasUsed, resetUsed } from "./foundry/bodies.js";
 
 /**
  * Token context: right-click a token on the scene and the recipes that can be started on it are listed next to it.
@@ -61,7 +62,7 @@ const GAP = 8;
 export interface TokenAction {
   recipe: Recipe,
   /** the AnyOf options the token fills: slot of Required, index of the option */
-  anyOfs: { slot: string, index: number }[],
+  anyOfs: { slot: string, index: number, section?: "requires" | "costs" }[],
   /** the choices the token makes (choiceKey → index), as the crafting window makes them */
   choices: Record<string, number>,
   /** the checks of the preview (code "chosen" may set them, e.g. the DC by the creature), as html: "Survival:dc 13";
@@ -164,10 +165,13 @@ async function openMenu(clientX: number, clientY: number, controlled: any[]) {
   const token = tokenAt(canvas.canvasCoordinatesFromClient({ x: clientX, y: clientY }));
   if (!token?.actor) return;
   const crafter = crafterFor(token, controlled);
-  if (!crafter) return;
-  const actions = await tokenActions(token, crafter);
+  // a body used up by crafting (5.6.0): the Gamemaster can reset it here
+  // @ts-ignore
+  const canReset = !!game.user?.isGM && hasUsed(token.document);
+  if (!crafter && !canReset) return;
+  const actions = crafter ? await tokenActions(token, crafter) : [];
   // another right-click (or a close) came while the previews ran
-  if (seq !== openSeq || !actions.length) return;
+  if (seq !== openSeq || (!actions.length && !canReset)) return;
   closeTokenActions();
 
   const menu = document.createElement("div");
@@ -176,7 +180,7 @@ async function openMenu(clientX: number, clientY: number, controlled: any[]) {
   if (document.body.classList.contains("theme-dark")) menu.classList.add("dark");
   const head = document.createElement("div");
   head.className = "bc-ta-head";
-  head.textContent = crafter.name;
+  head.textContent = crafter?.name ?? token.name;
   menu.append(head);
   for (const action of actions) {
     const button = document.createElement("button");
@@ -213,6 +217,7 @@ async function openMenu(clientX: number, clientY: number, controlled: any[]) {
     });
     menu.append(button);
   }
+  if (canReset) menu.append(resetButton(token));
   document.body.append(menu);
   // right of the token, past its HUD when that is open; on the left when there is no room
   const at = screenRect(token);
@@ -224,6 +229,27 @@ async function openMenu(clientX: number, clientY: number, controlled: any[]) {
   const top = Math.min(Math.max(4, at.top), window.innerHeight - rect.height - 4);
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
+}
+
+/** the Gamemaster's entry: the marks of bodies used up by crafting are taken away, the token can pay again (5.6.0) */
+function resetButton(token): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "bc-ta-reset";
+  const icon = document.createElement("i");
+  icon.className = "fas fa-rotate-left";
+  const text = document.createElement("span");
+  text.className = "bc-ta-text";
+  text.textContent = game["i18n"].localize("beaversCrafting.body.reset");
+  button.append(icon, text);
+  button.title = game["i18n"].localize("beaversCrafting.body.resetHint");
+  button.addEventListener("click", () => {
+    closeTokenActions();
+    resetUsed(token.document.uuid).then(
+      () => ui.notifications?.info(game["i18n"].format("beaversCrafting.body.resetDone", { name: token.name })),
+      (err) => ui.notifications?.error(`Beavers Crafting | ${err?.message ?? err}`));
+  });
+  return button;
 }
 
 export function initTokenActions() {

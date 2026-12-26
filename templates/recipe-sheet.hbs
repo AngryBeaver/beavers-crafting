@@ -50,6 +50,19 @@
                             title="{{localize "beaversCrafting.recipeSheet.remove"}}"><i class="fas fa-trash"></i></button>
                 {{/if}}
             </div>
+            {{#if once}}
+                {{!-- a body in Cost (5.6.0): used up once per body; the name to share it is optional --}}
+                <div class="brs-once">
+                    <span class="brs-once-l" title="{{localize "beaversCrafting.recipeSheet.onceHint"}}"><i class="fas fa-check"></i>{{localize "beaversCrafting.recipeSheet.once"}}</span>
+                    <label class="brs-shared" title="{{localize "beaversCrafting.recipeSheet.sharedHint"}}">
+                        <i class="fas fa-link"></i>
+                        <input type="text" name="{{once.sharedPath}}" value="{{once.shared}}" aria-label="{{localize "beaversCrafting.recipeSheet.sharedLabel"}}"
+                               placeholder="{{localize "beaversCrafting.recipeSheet.sharedPlaceholder"}}" {{#unless @root.editable}}readonly{{/unless}}>
+                    </label>
+                    <label class="brs-percrafter" title="{{localize "beaversCrafting.recipeSheet.perCrafterHint"}}">
+                        <input type="checkbox" class="brs-switch" name="{{once.perCrafterPath}}" {{#if once.perCrafter}}checked{{/if}} {{#unless @root.editable}}disabled{{/unless}}>{{localize "beaversCrafting.recipeSheet.perCrafter"}}</label>
+                </div>
+            {{/if}}
         {{/each}}
         {{#if (and @root.editable canOr)}}
             <div class="brs-or">{{localize "beaversCrafting.recipeSheet.or"}}</div>

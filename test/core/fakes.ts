@@ -31,10 +31,20 @@ export class World {
   failOn?: { op: "take" | "give" | "money" | "untake"; call: number };
   calls = { take: 0, give: 0, money: 0, untake: 0 };
   log: string[] = [];
+  /** bodies in Cost (5.6.0): token → key → the crafters that used it */
+  used: Record<string, Record<string, string[]>> = {};
+  /** tokens of an actor (uuid → token uuids); without: one token "Token.<uuid>" */
+  tokensOf: Record<string, string[]> = {};
+  /** no Gamemaster online and the crafter does not own the tokens */
+  noGM = false;
 
   actor(uuid: string, data: Partial<FakeActor> = {}): FakeActor {
     this.actors[uuid] = { items: {}, gp: 0, script: 0, ...data };
     return this.actors[uuid];
+  }
+
+  tokens(actor: string): string[] {
+    return this.tokensOf[actor] ?? [`Token.${actor}`];
   }
 
   private maybeFail(op: "take" | "give" | "money" | "untake") {
@@ -107,7 +117,8 @@ export class World {
           if (!test) return [];
           const a = world.actors[actor];
           if (anyOf.data?.target === "actors") {
-            return (a.near ?? []).filter((uuid) => test(uuid, world.actors[uuid])).map((uuid) => ({ kind: "actor", ref: uuid, qty: 1, name: uuid, img: "" }));
+            return (a.near ?? []).filter((uuid) => test(uuid, world.actors[uuid]))
+              .flatMap((uuid) => world.tokens(uuid).map((token) => ({ kind: "actor", ref: uuid, qty: 1, name: uuid, img: "", data: { token } })));
           }
           return Object.entries(a.items)
             .filter(([name]) => test(name, a))
@@ -116,6 +127,30 @@ export class World {
       },
       nearby: {
         check: (ing, actor) => ((world.actors[actor].near ?? []).includes(ing.ref) ? { ok: true } : { ok: false, reason: `${ing.name} not next to you` }),
+        async candidates(ing, actor) {
+          if (!(world.actors[actor].near ?? []).includes(ing.ref)) return [];
+          return world.tokens(ing.ref).map((token) => ({ kind: "actor", ref: ing.ref, qty: 1, name: ing.name, img: "", data: { token } }));
+        },
+      },
+      bodies: {
+        check(token, key, crafter, perCrafter) {
+          const by = world.used[token]?.[key];
+          if (by && (!perCrafter || by.includes(crafter))) return { ok: false, reason: `${token} used` };
+          if (world.noGM) return { ok: false, reason: "needs GM" };
+          return { ok: true };
+        },
+        async use(token, key, crafter, perCrafter) {
+          if (this.check(token, key, crafter, perCrafter).ok === false) throw new Error(`${token} used`);
+          const marks = (world.used[token] ??= {});
+          marks[key] = [...(marks[key] ?? []), crafter];
+          world.log.push(`use ${token} ${key} ${crafter}`);
+        },
+        async unuse(token, key, crafter) {
+          const by = (world.used[token]?.[key] ?? []).filter((b) => b !== crafter);
+          if (by.length) world.used[token][key] = by;
+          else delete world.used[token]?.[key];
+          world.log.push(`unuse ${token} ${key} ${crafter}`);
+        },
       },
       tables: {
         async roll(ing) {

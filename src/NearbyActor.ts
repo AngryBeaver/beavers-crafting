@@ -1,5 +1,7 @@
 import { AnyOf } from "./AnyOf.js";
 import { Settings } from "./Settings.js";
+import { onceKey } from "./core/model.js";
+import { foundryBodies } from "./foundry/bodies.js";
 
 /**
  * An actor dropped into "Required": a token of it must be next to a token of the crafting actor, on the scene the
@@ -143,15 +145,31 @@ export async function checkNearbyAnyOf(anyOf: AnyOf, component: ComponentData, a
  * the candidates of an actor AnyOf: one "actor next to you" component per matching token in reach, with the distance
  * of the AnyOf; chosen, it is checked like a dropped actor. An unlinked token stands for itself (its own actor uuid).
  */
-export async function anyOfActorCandidates(anyOf: AnyOf, component: ComponentData, actor): Promise<Component[]> {
+export async function anyOfActorCandidates(anyOf: AnyOf, component: ComponentData, actor, perToken = false): Promise<Component[]> {
   if (!canvas?.ready) return [];
   const { found } = await nearbyAnyOfTokens(anyOf, component, actor);
+  return uniqueCandidates(found, component, perToken);
+}
+
+/**
+ * one candidate per actor, the first token of it; perToken (a body in Cost, 5.6.0): one per token, as two tokens of a
+ * linked actor are two bodies
+ */
+function uniqueCandidates(tokens: any[], component: ComponentData, perToken: boolean): Component[] {
   const candidates: Component[] = [];
-  for (const token of found) {
+  const tokenOf = (c: Component) => (c as any).flags?.[Settings.NAMESPACE]?.token;
+  for (const token of tokens) {
     const candidate = tokenCandidate(token, component);
-    if (!candidates.some((c) => c.uuid === candidate.uuid)) candidates.push(candidate);
+    const same = perToken ? candidates.some((c) => tokenOf(c) === tokenOf(candidate)) : candidates.some((c) => c.uuid === candidate.uuid);
+    if (!same) candidates.push(candidate);
   }
   return candidates;
+}
+
+/** a dropped actor as body in Cost (5.6.0): one candidate per token of it in reach */
+export function nearbyActorCandidates(component: ComponentData, actor): Component[] {
+  if (!canvas?.ready || !actor) return [];
+  return uniqueCandidates(nearbyTokensOf(component, actor).found, component, true);
 }
 
 /** the token as the choice of an actor AnyOf: an "actor next to you" with the distance of the AnyOf */
@@ -174,15 +192,18 @@ export function tokenCandidate(token, component: ComponentData): Component {
 // check runs. Cheating is not guarded against: a player's own code could do the same in other ways.
 
 /** the candidates of an actor AnyOf among the vouched tokens (token documents) */
-export async function vouchedAnyOfCandidates(anyOf: AnyOf, component: ComponentData, crafter, tokens: any[]): Promise<Component[]> {
-  const candidates: Component[] = [];
+export async function vouchedAnyOfCandidates(anyOf: AnyOf, component: ComponentData, crafter, tokens: any[], perToken = false): Promise<Component[]> {
+  const matching: any[] = [];
   for (const token of tokens) {
     if (!token?.actor) continue;
-    if (!(await anyOf.executeActorMacro(token.actor, token, crafter)).value) continue;
-    const candidate = tokenCandidate(token, component);
-    if (!candidates.some((c) => c.uuid === candidate.uuid)) candidates.push(candidate);
+    if ((await anyOf.executeActorMacro(token.actor, token, crafter)).value) matching.push(token);
   }
-  return candidates;
+  return uniqueCandidates(matching, component, perToken);
+}
+
+/** a dropped actor as body in Cost (5.6.0) among the vouched tokens */
+export function vouchedActorCandidates(component: ComponentData, tokens: any[]): Component[] {
+  return uniqueCandidates(tokens.filter((token) => token?.actor && isOf(token, component)), component, true);
 }
 
 /** an actor next to you, met by a vouched token (token document) */
@@ -199,20 +220,36 @@ function inReach(token, component: ComponentData, crafter): boolean {
   return tokensInReach(crafter, distanceOf(component), (t) => t === token).found.length > 0;
 }
 
+/** an option the token fills: slot of Required (or of Cost: a body, 5.6.0), index of the option */
+export type TokenOption = { slot: string, index: number, section?: "requires" | "costs" };
+
+type SlotsOf = { id: string, options: { kind: string, ref: string, data?: any }[] }[];
+
 /**
- * whether the token fits an actor in Required of the recipe (5.0: a dropped actor, or an AnyOf of actors) and is in
- * reach; anyOfs: the AnyOf options (slot, index of the option) the token fits, to be filled with it
+ * whether the token fits an actor in Required of the recipe (5.0: a dropped actor, or an AnyOf of actors) or a body in
+ * Cost (5.6.0), and is in reach; anyOfs: the options (section, slot, index of the option) the token fills
  */
-export async function tokenFitsRecipe(recipe: { requires: { id: string, options: { kind: string, ref: string, data?: any }[] }[] }, token, crafter)
-  : Promise<{ fits: boolean, anyOfs: { slot: string, index: number }[] }> {
-  const anyOfs: { slot: string, index: number }[] = [];
+export async function tokenFitsRecipe(recipe: { requires: SlotsOf, costs?: SlotsOf }, token, crafter)
+  : Promise<{ fits: boolean, anyOfs: TokenOption[] }> {
+  const anyOfs: TokenOption[] = [];
   let fits = false;
   if (!canvas?.ready || !token?.actor || !crafter) return { fits, anyOfs };
-  for (const slot of recipe.requires || []) {
+  const lines = [
+    ...(recipe.requires || []).map((slot) => ({ slot, section: "requires" as const })),
+    // a body in Cost: only lines that use a body up
+    ...(recipe.costs || []).map((slot) => ({ slot, section: "costs" as const })),
+  ];
+  for (const { slot, section } of lines) {
     for (const [index, ing] of slot.options.entries()) {
+      // a body in Cost: only lines that use a body up, and only while this token can still pay them
+      if (section === "costs" && (!ing.data?.once || !foundryBodies.check((token.document ?? token).uuid,
+        onceKey(ing.data.once, ing.ref), crafter.uuid, !!ing.data.once.perCrafter).ok)) continue;
       const component = ing.data?.component ?? { type: ing.kind === "anyOf" ? Settings.ANYOF_SUBTYPE : ACTOR_TYPE, uuid: ing.ref };
       if (ing.kind === "actor") {
-        if (isOf(token, component) && inReach(token, component, crafter)) fits = true;
+        if (isOf(token, component) && inReach(token, component, crafter)) {
+          fits = true;
+          if (section === "costs") anyOfs.push({ slot: slot.id, index, section });
+        }
       } else if (ing.kind === "anyOf") {
         const entity = await fromUuid(ing.ref).catch(() => undefined);
         if (!entity || !AnyOf.isAnyOf(entity)) continue;
@@ -220,7 +257,7 @@ export async function tokenFitsRecipe(recipe: { requires: { id: string, options:
         if (anyOf.target !== "actors" || !inReach(token, component, crafter)) continue;
         if ((await anyOf.executeActorMacro(token.actor, token.document, crafter)).value) {
           fits = true;
-          anyOfs.push({ slot: slot.id, index });
+          anyOfs.push(section === "costs" ? { slot: slot.id, index, section } : { slot: slot.id, index });
         }
       }
     }

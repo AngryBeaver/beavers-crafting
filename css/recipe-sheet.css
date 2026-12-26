@@ -362,6 +362,63 @@
 .beavers-crafting.brs .brs-ic.del:hover {
     color: var(--brs-bad);
 }
+/* a body in Cost (5.6.0): a second line, used up once per body; the name to share it is optional */
+.beavers-crafting.brs .brs-once {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 6px;
+    border-top: 1px dashed var(--brs-line);
+    font-size: .84em;
+    color: var(--brs-muted);
+}
+.beavers-crafting.brs .brs-once-l {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--brs-acc);
+}
+.beavers-crafting.brs .brs-once-l i {
+    font-size: .85em;
+}
+.beavers-crafting.brs .brs-shared {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: var(--brs-field);
+    border: 1px solid transparent;
+}
+.beavers-crafting.brs .brs-shared:focus-within {
+    border-color: var(--brs-acc);
+}
+.beavers-crafting.brs .brs-shared i {
+    font-size: .85em;
+}
+.beavers-crafting.brs .brs-shared input {
+    flex: 1;
+    min-width: 0;
+    height: 22px;
+    padding: 0;
+    background: none;
+}
+.beavers-crafting.brs .brs-shared input::placeholder {
+    font-style: italic;
+    color: var(--brs-muted);
+}
+.beavers-crafting.brs .brs-percrafter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+}
 .beavers-crafting.brs .brs-or {
     display: flex;
     align-items: center;

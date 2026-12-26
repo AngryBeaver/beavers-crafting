@@ -27,6 +27,7 @@
     }
   ],
   "esmodules": "{{sources}}",
+  "socket": true,
   "styles": "{{css}}",
   "packs": [
     {

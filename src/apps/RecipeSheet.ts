@@ -212,6 +212,13 @@ export class RecipeSheet {
             hasCrafted: hasCraftedFlag && section !== "results" && ing.kind === "item",
             crafted: !!component.flags?.[NS]?.isCrafted,
             hasNoStack: section === "results" && ing.kind === "item",
+            // a body in Cost (5.6.0): used up once per body; the shared name and per crafter are optional
+            once: section === "costs" && ing.data?.once ? {
+              shared: ing.data.once.shared ?? "",
+              sharedPath: `${path}.data.once.shared`,
+              perCrafter: !!ing.data.once.perCrafter,
+              perCrafterPath: `${path}.data.once.perCrafter`,
+            } : undefined,
             noStack: !!component.flags?.[NS]?.noStack,
             clickable: clickable && !isMoney && !!ing.ref,
           };
@@ -291,8 +298,10 @@ export class RecipeSheet {
 
     // activation: where the recipe is started; nothing set is the crafting window
     const activationLabel = (type: ActivationType) => game["i18n"].localize(`beaversCrafting.activation.${type}.label`);
+    // an actor in Required, or a body in Cost (5.6.0): the token context has a token to start on
     const hasActorRequired = recipe.requires.some(slot => slot.options.some(ing => ing.kind === "actor"
-      || (ing.kind === "anyOf" && (ing.data?.component?.flags?.[NS]?.anyOfTarget === "actors" || AnyOf.isActorAnyOfSync({...ing.data?.component, type: Settings.ANYOF_SUBTYPE, uuid: ing.ref})))));
+      || (ing.kind === "anyOf" && (ing.data?.component?.flags?.[NS]?.anyOfTarget === "actors" || AnyOf.isActorAnyOfSync({...ing.data?.component, type: Settings.ANYOF_SUBTYPE, uuid: ing.ref})))))
+      || recipe.costs.some(slot => slot.options.some(ing => !!ing.data?.once));
     const activations = activationsOf(recipe);
     const timeToCraft = timeToCraftView(recipe.time);
     const atOnce = (type: ActivationType) => !!recipe.activationOptions?.[type]?.atOnce;
@@ -678,16 +687,17 @@ export class RecipeSheet {
       return;
     }
 
-    // an actor: a token of it must be next to me, only as a requirement
+    // an actor: a token of it must be next to me; in Cost a body (5.6.0): paying uses the token up, once
     if (data.type === "Actor") {
-      if (section !== "requires") {
+      if (section === "results") {
         ui.notifications?.warn(game["i18n"].localize("beaversCrafting.nearby.onlyRequired"));
         return;
       }
       const actor: any = await fromUuid(data.uuid);
       if (actor) {
         const component = {...actorComponent(actor)};
-        this._add(section, slot, {kind: "actor", ref: actor.uuid, qty: 1, name: actor.name, img: actor.img, data: {component}});
+        this._add(section, slot, {kind: "actor", ref: actor.uuid, qty: 1, name: actor.name, img: actor.img,
+          data: section === "costs" ? {component, once: {id: newId()}} : {component}});
       }
       return;
     }
@@ -714,12 +724,16 @@ export class RecipeSheet {
       if (AnyOf.isAnyOf(entity)) {
         component.type = Settings.ANYOF_SUBTYPE;
         if (new AnyOf(entity).target === "actors") {
-          // actors next to me: only a requirement, its number is the distance
-          if (section !== "requires") {
+          // actors next to me: a requirement, or a body in Cost (5.6.0); its number is the distance
+          if (section === "results") {
             ui.notifications?.warn(game["i18n"].localize("beaversCrafting.nearby.anyOfOnlyRequired"));
             return;
           }
           foundry.utils.setProperty(component, `flags.${NS}.anyOfTarget`, "actors");
+          if (section === "costs") {
+            this._add(section, slot, {...base, kind: "anyOf", data: {component, once: {id: newId()}}});
+            return;
+          }
         }
         this._add(section, slot, {...base, kind: "anyOf", data: {component}});
         return;

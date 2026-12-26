@@ -23,6 +23,24 @@ export interface Ingredient {
   data?: Record<string, any>;
 }
 
+/**
+ * a body in Cost (5.6.0, ingredient data.once): an actor next to the crafter, dropped or an AnyOf of actors. Paying it
+ * uses its token up, once. id: given when it is put in Cost, the key of "only this recipe" (it stays the same in every
+ * copy of the recipe); shared: recipes with the same name use a body up together; perCrafter: once per crafter.
+ */
+export interface Once {
+  id?: string;
+  shared?: string;
+  perCrafter?: boolean;
+  /** the key it is counted under, set when the body is chosen (onceKey) */
+  key?: string;
+}
+
+/** the key a body is counted under: the shared name, else the id of the line, else the fallback (e.g. the ref) */
+export function onceKey(once: Once | undefined, fallback: string): string {
+  return once?.shared?.trim() || once?.id || fallback;
+}
+
 /** one line of a section; several options are a choice ("one of") */
 export interface Slot {
   id: string;

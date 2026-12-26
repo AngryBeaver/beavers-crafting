@@ -1,5 +1,24 @@
 # Changelog
 
+## 5.6.0
+### A body in Cost
+![bodyCost.png](pictures/bodyCost.png)
+
+- an actor or an AnyOf of actors can be dropped into **Cost**: a body that is used up once, e.g. harvest a creature
+  only once. A token of it must be next to the crafter (the ruler is the distance, as in Required); paying the cost
+  marks that token (a flag on the token document) and it cannot pay this cost again. A result still refuses actors.
+- the line has a second line in the recipe sheet: **once per body**, an optional **name** to share it (recipes with
+  the same name use a body up together; empty: only this recipe) and the switch **per crafter** (each crafter once).
+- several tokens: only the ones that can still pay are offered, one token pays only one line, each token of an
+  unlinked actor is a body of its own. A failed crafting gives the body back unless the cost is kept on fail.
+- the crafting window marks the line **once**, with the shared name (**once · harvest**) and a person icon for per
+  crafter; a used-up body says so. The token menu lists a recipe only while the token can still pay it.
+- `ctx.targetActor` is the body when Required has no actor.
+- a player's crafting asks the Gamemaster's client to set the mark (the module now uses a socket): a Gamemaster must
+  be online, otherwise the crafting does not start.
+- the Gamemaster's token menu has **Reset crafting** on a used-up token; API `usedOf(tokenUuid)` and
+  `resetUsed(tokenUuid, key?)`.
+
 ## 5.5.2
 - Needs Beaver's System Interface 2.8.0 or newer: every system adapter is built in now, so the modules bsa-D35E,
   bsa-dnd4e, bsa-fallout and bsa-sfrpg are no longer recommended (they can be uninstalled).

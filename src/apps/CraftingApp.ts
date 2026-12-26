@@ -10,7 +10,7 @@ import { RecipeKnowledge } from "../RecipeKnowledge.js";
 import { LearnRequests } from "../LearnRequests.js";
 import { copy, type Ingredient, type Recipe as RecipeV5, type Section } from "../core/model.js";
 import { candidatesOf, choiceKey, type Plan } from "../core/plan.js";
-import { getKind, hasKind } from "../core/kinds.js";
+import { freeBodies, getKind, hasKind } from "../core/kinds.js";
 import type { Evaluation, EvaluationLine } from "../core/evaluate.js";
 import { foundryPorts } from "../foundry/ports.js";
 import { previewOf, recipeOfLegacy, SECTION_TYPE, statusOf, TYPE_SECTION } from "../foundry/catalog.js";
@@ -47,6 +47,8 @@ interface SlotView {
     scriptQty?: boolean,
     /** an actor next to me: show the distance instead of a quantity */
     isActor?: boolean,
+    /** a body in Cost (5.6.0): used up once per body; its shared name and per crafter, for the tooltip */
+    once?: { text: string, perCrafter: boolean, tooltip: string },
     reason?: string,
     clickable: boolean,
     crafted: boolean,
@@ -134,7 +136,7 @@ export class CraftingApp extends Application {
         /** how many check steps the window shows (the checks code "chosen" set) */
         checkStepCount?: number,
         /** started from a token (token context): this recipe, with the token filled into these AnyOf lines */
-        preset?: { recipe: string, token, anyOfs: { slot: string, index: number }[], applied?: boolean },
+        preset?: { recipe: string, token, anyOfs: { slot: string, index: number, section?: "requires" | "costs" }[], applied?: boolean },
     };
 
     constructor(actor, options: any = {}) {
@@ -292,7 +294,7 @@ export class CraftingApp extends Application {
     }
 
     /** token context: the crafting window of the actor, with the recipe selected and the token filled in */
-    static openFor(actor, recipeUuid: string, token, anyOfs: { slot: string, index: number }[] = []) {
+    static openFor(actor, recipeUuid: string, token, anyOfs: { slot: string, index: number, section?: "requires" | "costs" }[] = []) {
         const open = Object.values(ui.windows).find(app => app instanceof CraftingApp && app.data.actor?.uuid === actor.uuid) as CraftingApp | undefined;
         const app = open || new CraftingApp(actor);
         app.data.preset = {recipe: recipeUuid, token, anyOfs};
@@ -404,6 +406,7 @@ export class CraftingApp extends Application {
             // money a recipe's code added (ctx.costs.money) comes without a picture: the coins of its currency
             const money = isMoney ? getCurrencyComponent(ing.ref, ing.qty) : undefined;
             const need = isActor ? Number(component.quantity ?? ing.qty) : ing.qty;
+            const once = ing.data?.once;
             return {
                 type, group, key,
                 uuid: isMoney ? "" : ing.ref,
@@ -419,6 +422,12 @@ export class CraftingApp extends Application {
                 customView: expanded ? this.data.anyOfViews.get(anyOfKey) : undefined,
                 isScript,
                 isActor,
+                once: once ? {
+                    // the shared name is on the line itself: "once · harvest"
+                    text: [game["i18n"].localize("beaversCrafting.body.once"), once.shared?.trim()].filter(s => s).join(" · "),
+                    perCrafter: !!once.perCrafter,
+                    tooltip: onceTooltip(once),
+                } : undefined,
                 scriptQty: isScript && !isActor && ing.qty > 1,
                 reason,
                 clickable: clickable && !choosable && !isAnyOf && !isScript && !isMoney,
@@ -841,9 +850,11 @@ export class CraftingApp extends Application {
             const section = TYPE_SECTION[type];
             const plan = this.data.plan!;
             // an AnyOf lists the matching items with how many there are; another kind lists what its resolve offers
+            // a body in Cost (5.6.0): only the tokens that can still pay, as the plan sees them
+            const ports = foundryPorts();
             const {candidates, actor} = option.kind === "anyOf"
-                ? {candidates: await foundryPorts().matcher.candidates(option, this.data.actor.uuid, section), actor: this.data.actor.uuid}
-                : await candidatesOf(plan, section, option, foundryPorts());
+                ? {candidates: freeBodies(await ports.matcher.candidates(option, this.data.actor.uuid, section), option, this.data.actor.uuid, ports).free, actor: this.data.actor.uuid}
+                : await candidatesOf(plan, section, option, ports);
             this.data.anyOfCandidates.set(anyOfKey, candidates);
             this.data.anyOfViews.delete(anyOfKey);
             const kind = hasKind(option.kind) ? getKind(option.kind) : undefined;
@@ -1005,4 +1016,12 @@ export class CraftingApp extends Application {
     protected _canDragDrop(selector: string): boolean {
         return true;
     }
+}
+
+/** the tooltip of a body in Cost (5.6.0): used up once per body, its shared name, per crafter */
+export function onceTooltip(once: { shared?: string, perCrafter?: boolean }): string {
+    const t = (key: string, data?: object) => game["i18n"].format(`beaversCrafting.body.${key}`, data);
+    const parts = [t(once.perCrafter ? "oncePerCrafter" : "oncePerBody")];
+    if (once.shared?.trim()) parts.push(t("sharedAs", {name: once.shared.trim()}));
+    return parts.join(" · ");
 }

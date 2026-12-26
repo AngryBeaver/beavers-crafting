@@ -735,6 +735,17 @@ beavers-recipe
     font-size: .8em;
     color: var(--color-warm-1, #ee9b3a);
 }
+/* the Gamemaster's reset of a body used up by crafting (5.6.0) */
+.beavers-crafting.bc-token-actions .bc-ta-reset {
+    border-top: 1px solid #fff2;
+    border-radius: 0 0 4px 4px;
+}
+.beavers-crafting.bc-token-actions .bc-ta-reset i {
+    width: 26px;
+    flex: none;
+    text-align: center;
+    opacity: .75;
+}
 
 /* code a player changed last: a Gamemaster trusts it (recipe, AnyOf and Script sheets) */
 .bc-trust {

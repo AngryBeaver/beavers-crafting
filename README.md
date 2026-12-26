@@ -136,6 +136,10 @@ that actor must stand next to a token of the crafting actor, on the scene you lo
 Ingredients and money that are used up.
 Anything else can be paid with a [Script](#script), e.g. uses of a feature, spell slots or XP.
 
+**A body, used up once**: drop an actor or an [AnyOf of actors](#any-actor-next-to-you) into Cost, e.g. "any dead
+creature" for a recipe that skins it. A token of it must be next to the crafter, as in Required, and paying the cost
+uses that token up: it cannot pay this cost again. See [A body in Cost](#a-body-in-cost).
+
 ### Results
 What the crafting gives on success: items, containers, roll tables or macros.
 - A roll table with quantity 3 is rolled three times.
@@ -174,7 +178,8 @@ Where the recipe is started. The section is folded; nothing set means the crafti
 - **Crafting window**: the recipe is listed in the crafting window.
 - **Token context**: right-click a token on the scene and the recipe is listed next to it, with its name and image.
   It is listed when the token fits an actor in Required ([an actor next to you](#required) or an
-  [AnyOf of actors](#any-actor-next-to-you)), is in reach and no wall is in between. Below its name the menu shows the
+  [AnyOf of actors](#any-actor-next-to-you)) or a [body in Cost](#a-body-in-cost) it can still pay, is in reach and no
+  wall is in between. Below its name the menu shows the
   check it rolls (e.g. *Survival:dc 13*). A click opens the crafting window with the recipe selected and the token
   filled in: check the costs and start it.
   See it in use: [Beaver's Looting](#looting-and-harvesting-dnd5e) searches and harvests dead creatures this way.
@@ -344,14 +349,58 @@ that …", e.g. any dead creature to loot or any NPC. Its macro gets `actor`, `t
 return actor.statuses.has("dead")      // any dead creature
 return actor.type === "npc"            // any NPC
 ```
-- Only in **Required**, like [an actor next to you](#required): the number of the line (ruler) is the distance in grid
+- In **Required**, like [an actor next to you](#required): the number of the line (ruler) is the distance in grid
   spaces, a token behind a wall does not count, your own token never counts.
+- In **Cost** it is a body that is used up once: see [A body in Cost](#a-body-in-cost).
 - Test it by dropping an actor on the drop area of the AnyOf sheet.
 - When crafting, the matching tokens in reach are the choices; the crafting window says why it is missing (no token,
   none matches in reach, a wall in between).
 
 ![anyOfActors.png](pictures/anyOfActors.png)
 ![anyOfActorsCrafting.png](pictures/anyOfActorsCrafting.png)
+
+### A body in Cost
+An actor or an AnyOf of actors in **Cost** is a body that is used up once: harvest a creature only once, search a
+body only once. A token of it must be next to the crafter (the ruler is the distance, as in Required); paying the cost
+marks that token, and the marked token cannot pay this cost again.
+
+The line has a second line in the recipe sheet:
+- **once per body**: always on, it is what a body in Cost does. Nothing to fill in.
+- **name (optional)**: leave it empty and only this recipe counts: "Skin" uses a wolf up for "Skin" alone.
+
+  ![bodyCostEmpty.png](pictures/bodyCostEmpty.png)
+
+  Give several recipes the same name, e.g. `harvest` on "Skin" and on "Take horn", and they use a body up together:
+  whichever runs first, the other no longer finds it.
+
+  ![bodyCost.png](pictures/bodyCost.png)
+- **per crafter**: each crafter can use a body once, instead of once for everyone.
+
+In the crafting window the line is marked **once**, with the shared name when there is one (**once · harvest**) and
+a person icon for per crafter. A body that is used up says so ("Wolf is used up already").
+
+![bodyWindow.png](pictures/bodyWindow.png)
+
+What happens with several actors:
+- Several matching tokens in reach: the crafter chooses one, only that one is marked. Tokens already used up are not
+  offered; when one is left it is taken without asking. Started from the [token menu](#actions-on-tokens), the
+  clicked token is the body, and a used-up token no longer lists the recipe.
+- A dropped actor with several tokens (unlinked tokens of one wolf): each token is a body of its own.
+- Two body lines in one Cost: each needs another token; one token pays only one line.
+- A crafting that fails: the cost rules decide. Without "keep on fail" the body is given back (the mark is removed),
+  with it the body stays used up.
+- The target of the recipe's code (`ctx.targetActor`) is the body when Required has no actor.
+
+The mark is a flag on the token, so a new token of the same creature is a fresh body. Players cannot change tokens of
+the Gamemaster, so their crafting asks the Gamemaster's client to set the mark: a Gamemaster must be online, otherwise
+the crafting does not start ("A Gamemaster must be online to use up this body"). The Gamemaster can take the marks
+away with **Reset crafting** in the token menu (right-click the token), or in a macro:
+
+```js
+game["beavers-crafting"].usedOf(token.document.uuid)      // { harvest: { by: [actor uuids], at: world time } }
+await game["beavers-crafting"].resetUsed(token.document.uuid)             // all marks
+await game["beavers-crafting"].resetUsed(token.document.uuid, "harvest")  // one name (or the line's id)
+```
 
 ## Script
 A Script is an item (like AnyOf) with a small script, for a requirement or cost that is not an item. Create it with
@@ -564,7 +613,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-26, beavers-crafting 5.5.1, Beaver's System Interface 2.8.0): create recipes of every check
+**Tested in** (2026-12-26, beavers-crafting 5.6.0, Beaver's System Interface 2.8.2): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |

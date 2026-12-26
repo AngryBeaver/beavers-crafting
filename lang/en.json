@@ -60,6 +60,13 @@
       "title": "Inventory"
     },
     "recipeSheet": {
+      "once": "once per body",
+      "onceHint": "A body in Cost: paying it uses the token up, it cannot pay this cost again.",
+      "sharedLabel": "Shared as",
+      "sharedPlaceholder": "name (optional)",
+      "sharedHint": "Optional. Leave it empty and only this recipe uses the body up. Recipes with the same name use it up together.",
+      "perCrafter": "per crafter",
+      "perCrafterHint": "Each crafter can use a body once, instead of once for everyone.",
       "noFolder": "no folder",
       "insertExample": "Insert example",
       "chooseCheck": "choose…",
@@ -380,13 +387,27 @@
     "nearby": {
       "noMatch": "no token within {distance} spaces matches {name}",
       "noMatchNext": "no token next to you matches {name}",
-      "anyOfOnlyRequired": "An AnyOf of actors can only be required: a matching token must be next to the crafter.",
+      "anyOfOnlyRequired": "An AnyOf of actors can be required or a cost (a body used up once), not a result.",
       "noToken": "{actor} has no token on this scene, so \"{name}\" cannot be next to it.",
       "notNext": "not next to {name}",
       "notWithin": "{name} is not within {distance} spaces",
       "blocked": "a wall is between you and {name}",
-      "onlyRequired": "An actor can only be required: a token of it must be next to the crafter.",
+      "onlyRequired": "An actor can be required or a cost (a body used up once), not a result.",
       "distance": "Distance in grid spaces (1: next to)"
+    },
+    "body": {
+      "once": "once",
+      "oncePerBody": "Used up once per body",
+      "oncePerCrafter": "Used up once per body and crafter",
+      "sharedAs": "shared as {name}",
+      "used": "{name} is used up already",
+      "twice": "{name} can pay only one line",
+      "gone": "The token of the body is gone.",
+      "needsGM": "A Gamemaster must be online to use up this body.",
+      "noReset": "Only a Gamemaster or the token's owner can reset it.",
+      "reset": "Reset crafting",
+      "resetHint": "Bodies used up by crafting: this token can pay again.",
+      "resetDone": "{name} can be used for crafting again."
     },
     "lucky": {
       "description": "If the actor has the Lucky feat, a failed crafting check can be retried once for a Luck Point.",

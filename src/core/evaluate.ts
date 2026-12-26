@@ -26,7 +26,9 @@ export interface Evaluation {
 function sum(ings: Ingredient[]): Ingredient[] {
   const out: Ingredient[] = [];
   for (const ing of ings) {
-    const same = out.find((o) => o.kind === ing.kind && o.ref === ing.ref && (o.data?.actor ?? "") === (ing.data?.actor ?? ""));
+    // two tokens of one actor are two bodies (5.6.0)
+    const same = out.find((o) => o.kind === ing.kind && o.ref === ing.ref && (o.data?.actor ?? "") === (ing.data?.actor ?? "")
+      && (o.data?.token ?? "") === (ing.data?.token ?? ""));
     if (same) same.qty += ing.qty;
     else out.push({ ...ing });
   }

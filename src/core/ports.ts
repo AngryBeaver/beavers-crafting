@@ -36,6 +36,21 @@ export interface Matcher {
 /** an actor as requirement: a token of it next to the crafter */
 export interface Nearby {
   check(ing: Ingredient, actor: string): { ok: boolean; reason?: string };
+  /** a dropped actor as body in Cost (5.6.0): one candidate per token of it in reach, with data.token */
+  candidates?(ing: Ingredient, actor: string): Promise<Ingredient[]>;
+}
+
+/**
+ * bodies in Cost (5.6.0): a token is used up per key (the shared name or the line), for everyone or per crafter.
+ * token: the uuid of the token document; crafter: the uuid of the crafting actor.
+ */
+export interface Bodies {
+  /** whether the token can still pay: not used up, and it can be marked (the crafter owns it or a GM is online) */
+  check(token: string, key: string, crafter: string, perCrafter: boolean): { ok: boolean; reason?: string };
+  /** marks it used; throws when it was used up meanwhile */
+  use(token: string, key: string, crafter: string, perCrafter: boolean): Promise<void>;
+  /** takes the mark of the crafter back (a refunded cost) */
+  unuse(token: string, key: string, crafter: string): Promise<void>;
 }
 
 /** a roll table: what one roll gives */
@@ -82,6 +97,8 @@ export interface Ports {
   scripts: Scripts;
   matcher: Matcher;
   nearby: Nearby;
+  /** bodies in Cost (5.6.0); without it a body is never used up */
+  bodies?: Bodies;
   tables: Tables;
   checks: Checks;
   code: Code;

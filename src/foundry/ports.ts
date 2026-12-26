@@ -8,7 +8,8 @@ import { Settings } from "../Settings.js";
 import { Script } from "../Script.js";
 import { AnyOf } from "../AnyOf.js";
 import { copyContents, getActorContentPool, isAnyContainer } from "../ContainerHandler.js";
-import { anyOfActorCandidates, checkNearbyActor, tokenCandidate, vouchedActorFits, vouchedAnyOfCandidates } from "../NearbyActor.js";
+import { anyOfActorCandidates, checkNearbyActor, nearbyActorCandidates, tokenCandidate, vouchedActorCandidates, vouchedActorFits, vouchedAnyOfCandidates } from "../NearbyActor.js";
+import { foundryBodies } from "./bodies.js";
 import { callCheckResultHook } from "../CheckResultHook.js";
 import { markDeleted, markReplaced } from "../helpers/Compat.js";
 import { legacyHooks, legacyRecipe, recipeCode, withDocs } from "./code.js";
@@ -44,6 +45,14 @@ export function ingredientOf(component: Component, kind = "item"): Ingredient {
     img: component.img,
     data: { component: { ...component } },
   };
+}
+
+/** a token as "actor next to you" ingredient: data.token is the uuid of its token document (5.6.0) */
+function tokenIngredient(component: Component): Ingredient {
+  const ing = { ...ingredientOf(component, "actor"), qty: 1 };
+  const token = (component as any).flags?.[NS]?.token;
+  if (token) ing.data = { ...ing.data, token };
+  return ing;
 }
 
 /** a result is marked as crafted, by whom (separate crafted items, see main.js) */
@@ -183,10 +192,12 @@ export function foundryPorts(code: Code = recipeCode, vouched: { tokens?: any[] 
         const component = componentOf(ing);
         if (anyOf.target === "actors") {
           const vouchedFor = vouchedTokens();
+          // a body in Cost (5.6.0) is a token: two tokens of one linked actor are two bodies
+          const perToken = !!ing.data?.once;
           const tokens = vouchedFor
-            ? await vouchedAnyOfCandidates(anyOf, component, actorOf(actor), vouchedFor)
-            : await anyOfActorCandidates(anyOf, component, actorOf(actor));
-          return tokens.map((c) => ({ ...ingredientOf(c, "actor"), qty: 1 }));
+            ? await vouchedAnyOfCandidates(anyOf, component, actorOf(actor), vouchedFor, perToken)
+            : await anyOfActorCandidates(anyOf, component, actorOf(actor), perToken);
+          return tokens.map((c) => tokenIngredient(c));
         }
         const pool = section === "results" ? game["items"].contents : getActorContentPool(actorOf(actor));
         return (await anyOf.filter(pool)).map((c) => ingredientOf(c));
@@ -199,7 +210,14 @@ export function foundryPorts(code: Code = recipeCode, vouched: { tokens?: any[] 
         if (vouchedFor && vouchedActorFits(component, vouchedFor)) return { ok: true };
         return checkNearbyActor(component, actorOf(actor));
       },
+      async candidates(ing, actor) {
+        const component = componentOf(ing, ing.data?.component?.quantity ?? 1);
+        const vouchedFor = vouchedTokens();
+        const tokens = vouchedFor ? vouchedActorCandidates(component, vouchedFor) : nearbyActorCandidates(component, actorOf(actor));
+        return tokens.map((c) => tokenIngredient(c));
+      },
     },
+    bodies: foundryBodies,
     tables: {
       async roll(ing) {
         const table: any = await fromUuid(ing.ref);

@@ -2,7 +2,7 @@
  * The registry of ingredient kinds (design 3). The engine never asks "is this money?": each kind evaluates,
  * resolves, applies and reverts itself. Other kinds register the same way (value #28, place #19, hours #23).
  */
-import type { Crafting, Entry, Ingredient, Section } from "./model.js";
+import { onceKey, type Crafting, type Entry, type Ingredient, type Once, type Section } from "./model.js";
 import type { Ports } from "./ports.js";
 import { contextFor } from "./ctx.js";
 
@@ -188,14 +188,89 @@ registerKind({
   },
 });
 
-/** an actor next to the crafter: a requirement, nothing is taken */
+/**
+ * a body in Cost (5.6.0): of the actors found for a line with data.once, those whose token can still pay, each with the
+ * once of the line and the key it is counted under (and keepOnFail of the line). A line without once: found as it is.
+ * reason: why a found one can not pay (used up, no Gamemaster online).
+ */
+export function freeBodies(found: Ingredient[], ing: Ingredient, crafter: string, ports: Ports): { free: Ingredient[]; reason?: string } {
+  const once: Once | undefined = ing.data?.once;
+  if (!once) return { free: found };
+  const key = onceKey(once, ing.ref);
+  const free: Ingredient[] = [];
+  let reason: string | undefined;
+  for (const c of found) {
+    const r = bodyCheck(c.data?.token, key, crafter, once, ports);
+    if (r.ok) free.push({ ...c, qty: 1, keepOnFail: ing.keepOnFail, data: { ...c.data, once: { ...once, key } } });
+    else reason ??= r.reason;
+  }
+  return { free, reason };
+}
+
+function bodyCheck(token: string | undefined, key: string, crafter: string, once: Once, ports: Ports): { ok: boolean; reason?: string } {
+  // without a token there is nothing to mark (e.g. no canvas and nothing vouched)
+  if (!token || !ports.bodies) return { ok: true };
+  return ports.bodies.check(token, key, crafter, !!once.perCrafter);
+}
+
+/**
+ * an actor next to the crafter: a requirement, nothing is taken. In Cost (data.once, 5.6.0) it is a body: resolved to
+ * one of its tokens in reach that can still pay, and paying uses that token up (a mark on the token).
+ */
 registerKind({
   id: "actor",
+  async resolve(ing, actor, ports) {
+    // a requirement, or a body whose token is chosen already: as it is
+    if (!ing.data?.once || ing.data?.token || !ports.nearby.candidates) return { ingredients: [ing] };
+    const { free, reason } = freeBodies(await ports.nearby.candidates(ing, actor), ing, actor, ports);
+    if (free.length === 0) return { problem: reason ?? (ports.nearby.check(ing, actor).reason || ing.name) };
+    return free.length === 1 ? { ingredients: free } : { candidates: free };
+  },
   async evaluate(ings, actor, ports) {
-    return ings.map((ing) => {
-      const { ok, reason } = ports.nearby.check(ing, actor);
-      return { ing, ok, reason: ok ? undefined : reason || ing.name };
-    });
+    const lines: EvalLine[] = [];
+    for (const ing of ings) {
+      const near = ports.nearby.check(ing, actor);
+      const once: Once | undefined = ing.data?.once;
+      if (!near.ok || !once) {
+        lines.push({ ing, ok: near.ok, reason: near.ok ? undefined : near.reason || ing.name });
+        continue;
+      }
+      // the same token for two lines (summed by evaluate): it pays only one of them
+      if (ing.qty > 1) {
+        lines.push({ ing, ok: false, reason: text(ports, "beaversCrafting.body.twice", { name: ing.name }) });
+        continue;
+      }
+      // not chosen yet (preview): one token that can still pay is enough
+      const found = !ing.data?.token && ports.nearby.candidates ? freeBodies(await ports.nearby.candidates(ing, actor), ing, actor, ports) : undefined;
+      const r = found ? { ok: found.free.length > 0, reason: found.reason } : bodyCheck(ing.data?.token, once.key ?? onceKey(once, ing.ref), actor, once, ports);
+      lines.push({ ing, ok: r.ok, reason: r.ok ? undefined : r.reason || ing.name });
+    }
+    return lines;
+  },
+  async apply(entries, ports, crafting) {
+    const done: Entry[] = [];
+    try {
+      for (const e of entries) {
+        const once: Once | undefined = e.data?.once;
+        if (e.op !== "take" || !once || !e.data?.token || !ports.bodies) continue;
+        await ports.bodies.use(e.data.token, once.key ?? onceKey(once, e.ref), crafting.crafter, !!once.perCrafter);
+        done.push(e);
+      }
+    } catch (error) {
+      // the run is not done: the marks it made are taken back
+      for (const e of done.reverse()) {
+        await ports.bodies!.unuse(e.data!.token, e.data!.once.key ?? onceKey(e.data!.once, e.ref), crafting.crafter).catch(() => undefined);
+      }
+      throw error;
+    }
+    return entries.map(() => undefined);
+  },
+  async revert(entries, ports, crafting) {
+    for (const e of [...entries].reverse()) {
+      const once: Once | undefined = e.data?.once;
+      if (e.op !== "take" || !once || !e.data?.token || !ports.bodies) continue;
+      await ports.bodies.unuse(e.data.token, once.key ?? onceKey(once, e.ref), crafting.crafter);
+    }
   },
 });
 
@@ -203,19 +278,22 @@ registerKind({
 registerKind({
   id: "anyOf",
   async resolve(ing, actor, ports, preview, section) {
-    const found = await ports.matcher.candidates(ing, actor, section);
-    const candidates = found.map((c) => ({ ...c, qty: ing.qty, keepOnFail: ing.keepOnFail, giveOnFail: ing.giveOnFail, data: { ...c.data, anyOf: ing } }));
-    if (candidates.length === 0) return { problem: text(ports, "beaversCrafting.anyOf.noMatch", { anyOf: ing.name }) };
+    // a body in Cost (5.6.0): only the tokens that can still pay
+    const { free: found, reason } = freeBodies(await ports.matcher.candidates(ing, actor, section), ing, actor, ports);
+    const candidates = found.map((c) => ({ ...c, qty: ing.data?.once ? 1 : ing.qty, keepOnFail: ing.keepOnFail, giveOnFail: ing.giveOnFail, data: { ...c.data, anyOf: ing } }));
+    if (candidates.length === 0) return { problem: reason ?? text(ports, "beaversCrafting.anyOf.noMatch", { anyOf: ing.name }) };
     return candidates.length === 1 ? { ingredients: candidates } : { candidates };
   },
   /** not resolved yet (preview): met when one candidate is there in the quantity */
   async evaluate(ings, actor, ports) {
     const lines: EvalLine[] = [];
     for (const ing of ings) {
-      const found = await ports.matcher.candidates(ing, actor);
-      const isActor = found.some((c) => c.kind === "actor");
+      // a body in Cost (5.6.0): only the tokens that can still pay
+      const { free: found, reason } = freeBodies(await ports.matcher.candidates(ing, actor), ing, actor, ports);
+      const isActor = found.some((c) => c.kind === "actor") || !!ing.data?.once;
       const have = found.reduce((max, c) => Math.max(max, c.qty), 0);
-      lines.push({ ing, have: isActor ? undefined : have, ok: isActor ? found.length > 0 : have >= ing.qty });
+      const ok = isActor ? found.length > 0 : have >= ing.qty;
+      lines.push({ ing, have: isActor ? undefined : have, ok, reason: ok ? undefined : reason });
     }
     return lines;
   },

@@ -246,7 +246,11 @@ export function choiceKey(section: Section, slotId: string): string {
   return `${section}:${slotId}`;
 }
 
-/** the first actor matched in the requirements is the target (FEATURES 9), unless one is set */
+/**
+ * the first actor matched in the requirements is the target (FEATURES 9), unless one is set; else the first body in
+ * Cost (5.6.0). A dropped actor of Required is no match: it resolves to itself.
+ */
 function setTarget(p: Plan, section: Section, ing: Ingredient) {
-  if (ing.kind === "actor" && section === "requires" && p.target === undefined) p.target = ing.ref;
+  if (ing.kind !== "actor" || p.target !== undefined) return;
+  if ((section === "requires" && ing.data?.anyOf) || (section === "costs" && ing.data?.once)) p.target = ing.ref;
 }
