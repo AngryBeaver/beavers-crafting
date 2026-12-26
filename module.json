@@ -112,8 +112,8 @@
         "type": "module",
         "manifest": "https://github.com/AngryBeaver/beavers-system-interface/releases/latest/download/module.json",
         "compatibility": {
-          "minimum": "2.7.0",
-          "verified": "2.7.0"
+          "minimum": "2.8.0",
+          "verified": "2.8.0"
         }
       }
     ],
@@ -141,28 +141,7 @@
         "type": "module",
         "manifest": "https://github.com/AngryBeaver/beavers-potions/releases/latest/download/module.json",
         "reason": "50 magical potions, the mushrooms to brew them and their recipes (dnd5e, a5e, D35E, pf1, pf2e)"
-      },
-      {
-        "id": "bsa-D35E",
-        "type": "module",
-        "manifest": "https://github.com/AngryBeaver/bsa-d35e/releases/latest/download/module.json"
-      },
-      {
-        "id": "bsa-dnd4e",
-        "type": "module",
-        "manifest": "https://github.com/AngryBeaver/bsa-dnd4e/releases/latest/download/module.json"
-      },
-      {
-        "id": "bsa-fallout",
-        "type": "module",
-        "manifest": "https://github.com/AngryBeaver/bsa-fallout/releases/latest/download/module.json"
-      },
-      {
-        "id": "bsa-sfrpg",
-        "type": "module",
-        "manifest": "https://github.com/AngryBeaver/bsa-sfrpg/releases/latest/download/module.json"
       }
-
     ]
   },
   "compatibility": {

@@ -17,7 +17,7 @@ A recipe can
 
 It works in possibly every system through the [Beaver's System Interface](https://github.com/AngryBeaver/beavers-system-interface) ([list of adaption layers](https://github.com/AngryBeaver/beavers-system-interface/wiki/BSA-x-links)).
 
-Last tested on 2026-12-20 in 16 systems, see [Compatibility](#compatibility).
+Last tested on 2026-12-26 in 16 systems, see [Compatibility](#compatibility).
 
 **Ready-made content:** [50 potions to brew](#potion-recipes-dnd5e-a5e-d35e-pf1-pf2e) (dnd5e, a5e, D35E, pf1, pf2e) as a module of their own,
 a [recipe for every tool](#tool-recipes-dnd5e) of the D&D 2024 rules out of the box (dnd5e), and
@@ -564,23 +564,23 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-22, beavers-crafting 5.5.1, Beaver's System Interface 2.7.1): create recipes of every check
+**Tested in** (2026-12-26, beavers-crafting 5.5.1, Beaver's System Interface 2.8.0): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
 |---|---|---|---|
-| Level Up: Advanced 5th Edition (a5e) | 1.5.5 | 14.371 | built in |
+| Level Up: Advanced 5th Edition (a5e) | 1.5.6 | 14.371 | built in |
 | Call of Cthulhu 7th Edition (CoC7) | 9.2 | 14.371 | built in |
 | Cyberpunk RED (cyberpunk-red-core) | 0.93.2 | 13.351 | built in |
-| 3.5e SRD (D35E) | 3.1.0 | 14.371 | bsa-D35E 1.1.0 |
-| Daggerheart (daggerheart) | 2.13.6 | 14.371 | built in |
-| DnD 4th Edition (dnd4e) | 0.9.3 | 14.371 | bsa-dnd4e 1.3.0 |
+| 3.5e SRD (D35E) | 3.1.0 | 14.371 | built in |
+| Daggerheart (daggerheart) | 2.14.1 | 14.371 | built in |
+| DnD 4th Edition (dnd4e) | 0.9.3 | 14.371 | built in |
 | Dungeons & Dragons Fifth Edition (dnd5e) | 6.1.2 | 14.371 | built in |
-| Fallout: The Roleplaying Game (fallout) | 11.17.1 | 14.371 | bsa-fallout 2.1.0 |
+| Fallout: The Roleplaying Game (fallout) | 11.17.1 | 14.371 | built in |
 | Pathfinder 1e (pf1) | 12.1 | 14.371 | built in |
 | Pathfinder Second Edition (pf2e) | 7.12.2 | 13.351 | built in |
 | Fabula Ultima (projectfu) | 5.0.1 | 14.371 | built in |
-| Starfinder First Edition (sfrpg) | 14.0.2 | 14.371 | bsa-sfrpg 1.2.0 |
+| Starfinder First Edition (sfrpg) | 14.0.2 | 14.371 | built in |
 | Starfinder Second Edition (sf2e) | 1.7.2 | 14.371 | built in |
 | Savage Worlds Adventure Edition (swade) | 6.0.4 | 14.371 | built in |
 | Systems Without Number (swnr) | 2.4.0 | 14.371 | built in |

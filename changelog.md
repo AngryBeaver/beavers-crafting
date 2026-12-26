@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.5.2
+- Needs Beaver's System Interface 2.8.0 or newer: every system adapter is built in now, so the modules bsa-D35E,
+  bsa-dnd4e, bsa-fallout and bsa-sfrpg are no longer recommended (they can be uninstalled).
+- Tested in 16 systems with Beaver's System Interface 2.8.0 (README, Compatibility).
+
 ## 5.5.1
 - API `tokenActions`: an action with a check to pick (Take Trophies: Survival or Medicine) lists the options,
   `picks: [{ step, options: [{ index, check }] }]`, and `readyWithPicks` (ready once they are picked). Start it with
