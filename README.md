@@ -636,7 +636,6 @@ type, craft them from the crafting window, advance them on the actor sheet, resu
 | Warhammer Fantasy Roleplay 4th / 5th Edition (wfrp4e) | 10.2.1 | 14.371 | built in |
 
 "built in": the adapter is part of Beaver's System Interface, no bsa module needed.
-
 ## Credits
 - Brazilian Portuguese translation by [Andersants](https://github.com/Andersants)
 - French translation by [Michel](https://github.com/jehan-michel)
