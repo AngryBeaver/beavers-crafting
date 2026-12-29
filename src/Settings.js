@@ -17,6 +17,10 @@ export class Settings {
     static CRAFTING_APP_HEIGHT = "craftingAppHeight";
     static ACTOR_TAB_ID = "beavers-crafting";
     static CURRENCY_EXCHANGE = "currencyExchange"
+    static SHARED_SOURCE = "sharedInventory";
+    static SHARED_PARTY_ACTOR = "sharedPartyActor";
+    static SHARED_ITEMS = "sharedItems";
+    static SHARED_MONEY = "sharedMoney";
     static DISABLED_ACTOR = "disabledActor";
     static SEPARATE_CRAFTED_ITEMS = "separateCraftedItems";
     static TAB_NAME = "tabName";
@@ -118,6 +122,47 @@ export class Settings {
             default: true,
             type: Boolean,
         });
+        // the shared inventory (5.7.0): a party stash (Beaver's Party Stash) or a party actor pays costs with the crafter
+        const t = (key) => game.i18n.localize(`beaversCrafting.settings.${key}`);
+        game.settings.register(this.NAMESPACE, this.SHARED_SOURCE, {
+            name: t("sharedInventory.name"),
+            hint: t("sharedInventory.hint"),
+            scope: "world",
+            config: true,
+            default: "auto",
+            type: String,
+            // modules that register an inventory are added (src/foundry/shared.ts)
+            choices: {
+                auto: t("sharedInventory.choices.auto"),
+                none: t("sharedInventory.choices.none"),
+                party: t("sharedInventory.choices.party"),
+            },
+        });
+        game.settings.register(this.NAMESPACE, this.SHARED_PARTY_ACTOR, {
+            name: t("sharedPartyActor.name"),
+            hint: t("sharedPartyActor.hint"),
+            scope: "world",
+            config: true,
+            default: "",
+            type: String,
+            // the actors of the world are added when it is ready (src/foundry/shared.ts)
+            choices: {"": t("sharedPartyActor.choices.system")},
+        });
+        for (const key of [this.SHARED_ITEMS, this.SHARED_MONEY]) {
+            game.settings.register(this.NAMESPACE, key, {
+                name: t(`${key}.name`),
+                hint: t(`${key}.hint`),
+                scope: "world",
+                config: true,
+                default: "last",
+                type: String,
+                choices: {
+                    first: t("sharedOrder.first"),
+                    last: t("sharedOrder.last"),
+                    never: t("sharedOrder.never"),
+                },
+            });
+        }
         game.settings.register(this.NAMESPACE, this.DISABLED_ACTOR, {
             name: game.i18n.localize('beaversCrafting.settings.disabledActor.name'),
             hint: game.i18n.localize('beaversCrafting.settings.disabledActor.hint'),

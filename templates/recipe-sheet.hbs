@@ -255,6 +255,11 @@
                 <span class="tx"><b>{{localize "beaversCrafting.recipeSheet.timeToCraft"}}</b><small>{{localize "beaversCrafting.recipeSheet.timeToCraftHint"}}</small></span>
                 {{> brs-select cls="time" name="recipe.time" value=activation.timeToCraft.value current=activation.timeToCraft.current choices=activation.timeToCraft.choices filter=false}}
             </div>
+            <div class="brs-act brs-time">
+                <span class="ico"><i class="fas fa-people-group"></i></span>
+                <span class="tx"><b>{{localize "beaversCrafting.recipeSheet.resultsTo"}}</b><small>{{localize "beaversCrafting.recipeSheet.resultsToHint"}}</small></span>
+                {{> brs-select cls="time" name="recipe.resultsTo" value=activation.resultsTo.value current=activation.resultsTo.current choices=activation.resultsTo.choices filter=false}}
+            </div>
         </div>
     {{/brs-section}}
 

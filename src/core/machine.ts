@@ -18,7 +18,7 @@ import { newId, type CheckStep, type Crafting, type FailureReason } from "./mode
 import { contextFor, contextForPlan, CraftingFailure, settle } from "./ctx.js";
 import { evaluate, type Evaluation } from "./evaluate.js";
 import { ApplyError, applyMoment, buildLedger, revertEntries } from "./ledger.js";
-import { resolveAdded, type Plan } from "./plan.js";
+import { resolveAdded, shareCosts, type Plan } from "./plan.js";
 import type { Ports } from "./ports.js";
 
 export interface StartResult {
@@ -83,7 +83,11 @@ export class Machine {
     const evaluation = await evaluate(plan, this.ports);
     if (!evaluation.ok) return this.refuse([...evaluation.problems, ...evaluation.missing], evaluation);
 
-    crafting.ledger = buildLedger(plan.costs, plan.results, plan.crafter, plan.recipe);
+    // costs of the crafter split with the shared inventory (5.7.0); results to the target of the recipe or code
+    await shareCosts(plan, this.ports);
+    crafting.shared = plan.shared;
+    crafting.resultsTo = plan.resultsTo;
+    crafting.ledger = buildLedger(plan.costs, plan.results, plan.crafter, plan.recipe, plan.resultsTo);
     try {
       await applyMoment(crafting, "start", this.ports);
     } catch (e) {

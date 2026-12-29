@@ -133,6 +133,8 @@ crafting) and `actor` (who crafts).
 | `ctx.requires`, `ctx.costs`, `ctx.results` | lists: `list()`, `find(nameOrTest)`, `add({name, ref, qty, kind})`, `remove(…)`, `money(currency, qty)` |
 | `ctx.costs.keepOnFail(…)` | this cost is used up even when the crafting fails |
 | `ctx.results.giveOnFail(…)` | this result is given even when the crafting fails |
+| `ctx.shared`, `ctx.sharedActor` | (5.7.0) the [shared inventory](README.md#shared-inventory-1) of the crafter (uuid, document): a party stash or a party actor; undefined: none |
+| `ctx.results.to(actorUuid)` | (5.7.0) the results go to this actor, e.g. `ctx.results.to(ctx.shared)`; `undefined`: the crafter. Works before and after the start (only what is not given yet moves). The recipe sheet's *Results go to* does the same without code |
 | `ctx.results.add({ …, data: { flags } })` | a result with flags of its own: the created item gets them (5.3.2), e.g. who made it or a loot level |
 | `ctx.checks` | the checks (`steps[].options[]` with `type` and `data`), change them before the start |
 | `ctx.data` | stored with the crafting: what your code decided (the code itself always comes from the recipe item) |
@@ -398,6 +400,8 @@ Hooks.on("beavers-crafting.preLearn", (actor, item) => {
 | `registerKind(definition)` | adds an ingredient kind ([below](#own-ingredient-kinds)) |
 | `hasKind(id)` | whether an ingredient kind is registered |
 | `addBuiltinHook(row)` | a module ships a row of **Crafting hooks** ([below](#ship-crafting-hooks)) |
+| `registerInventory(definition)` | (5.7.0) a module brings a shared inventory ([below](#a-shared-inventory)) |
+| `sharedInventoryOf(actor)` | (5.7.0) the shared inventory (actor document) an actor (document or uuid) crafts with, as the settings say; undefined: none |
 
 ```js
 // a macro on the hotbar: the selected token crafts "Healing Potion" from its recipes
@@ -541,6 +545,33 @@ api.registerKind({
 ```
 - the built-in kinds (`item`, `money`, `script`, `actor`, `anyOf`, `table`, `macro`) can not be replaced
 - a recipe with a kind nobody registered (its module is not active) is refused before anything is taken
+
+### A shared inventory
+A module brings the [shared inventory](README.md#shared-inventory-1) (Beaver's Party Stash does): it is offered in the
+setting *Shared inventory*, *Automatic* takes it. Crafting pays costs from its actor and gives results to it with the
+system's functions; the module only says which actor it is and can log what happened.
+
+```js
+Hooks.once("beavers-crafting.ready", (api) => {
+  api.registerInventory({
+    id: "my-module",
+    label: "My Stash",
+    // the actor; with a crafter: the one this crafter uses (undefined: none for them)
+    actor: (crafter) => game.actors.getName("Stash"),
+    // optional: the items it offers as costs (default: all items of the actor)
+    items: () => game.actors.getName("Stash").items.contents,
+    // optional: its coins per currency and how they change (default: the system's currency, never exchanged)
+    coins: () => ({ gp: 10 }),
+    addMoney: async (money, move) => { /* money: { gp: -3 } pays, positive receives */ },
+    // optional: after every change (also after addMoney)
+    moved: (move) => console.log(move.op, move.crafter?.name, move.recipe, move.entries ?? move.money),
+  });
+});
+```
+- `move.op`: `take` (a cost paid from it), `untake` (given back, the crafting failed), `give` (a result put in),
+  `ungive` (taken back). `move.entries`: the ledger entries (`name`, `img`, `qty`, `ref` the item's uuid, `undo`);
+  `move.money`: per currency, positive.
+- A user uses the shared inventory only when they own its actor.
 
 ### Recipes that need a module
 `modules: ["my-module"]` in a recipe (e.g. in the recipes of a compendium) lists the modules it needs. When one of

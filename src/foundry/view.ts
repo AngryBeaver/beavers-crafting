@@ -27,10 +27,38 @@ export function checksOf(c: Crafting) {
   return { maxHits, maxFails, hits, fails };
 }
 
-/** results: the ones that are (or will be) given to the crafter; on a failure only those given on failure */
+/**
+ * results: the ones that are (or will be) given to the crafter, or where they were sent (5.7.0: the shared inventory);
+ * on a failure only those given on failure
+ */
 function givesOf(c: Crafting): Entry[] {
-  return c.ledger.filter((e) => e.op === "give" && e.actor === c.crafter
+  return c.ledger.filter((e) => e.op === "give" && (e.actor === c.crafter || e.actor === c.resultsTo)
     && (c.status !== "failed" || e.when === "finish" || e.when === "fail" || e.state === "done"));
+}
+
+/** costs: the crafter's and those the shared inventory paid (5.7.0); not what is taken from another actor (stealing) */
+function takesOf(c: Crafting): Entry[] {
+  return c.ledger.filter((e) => e.op === "take" && (e.actor === c.crafter || (!!c.shared && e.actor === c.shared)));
+}
+
+/** "Hemp ×2, 3 GP" */
+function listOf(entries: Entry[]): string {
+  const escape = (s: string) => (foundry.utils as any).escapeHTML(s);
+  return entries.map((e) => {
+    const name = e.kind === "money" ? beaversSystemInterface.configCurrencies.find((c) => c.id === e.ref)?.label ?? e.ref : e.name;
+    return e.kind === "money" ? `${e.qty} ${escape(name)}` : `${escape(name)}${e.qty > 1 ? ` ×${e.qty}` : ""}`;
+  }).join(", ");
+}
+
+/** the lines of the chat card about the shared inventory (5.7.0): what it paid, what went into it */
+function sharedNotes(c: Crafting): string[] {
+  const name = (uuid: string) => (foundry.utils as any).escapeHTML((globalThis as any).fromUuidSync?.(uuid)?.name ?? "");
+  const out: string[] = [];
+  const paid = c.shared ? c.ledger.filter((e) => e.op === "take" && e.actor === c.shared && e.state === "done") : [];
+  if (paid.length) out.push(game["i18n"].format("beaversCrafting.shared.chatFrom", { items: listOf(paid), name: name(c.shared!) }));
+  const into = c.resultsTo ? c.ledger.filter((e) => e.op === "give" && e.actor === c.resultsTo && e.state === "done") : [];
+  if (into.length) out.push(game["i18n"].format("beaversCrafting.shared.chatInto", { items: listOf(into), name: name(c.resultsTo!) }));
+  return out;
 }
 
 /** the chat data of 4.x (types.ts ChatData) for a 5.0 crafting */
@@ -38,7 +66,7 @@ export function chatDataOf(c: Crafting): ChatData {
   const ended = c.status !== "running";
   const statusOf = (e: Entry): ComponentStatus =>
     e.state === "done" ? (ended ? "success" : "locked") : "undefined";
-  const takes = c.ledger.filter((e) => e.op === "take" && e.actor === c.crafter);
+  const takes = takesOf(c);
   const gives = givesOf(c);
   const t = checksOf(c);
   const tests = {
@@ -79,6 +107,7 @@ export async function sendChatCard(c: Crafting) {
     if (extra.extra) row.extra = extra.extra;
   });
   let content = await renderTemplate(`modules/${Settings.NAMESPACE}/templates/crafting-chat.hbs`, { card });
+  for (const note of sharedNotes(c)) content += `<p class="bc-shared-note"><i class="fas fa-people-group"></i> ${note}</p>`;
   for (const note of c.notes ?? []) content += `<p>${(foundry.utils as any).escapeHTML(note)}</p>`;
   if (c.failure?.message && c.failure.reason !== "check") content += `<p class="bc-failure">${(foundry.utils as any).escapeHTML(c.failure.message)}</p>`;
   content = await enrichHTML(content);

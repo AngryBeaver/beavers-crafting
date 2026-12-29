@@ -73,6 +73,10 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
     cancelled: false,
     recipeUuid: options.recipeUuid,
   };
+  // the shared inventory (5.7.0); a recipe may send its results there
+  p.shared = ports.shared?.of(crafter);
+  if (p.shared === crafter) p.shared = undefined;
+  if (p.recipe.resultsTo === "shared" && p.shared) p.resultsTo = p.shared;
 
   for (const section of SECTIONS) {
     for (const slot of p.recipe[section]) {
@@ -120,6 +124,27 @@ export async function plan(recipe: Recipe, crafter: string, ports: Ports, option
   }
   applyCheckPicks(p, options.checkPicks);
   return unknownKinds(p, ports);
+}
+
+/**
+ * the costs the crafter pays, split with the shared inventory (5.7.0): each kind that can share splits its own lines
+ * (items by count, money by worth). Costs of another actor (the target's) are never shared.
+ */
+export async function shareCosts(p: Plan, ports: Ports): Promise<void> {
+  if (!ports.shared) return;
+  const groups = new Map<string, Ingredient[]>();
+  const out: Ingredient[] = [];
+  for (const ing of p.costs) {
+    const kind = hasKind(ing.kind) ? getKind(ing.kind) : undefined;
+    const crafters = (ing.data?.actor ?? p.crafter) === p.crafter && ing.data?.of !== "target" && !ing.data?.shared;
+    if (!kind?.share || !crafters) {
+      out.push(ing);
+      continue;
+    }
+    groups.set(ing.kind, [...(groups.get(ing.kind) ?? []), ing]);
+  }
+  for (const [id, ings] of groups) out.push(...(await getKind(id).share!(ings, p.crafter, ports)));
+  p.costs.splice(0, p.costs.length, ...out);
 }
 
 /**

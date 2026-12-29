@@ -61,6 +61,8 @@ declare namespace BeaversCrafting {
     results: { id: string; options: Ingredient[] }[];
     checks?: CheckPlan;
     consumeOnFail: boolean;
+    /** 5.7.0: "shared": the results go into the shared inventory (when there is one), else to the crafter */
+    resultsTo?: "shared";
     code?: string;
   }
 
@@ -86,6 +88,41 @@ declare namespace BeaversCrafting {
   interface ResultList extends IngredientList {
     /** given even when the crafting fails */
     giveOnFail(match: Match): void;
+    /** 5.7.0: the results go to this actor (uuid), e.g. ctx.results.to(ctx.shared); undefined: the crafter */
+    to(actor: string | undefined): void;
+  }
+
+  /** 5.7.0: what crafting did with a shared inventory */
+  interface SharedMove {
+    /** take: a cost paid from it; untake: given back (failed); give: a result put in; ungive: taken back */
+    op: "take" | "untake" | "give" | "ungive";
+    actor: Actor;
+    crafter?: Actor;
+    recipe?: string;
+    entries?: Entry[];
+    /** per currency, positive */
+    money?: Record<string, number>;
+  }
+
+  /**
+   * 5.7.0: a shared inventory of another module (Beaver's Party Stash), registered with
+   *   Hooks.once("beavers-crafting.ready", api => api.registerInventory({...}))
+   */
+  interface SharedInventoryDefinition {
+    /** the module id */
+    id: string;
+    /** its name in the setting "Shared inventory" */
+    label: string;
+    /** its actor; with a crafter: the one this crafter uses (undefined: none for them) */
+    actor(crafter?: Actor): Actor | undefined;
+    /** the items it offers as costs; default: all items of the actor (containers included) */
+    items?(): Item[];
+    /** its coins per currency; default: the system's currency of the actor */
+    coins?(): Record<string, number>;
+    /** adds money (negative pays), never exchanged; default: the system's currency of the actor */
+    addMoney?(money: Record<string, number>, move: SharedMove): Promise<void>;
+    /** after every change crafting made to it (also after addMoney) */
+    moved?(move: SharedMove): void | Promise<void>;
   }
 
   interface Crafting {
@@ -181,6 +218,9 @@ declare namespace BeaversCrafting {
     /** uuid of the target (the first actor matched in the requirements), can be set */
     target?: string;
     readonly targetActor?: Actor;
+    /** 5.7.0: the shared inventory of the crafter (a party stash or a party actor); undefined: none */
+    readonly shared?: string;
+    readonly sharedActor?: Actor;
     /** the recipe item the code comes from */
     readonly recipeUuid?: string;
     readonly recipe: Recipe;

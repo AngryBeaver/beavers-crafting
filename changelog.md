@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.7.0
+### A shared inventory
+![sharedSettings.png](pictures/sharedSettings.png)
+
+- the party's stash pays costs together with the crafter (README, Settings, *Shared inventory*). Four world settings:
+  - **Shared inventory**: *Automatic* (default: the inventory a module brings, e.g. Beaver's Party Stash; none
+    without one), *A party actor* or *None*.
+  - **Party actor**: the system's party (dnd5e: the primary party) or any actor.
+  - **Item costs from the shared inventory** and **Money costs from the shared inventory**: *Stash last* (default:
+    the crafter's own first), *Stash first* or *Never from the stash*.
+- **Required** is always the crafter's own. An AnyOf in Cost also offers the items of the shared inventory.
+- money from the shared inventory: only the coins it has, the biggest first, never more than its part (not
+  exchanged); the crafter pays the rest.
+- a failed crafting gives each part back to where it came from. A player uses the shared inventory only when they own
+  it.
+- the crafting window shows on a cost how much the shared inventory pays (stash icon), the chat card lists it.
+- recipe sheet, Activation: **Results go to** *The crafter* (default) or *The shared inventory*: the results go into
+  the stash (to the crafter when there is none). The chat card says what went in.
+
+  ![resultsTo.png](pictures/resultsTo.png)
+- recipe code: `ctx.shared` / `ctx.sharedActor` and `ctx.results.to(actorUuid)`. API: `registerInventory(definition)`
+  for a module that brings a shared inventory, `sharedInventoryOf(actor)` (macros.md).
+- recommends [Beaver's Party Stash](https://github.com/AngryBeaver/beavers-party-stash).
+
 ## 5.6.1
 - Russian translation by [Andersants](https://github.com/Andersants)
 ## 5.6.0

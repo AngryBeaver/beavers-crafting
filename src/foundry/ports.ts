@@ -14,6 +14,7 @@ import { callCheckResultHook } from "../CheckResultHook.js";
 import { markDeleted, markReplaced } from "../helpers/Compat.js";
 import { legacyHooks, legacyRecipe, recipeCode, withDocs } from "./code.js";
 import { contextFor } from "../core/ctx.js";
+import { addSharedMoney, notifyMoved, poolOf, sharedActorOf, sharedPort } from "./shared.js";
 
 const NS = Settings.NAMESPACE;
 
@@ -110,19 +111,22 @@ export function foundryPorts(code: Code = recipeCode, vouched: { tokens?: any[] 
     hooks: legacyHooks,
     inventory: {
       count(actor, ing) {
-        return beaversSystemInterface.itemListComponentFind(getActorContentPool(actorOf(actor)), componentOf(ing)).quantity;
+        // the shared inventory (5.7.0): what its module offers (a party stash: not its coin items)
+        return beaversSystemInterface.itemListComponentFind(poolOf(actorOf(actor)), componentOf(ing)).quantity;
       },
-      async take(actor, entries: Entry[]) {
+      async take(actor, entries: Entry[], crafting?: Crafting) {
         const doc = actorOf(actor);
         const change = await beaversSystemInterface.actorComponentListAdd(doc, entries.map((e) => componentOf(e, -e.qty)));
         // the exact item that was deleted, to give it back as it was
-        return entries.map((e) => {
+        const undos = entries.map((e) => {
           const component = componentOf(e);
           const deleted = (change.delete ?? []).find((d) => component.isSame(d as any));
           return deleted ? { restore: deleted } : {};
         });
+        await notifyMoved(doc, "take", crafting, { entries: entries.map((e, i) => ({ ...e, undo: undos[i] })) });
+        return undos;
       },
-      async give(actor, entries: Entry[]) {
+      async give(actor, entries: Entry[], crafting?: Crafting) {
         const doc = actorOf(actor);
         const components = entries.map((e) => {
           const component = componentOf(e);
@@ -132,17 +136,20 @@ export function foundryPorts(code: Code = recipeCode, vouched: { tokens?: any[] 
         const marks = await markContainers(components);
         const change = await beaversSystemInterface.actorComponentListAdd(doc, components);
         const containers = await fillContainers(marks, (change.create ?? []) as any[]);
-        return entries.map((e, i) => ({ component: { ...components[i] }, ...containers[i] }));
+        const undos = entries.map((e, i) => ({ component: { ...components[i] }, ...containers[i] }));
+        await notifyMoved(doc, "give", crafting, { entries: entries.map((e, i) => ({ ...e, undo: undos[i] })) });
+        return undos;
       },
-      async untake(actor, entries: Entry[]) {
+      async untake(actor, entries: Entry[], crafting?: Crafting) {
         const components = entries.map((e) => {
           const component = beaversSystemInterface.componentCreate(e.undo?.restore ?? componentOf(e));
           component.quantity = e.qty;
           return component;
         });
         await beaversSystemInterface.actorComponentListAdd(actorOf(actor), components);
+        await notifyMoved(actorOf(actor), "untake", crafting, { entries });
       },
-      async ungive(actor, entries: Entry[]) {
+      async ungive(actor, entries: Entry[], crafting?: Crafting) {
         const doc = actorOf(actor);
         // a given container (5.4.0): its contents first (no question about deleting a container with contents), then
         // the container, by id: its name in the undo is the fresh one that kept it from stacking
@@ -158,11 +165,14 @@ export function foundryPorts(code: Code = recipeCode, vouched: { tokens?: any[] 
           return component;
         });
         await beaversSystemInterface.actorComponentListAdd(actorOf(actor), components);
+        await notifyMoved(doc, "ungive", crafting, { entries });
       },
       canAdd(actor, money) {
         return beaversSystemInterface.actorCurrenciesCanAdd(actorOf(actor), money);
       },
-      async addMoney(actor, money) {
+      async addMoney(actor, money, crafting?: Crafting, op?) {
+        // the shared inventory (5.7.0): its coins are never exchanged, its module adds them
+        if (await addSharedMoney(actorOf(actor), money, crafting, op)) return;
         // @ts-ignore the exchange argument exists since BSA 2.x
         await beaversSystemInterface.actorCurrenciesAdd(actorOf(actor), money, Settings.get(Settings.CURRENCY_EXCHANGE));
       },
@@ -199,8 +209,18 @@ export function foundryPorts(code: Code = recipeCode, vouched: { tokens?: any[] 
             : await anyOfActorCandidates(anyOf, component, actorOf(actor), perToken);
           return tokens.map((c) => tokenIngredient(c));
         }
-        const pool = section === "results" ? game["items"].contents : getActorContentPool(actorOf(actor));
-        return (await anyOf.filter(pool)).map((c) => ingredientOf(c));
+        if (section === "results") return (await anyOf.filter(game["items"].contents)).map((c) => ingredientOf(c));
+        const found = await anyOf.filter(getActorContentPool(actorOf(actor)));
+        // a cost: the items of the shared inventory too (5.7.0), the same item of both is one candidate
+        const shared = section === "costs" && Settings.get(Settings.SHARED_ITEMS) !== "never" ? sharedActorOf(actorOf(actor)) : undefined;
+        if (shared) {
+          for (const c of await anyOf.filter(poolOf(shared))) {
+            const same = found.find((f) => f.isSame(c));
+            if (same) same.quantity = (Number(same.quantity) || 0) + (Number(c.quantity) || 0);
+            else found.push(c);
+          }
+        }
+        return found.map((c) => ingredientOf(c));
       },
     },
     nearby: {
@@ -218,6 +238,7 @@ export function foundryPorts(code: Code = recipeCode, vouched: { tokens?: any[] 
       },
     },
     bodies: foundryBodies,
+    shared: sharedPort(),
     tables: {
       async roll(ing) {
         const table: any = await fromUuid(ing.ref);

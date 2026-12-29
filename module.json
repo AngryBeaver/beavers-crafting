@@ -143,6 +143,12 @@
         "reason": "Sockets and essences: magic items that grow with you; imbue, meld and upgrade as recipes (dnd5e)"
       },
       {
+        "id": "beavers-party-stash",
+        "type": "module",
+        "manifest": "https://github.com/AngryBeaver/beavers-party-stash/releases/latest/download/module.json",
+        "reason": "One shared stash for the party: crafting pays costs from it and can put its results into it"
+      },
+      {
         "id": "beavers-potions",
         "type": "module",
         "manifest": "https://github.com/AngryBeaver/beavers-potions/releases/latest/download/module.json",

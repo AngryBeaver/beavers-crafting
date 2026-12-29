@@ -5,6 +5,7 @@
 import { onceKey, type Crafting, type Entry, type Ingredient, type Once, type Section } from "./model.js";
 import type { Ports } from "./ports.js";
 import { contextFor } from "./ctx.js";
+import { itemSplit, moneyIngredient, moneySplit, sharedFor, type Money } from "./shared.js";
 
 export interface EvalLine {
   ing: Ingredient;
@@ -13,6 +14,10 @@ export interface EvalLine {
   /** how many there are (items) */
   have?: number;
   reason?: string;
+  /** a cost (5.7.0): how many of it come from the shared inventory (items, have counts both) */
+  fromShared?: number;
+  /** a money cost (5.7.0): the coins the shared inventory pays */
+  fromSharedMoney?: Money;
 }
 
 export type Resolved =
@@ -50,8 +55,16 @@ export interface Kind {
   id: string;
   /** the ingredient is concrete only after resolving (AnyOf, table); preview: no dice, no dialogs */
   resolve?(ing: Ingredient, actor: string, ports: Ports, preview: boolean, section?: Section, context?: ResolveContext): Promise<Resolved>;
-  /** all ingredients of this kind for one actor and section, summed per ref; one line per ingredient */
-  evaluate?(ings: Ingredient[], actor: string, ports: Ports, crafting?: Crafting): Promise<EvalLine[]>;
+  /**
+   * all ingredients of this kind for one actor and section, summed per ref; one line per ingredient. section (5.7.0):
+   * costs of the crafter may count the shared inventory too
+   */
+  evaluate?(ings: Ingredient[], actor: string, ports: Ports, crafting?: Crafting, section?: Section): Promise<EvalLine[]>;
+  /**
+   * the costs of this kind the crafter pays (5.7.0), split between the crafter and the shared inventory: the part of the
+   * shared inventory has data.actor = its uuid and data.shared = true. Called when the crafting starts.
+   */
+  share?(ings: Ingredient[], crafter: string, ports: Ports): Promise<Ingredient[]>;
   /** carries out the entries (same actor, same op); returns one undo per entry */
   apply?(entries: Entry[], ports: Ports, crafting: Crafting): Promise<any[]>;
   /** reverts done entries (same actor, same op) */
@@ -126,20 +139,45 @@ const text = (ports: Ports, key: string, values?: Record<string, any>) =>
 
 registerKind({
   id: "item",
-  async evaluate(ings, actor, ports) {
+  async evaluate(ings, actor, ports, crafting, section) {
+    // costs of the crafter: the shared inventory counts too (5.7.0)
+    const shared = section === "costs" && actor === crafting?.crafter ? sharedFor(ports, actor, "item") : undefined;
     return ings.map((ing) => {
-      const have = ports.inventory.count(actor, ing);
-      return { ing, have, ok: have >= ing.qty };
+      const own = ports.inventory.count(actor, ing);
+      if (!shared) return { ing, have: own, ok: own >= ing.qty };
+      const there = ports.inventory.count(shared, ing);
+      const from = itemSplit(ing.qty, own, there, ports.shared!.order("item"));
+      return { ing, have: own + there, ok: own + there >= ing.qty, ...(from > 0 ? { fromShared: from } : {}) };
     });
   },
-  async apply(entries, ports) {
-    const actor = entries[0].actor;
-    return entries[0].op === "take" ? ports.inventory.take(actor, entries) : ports.inventory.give(actor, entries);
+  async share(ings, crafter, ports) {
+    const shared = sharedFor(ports, crafter, "item");
+    if (!shared) return ings;
+    const order = ports.shared!.order("item");
+    // what is left of each item, over several lines of it
+    const left = new Map<string, { own: number; there: number }>();
+    const out: Ingredient[] = [];
+    for (const ing of ings) {
+      const key = ing.ref || ing.name;
+      const have = left.get(key) ?? { own: ports.inventory.count(crafter, ing), there: ports.inventory.count(shared, ing) };
+      left.set(key, have);
+      const from = itemSplit(ing.qty, have.own, have.there, order);
+      const own = ing.qty - from;
+      have.there -= from;
+      have.own -= own;
+      if (own > 0) out.push({ ...ing, qty: own });
+      if (from > 0) out.push({ ...ing, qty: from, data: { ...ing.data, actor: shared, shared: true } });
+    }
+    return out;
   },
-  async revert(entries, ports) {
+  async apply(entries, ports, crafting) {
     const actor = entries[0].actor;
-    if (entries[0].op === "take") await ports.inventory.untake(actor, entries);
-    else await ports.inventory.ungive(actor, entries);
+    return entries[0].op === "take" ? ports.inventory.take(actor, entries, crafting) : ports.inventory.give(actor, entries, crafting);
+  },
+  async revert(entries, ports, crafting) {
+    const actor = entries[0].actor;
+    if (entries[0].op === "take") await ports.inventory.untake(actor, entries, crafting);
+    else await ports.inventory.ungive(actor, entries, crafting);
   },
 });
 
@@ -150,18 +188,41 @@ function moneyOf(entries: { ref: string; qty: number }[], sign: number): Record<
   return money;
 }
 
+/** a money cost of the crafter split with the shared inventory (5.7.0); undefined: the crafter pays it alone */
+function moneyShare(ings: Ingredient[], crafter: string, ports: Ports) {
+  const shared = sharedFor(ports, crafter, "money");
+  if (!shared) return undefined;
+  const split = moneySplit(moneyOf(ings, 1), ports.shared!.coins(crafter), ports.shared!.coins(shared), ports.shared!.rates(), ports.shared!.order("money"));
+  if (!Object.keys(split.shared).length) return undefined;
+  return { uuid: shared, crafter: split.crafter, coins: split.shared };
+}
+
+const negative = (money: Money) => Object.fromEntries(Object.entries(money).map(([c, q]) => [c, -q]));
+
 registerKind({
   id: "money",
-  async evaluate(ings, actor, ports) {
-    const ok = ports.inventory.canAdd(actor, moneyOf(ings, -1));
-    return ings.map((ing) => ({ ing, ok }));
+  async evaluate(ings, actor, ports, crafting, section) {
+    const share = section === "costs" && actor === crafting?.crafter ? moneyShare(ings, actor, ports) : undefined;
+    // the shared inventory pays only with coins it has: the crafter must be able to pay the rest
+    const ok = ports.inventory.canAdd(actor, share ? negative(share.crafter) : moneyOf(ings, -1));
+    return ings.map((ing, i) => ({ ing, ok, ...(share && i === 0 ? { fromSharedMoney: share.coins } : {}) }));
   },
-  async apply(entries, ports) {
-    await ports.inventory.addMoney(entries[0].actor, moneyOf(entries, entries[0].op === "take" ? -1 : 1));
+  async share(ings, crafter, ports) {
+    const share = moneyShare(ings, crafter, ports);
+    if (!share) return ings;
+    // the lines become one per currency and payer; what is kept on a fail stays kept when every line was
+    const base: Partial<Ingredient> = { keepOnFail: ings.every((i) => i.keepOnFail) || undefined, data: { slot: ings[0]?.data?.slot } };
+    return [
+      ...Object.entries(share.crafter).map(([c, q]) => moneyIngredient(c, q, base)),
+      ...Object.entries(share.coins).map(([c, q]) => moneyIngredient(c, q, { ...base, data: { ...base.data, actor: share.uuid, shared: true } })),
+    ];
+  },
+  async apply(entries, ports, crafting) {
+    await ports.inventory.addMoney(entries[0].actor, moneyOf(entries, entries[0].op === "take" ? -1 : 1), crafting, entries[0].op);
     return entries.map(() => undefined);
   },
-  async revert(entries, ports) {
-    await ports.inventory.addMoney(entries[0].actor, moneyOf(entries, entries[0].op === "take" ? 1 : -1));
+  async revert(entries, ports, crafting) {
+    await ports.inventory.addMoney(entries[0].actor, moneyOf(entries, entries[0].op === "take" ? 1 : -1), crafting, entries[0].op === "take" ? "untake" : "ungive");
   },
 });
 

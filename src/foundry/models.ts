@@ -69,6 +69,7 @@ function recipeSchema() {
     requires: slotsField(), costs: slotsField(), results: slotsField(),
     checks: obj(),
     consumeOnFail: new (f().BooleanField)({ required: false, initial: false }),
+    resultsTo: new (f().StringField)({ required: false, nullable: true, initial: undefined, choices: ["shared"] }),
     code: optionalText(),
     legacy: obj(),
   };

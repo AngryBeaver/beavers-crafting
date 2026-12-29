@@ -38,6 +38,21 @@ function kindView(kind: RecipeKind) {
   };
 }
 
+/** where the results go (5.7.0): the crafter, or the shared inventory (the party stash / party actor) when there is one */
+function resultsToView(resultsTo: string | undefined) {
+  const t = (key: string) => game["i18n"].localize(`beaversCrafting.resultsTo.${key}`);
+  const choices = [
+    {value: "", icon: "fa-user", label: t("crafter.label"), hint: t("crafter.hint")},
+    {value: "shared", icon: "fa-people-group", label: t("shared.label"), hint: t("shared.hint")},
+  ].map(c => ({...c, on: c.value === (resultsTo ?? "")}));
+  return {
+    value: resultsTo ?? "",
+    choices,
+    current: choices.find(c => c.on)!,
+    summary: resultsTo ? t("shared.label") : "",
+  };
+}
+
 /** the time to craft select of the section Activation: the world setting (default), instantly or by interaction */
 function timeToCraftView(time: string | undefined) {
   const t = (key: string) => game["i18n"].localize(`beaversCrafting.timeToCraft.${key}`);
@@ -304,6 +319,7 @@ export class RecipeSheet {
       || recipe.costs.some(slot => slot.options.some(ing => !!ing.data?.once));
     const activations = activationsOf(recipe);
     const timeToCraft = timeToCraftView(recipe.time);
+    const resultsTo = resultsToView(recipe.resultsTo);
     const atOnce = (type: ActivationType) => !!recipe.activationOptions?.[type]?.atOnce;
     // the summary: "Token context (at once)"
     const summaryLabel = (type: ActivationType) => atOnce(type)
@@ -322,8 +338,9 @@ export class RecipeSheet {
       })),
       addable: ACTIVATIONS.filter(type => !activations.includes(type))
         .map(type => ({type, icon: ACTIVATION_ICONS[type], label: activationLabel(type)})),
-      summary: [...activations.map(summaryLabel), timeToCraft.summary].filter(s => s).join(" · "),
+      summary: [...activations.map(summaryLabel), timeToCraft.summary, resultsTo.summary].filter(s => s).join(" · "),
       timeToCraft,
+      resultsTo,
       // easy to miss: the recipe is not listed in the crafting window, a badge next to the name says so
       notInWindow: activations.includes("craftingWindow") ? undefined : {
         icons: activations.map(type => ACTIVATION_ICONS[type]),
@@ -421,6 +438,7 @@ export class RecipeSheet {
   async update() {
     const recipe = copy(this.recipe);
     if (!recipe.time) delete recipe.time;
+    if (recipe.resultsTo !== "shared") delete recipe.resultsTo;
     if (!recipe.folder) delete recipe.folder;
     if (!recipe.code) delete recipe.code;
     // options only of activations that are set, and only what is on

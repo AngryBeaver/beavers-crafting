@@ -26,11 +26,12 @@ function entry(ing: Ingredient, op: "take" | "give", crafter: string, recipe: Re
   };
 }
 
-/** the entries of a plan's costs and results; requirements take nothing */
-export function buildLedger(costs: Ingredient[], results: Ingredient[], crafter: string, recipe: Recipe): Entry[] {
+/** the entries of a plan's costs and results; requirements take nothing; resultsTo: where results go (5.7.0) */
+export function buildLedger(costs: Ingredient[], results: Ingredient[], crafter: string, recipe: Recipe, resultsTo?: string): Entry[] {
   const ledger = costs.filter((c) => getKindSafe(c.kind)?.apply).map((c) => entry(c, "take", crafter, recipe));
   for (const r of results.filter((r) => getKindSafe(r.kind)?.apply)) {
-    const give = entry({ ...r, data: { ...r.data, actor: undefined } }, "give", crafter, recipe);
+    // results go to the crafter, or where the recipe or code sends them (5.7.0)
+    const give = entry({ ...r, data: { ...r.data, actor: resultsTo } }, "give", crafter, recipe);
     // a result that comes from another actor (stealing, a party stash: #12, #11): taken from it when it is given
     if (r.data?.from) {
       ledger.push({ ...give, id: newId(), actor: r.data.from, op: "take", refundOnFail: false });

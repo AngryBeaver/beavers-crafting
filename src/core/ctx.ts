@@ -27,6 +27,11 @@ export interface CostList extends IngredientList {
 export interface ResultList extends IngredientList {
   /** given even when the crafting fails */
   giveOnFail(match: Match): void;
+  /**
+   * the actor the results go to (5.7.0), e.g. ctx.results.to(ctx.shared); undefined: the crafter. Only what is not
+   * given yet moves.
+   */
+  to(actor: string | undefined): void;
 }
 
 /** a failure code asks for: the crafting fails with this reason, no error is logged */
@@ -49,6 +54,8 @@ export interface Ctx {
   readonly crafting?: Crafting;
   readonly status?: Crafting["status"];
   target?: string;
+  /** uuid of the shared inventory of the crafter (5.7.0): a party stash or a party actor; undefined: none */
+  readonly shared?: string;
   /** the checks; change them before the start */
   checks?: CheckPlan;
   readonly requires: IngredientList;
@@ -96,6 +103,10 @@ export interface PlanState {
   recipe: Recipe;
   preview: boolean;
   target?: string;
+  /** the shared inventory (5.7.0) */
+  shared?: string;
+  /** where the results go (5.7.0); undefined: the crafter */
+  resultsTo?: string;
   requires: Ingredient[];
   costs: Ingredient[];
   results: Ingredient[];
@@ -149,6 +160,7 @@ export function contextForPlan(plan: PlanState): Ctx {
     recipeUuid: plan.recipeUuid,
     recipe: plan.recipe,
     preview: plan.preview,
+    shared: plan.shared,
     get target() {
       return plan.target;
     },
@@ -174,6 +186,9 @@ export function contextForPlan(plan: PlanState): Ctx {
       giveOnFail(match: Match) {
         const ing = results.find(match);
         if (ing) ing.giveOnFail = true;
+      },
+      to(actor: string | undefined) {
+        plan.resultsTo = actor || undefined;
       },
     },
     data: plan.data,
@@ -201,7 +216,7 @@ export function contextFor(crafting: Crafting, ports?: Ports): Ctx {
         name: added.name,
         img: added.img,
         data: added.data,
-        actor: added.data?.actor ?? crafting.crafter,
+        actor: added.data?.actor ?? (op === "give" ? crafting.resultsTo : undefined) ?? crafting.crafter,
         op,
         when: op === "take" ? "finish" : added.giveOnFail ? "finish" : "success",
         refundOnFail: false,
@@ -229,6 +244,7 @@ export function contextFor(crafting: Crafting, ports?: Ports): Ctx {
     recipe: crafting.recipe,
     preview: false,
     crafting,
+    shared: crafting.shared,
     get status() {
       return crafting.status;
     },
@@ -257,6 +273,12 @@ export function contextFor(crafting: Crafting, ports?: Ports): Ctx {
       giveOnFail(match: Match) {
         const entry = results.find(match) as unknown as Entry | undefined;
         if (entry && entry.state === "open") entry.when = "finish";
+      },
+      to(actor: string | undefined) {
+        const from = crafting.resultsTo ?? crafting.crafter;
+        crafting.resultsTo = actor || undefined;
+        const to = crafting.resultsTo ?? crafting.crafter;
+        for (const e of crafting.ledger) if (e.op === "give" && e.state === "open" && e.actor === from) e.actor = to;
       },
     },
     data: crafting.data,

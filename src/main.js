@@ -1,4 +1,5 @@
 import { api, v5 } from './foundry/api.js';
+import { initShared } from "./foundry/shared.js";
 import { CraftingFacade } from './foundry/facade.js';
 import {CraftingApp} from './apps/CraftingApp.js';
 import {registerRecipeItemSheet} from "./apps/RecipeItemSheet.js";
@@ -63,6 +64,7 @@ function debug(){
 
 Hooks.once("beavers-system-interface.ready", async function(){
     Settings.init();
+    initShared();
     initCraftingHooks();
     game.settings.registerMenu(Settings.NAMESPACE, "legacyReport", {
         name: game.i18n.localize("beaversCrafting.legacyReport.menuName"),

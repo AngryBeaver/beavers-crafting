@@ -61,6 +61,7 @@ export function withDocs<T extends Ctx>(ctx: T): T & { actor: any; targetActor: 
     const doc = (uuid?: string) => (uuid ? (globalThis as any).fromUuidSync?.(uuid) : undefined);
     Object.defineProperty(ctx, "actor", { get: () => doc(ctx.crafter), enumerable: false });
     Object.defineProperty(ctx, "targetActor", { get: () => doc(ctx.target), enumerable: false });
+    Object.defineProperty(ctx, "sharedActor", { get: () => doc(ctx.shared), enumerable: false });
   }
   return ctx as T & { actor: any; targetActor: any };
 }

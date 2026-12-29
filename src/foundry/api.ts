@@ -21,6 +21,7 @@ import { addBuiltinHook } from "../CraftingHooks.js";
 import { choicesForToken } from "../TokenChoices.js";
 import { tokenActions } from "../TokenActions.js";
 import { resetUsed, usedOf } from "./bodies.js";
+import { registerInventory, sharedActorOf } from "./shared.js";
 
 type CraftOptions = PlanOptions & {
   time?: "instantly" | "interaction";
@@ -159,6 +160,17 @@ export const api = {
   usedOf,
   /** takes the marks of a token away (key: only that one), so it can pay again; a Gamemaster or the token's owner */
   resetUsed,
+  /**
+   * another module brings a shared inventory (5.7.0, types: SharedInventoryDefinition), e.g. Beaver's Party Stash; call it
+   * in Hooks.once("beavers-crafting.ready", api => api.registerInventory({...})). It is offered in the setting "Shared
+   * inventory" ("Automatic" takes it).
+   */
+  registerInventory,
+  /** the shared inventory the actor (document or uuid) crafts with, as the settings say; undefined: none (5.7.0) */
+  sharedInventoryOf(actor: any) {
+    const doc = typeof actor === "string" ? (globalThis as any).fromUuidSync?.(actor) : actor;
+    return sharedActorOf(doc);
+  },
 };
 
 

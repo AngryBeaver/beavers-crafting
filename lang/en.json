@@ -127,7 +127,9 @@
         "checks": "{steps} steps · {hits} successes · {fails} fails allowed",
         "checksInARow": "{steps} steps · {hits} successes · {fails} fails in a row allowed",
         "lines": "{count} lines"
-      }
+      },
+      "resultsTo": "Results go to",
+      "resultsToHint": "the crafter, or the shared inventory of the party (setting \"Shared inventory\")"
     },
     "recipe": {
       "ingredients": "Ingredients",
@@ -480,6 +482,35 @@
         "name": "Exchange currencies",
         "hint": "if disabled you need to possess the exact currency in order to pay the recipe cost"
       },
+      "sharedInventory": {
+        "name": "Shared inventory",
+        "hint": "Costs can also be paid from a shared inventory of the party. Automatic: the inventory a module brings, e.g. Beaver's Party Stash (recommended); none without such a module. A party actor: the actor of the setting below. Requirements are always the crafter's own. A player uses it only when they own it.",
+        "choices": {
+          "auto": "Automatic (a module)",
+          "none": "None",
+          "party": "A party actor"
+        }
+      },
+      "sharedPartyActor": {
+        "name": "Party actor",
+        "hint": "The actor whose inventory is shared when the setting above is \"A party actor\". The system's party: in dnd5e the primary party.",
+        "choices": {
+          "system": "The system's party"
+        }
+      },
+      "sharedItems": {
+        "name": "Item costs from the shared inventory",
+        "hint": "Stash first: the shared inventory pays what it has, the crafter the rest. Stash last: the crafter pays what they have, the shared inventory the rest. Never: only the crafter."
+      },
+      "sharedMoney": {
+        "name": "Money costs from the shared inventory",
+        "hint": "The same for money. The shared inventory pays only with the coins it has, the biggest first, never more than its part (its coins are not exchanged); the crafter pays the rest."
+      },
+      "sharedOrder": {
+        "first": "Stash first",
+        "last": "Stash last",
+        "never": "Never from the stash"
+      },
       "disabledActor": {
         "name": "Disabled Actors",
         "hint": "Comma separated list of actor types that will not have an actor tab"
@@ -553,6 +584,23 @@
         "remove": "Delete items",
         "move": "Move items"
       }
+    },
+    "resultsTo": {
+      "crafter": {
+        "label": "The crafter",
+        "hint": "into the crafter's inventory"
+      },
+      "shared": {
+        "label": "The shared inventory",
+        "hint": "into the party's stash or party actor"
+      }
+    },
+    "shared": {
+      "fromItems": "{qty} of it from {name}",
+      "fromMoney": "{name} pays {money}",
+      "into": "goes into {name}",
+      "chatFrom": "From {name}: {items}",
+      "chatInto": "Into {name}: {items}"
     }
   }
 }

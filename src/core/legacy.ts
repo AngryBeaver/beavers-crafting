@@ -141,7 +141,7 @@ export function recipeFromLegacy(data: any, name = data?.name ?? "", img = data?
     });
   }
   const {
-    input, output, required, currency, beaversTests, macro, folder, instruction, kind, activation, activationOptions, timeToCraft, modules,
+    input, output, required, currency, beaversTests, macro, folder, instruction, kind, activation, activationOptions, timeToCraft, modules, resultsTo,
     tests, skill, tool, attendants, ingredients, results, ...rest
   } = data ?? {};
   const checks = beaversTestsOf(data);
@@ -161,6 +161,7 @@ export function recipeFromLegacy(data: any, name = data?.name ?? "", img = data?
     results: slots(groupsOfMap(results) ?? output),
     checks: checkPlanFromLegacy(checks),
     consumeOnFail: !!checks?.consume,
+    resultsTo: resultsTo === "shared" ? "shared" : undefined,
     code: macro || undefined,
     legacy: Object.keys(rest).length ? rest : undefined,
   };

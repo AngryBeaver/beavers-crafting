@@ -46,8 +46,10 @@ async function lines(section: Section, ings: Ingredient[], crafter: string, port
     const [kindId, actor] = key.split("\n");
     const kind = hasKind(kindId) ? getKind(kindId) : undefined;
     if (!kind?.evaluate) continue;
-    // before the start there is no crafting yet: the kinds get the plan's recipe (a Script checks against it)
-    out.push(...(await kind.evaluate(group, actor, ports, { recipe: plan.recipe, recipeUuid: plan.recipeUuid } as any)).map((l) => ({ ...l, section })));
+    // before the start there is no crafting yet: the kinds get the plan's recipe (a Script checks against it) and the
+    // crafter (only its costs may come from the shared inventory, 5.7.0)
+    const pseudo = { recipe: plan.recipe, recipeUuid: plan.recipeUuid, crafter } as any;
+    out.push(...(await kind.evaluate(group, actor, ports, pseudo, section)).map((l) => ({ ...l, section })));
   }
   return out;
 }

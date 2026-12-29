@@ -16,6 +16,7 @@ import { foundryPorts } from "../foundry/ports.js";
 import { previewOf, recipeOfLegacy, SECTION_TYPE, statusOf, TYPE_SECTION } from "../foundry/catalog.js";
 import { craftChosen } from "../foundry/api.js";
 import { choicesForToken } from "../TokenChoices.js";
+import { sharedLabel } from "../foundry/shared.js";
 
 type SlotStatus = "success" | "error" | "unknown" | undefined;
 
@@ -49,6 +50,8 @@ interface SlotView {
     isActor?: boolean,
     /** a body in Cost (5.6.0): used up once per body; its shared name and per crafter, for the tooltip */
     once?: { text: string, perCrafter: boolean, tooltip: string },
+    /** the shared inventory (5.7.0): a cost paid from it (how many), a result that goes into it */
+    shared?: { text: string, tooltip: string },
     reason?: string,
     clickable: boolean,
     crafted: boolean,
@@ -377,6 +380,17 @@ export class CraftingApp extends Application {
         const displayIngredients = !!Settings.get(Settings.DISPLAY_INGREDIENTS);
         const displayResults = !!Settings.get(Settings.DISPLAY_RESULTS);
         const hasCraftedFlag = Settings.get(Settings.SEPARATE_CRAFTED_ITEMS) !== "none";
+        // the shared inventory (5.7.0): what it pays, what goes into it
+        const f = (key: string, data: Record<string, any>) => game["i18n"].format(`beaversCrafting.shared.${key}`, data);
+        const sharedName = sharedLabel(plan.shared);
+        const coinsText = (money: Record<string, number>) => Object.entries(money)
+            .map(([c, q]) => `${q} ${beaversSystemInterface.configCurrencies.find(x => x.id === c)?.label ?? c}`).join(", ");
+        const sharedOf = (section: Section, line: EvaluationLine | undefined) => {
+            if (section === "costs" && line?.fromShared) return {text: String(line.fromShared), tooltip: f("fromItems", {qty: line.fromShared, name: sharedName})};
+            if (section === "costs" && line?.fromSharedMoney) return {text: "", tooltip: f("fromMoney", {money: coinsText(line.fromSharedMoney), name: sharedName})};
+            if (section === "results" && plan.resultsTo) return {text: "", tooltip: f("into", {name: sharedLabel(plan.resultsTo)})};
+            return undefined;
+        };
         const sameIng = (a: Ingredient, b: Ingredient) =>
             a.kind === b.kind && a.ref === b.ref && (a.data?.actor ?? "") === (b.data?.actor ?? "");
         /** the line of a planned ingredient (summed with the same ones), or of an option of an open choice */
@@ -428,6 +442,7 @@ export class CraftingApp extends Application {
                     perCrafter: !!once.perCrafter,
                     tooltip: onceTooltip(once),
                 } : undefined,
+                shared: sharedOf(section, line),
                 scriptQty: isScript && !isActor && ing.qty > 1,
                 reason,
                 clickable: clickable && !choosable && !isAnyOf && !isScript && !isMoney,

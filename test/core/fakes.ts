@@ -2,7 +2,7 @@
  * The ports in memory: actors with items (by name), money (gp), a Script counter; queued choices and check outcomes.
  */
 import type { CheckDef, Crafting, Entry, Ingredient } from "../../src/core/model.js";
-import type { CodeMoment, Ports } from "../../src/core/ports.js";
+import type { CodeMoment, Ports, SharedOrder } from "../../src/core/ports.js";
 import type { Ctx } from "../../src/core/ctx.js";
 
 export interface FakeActor {
@@ -37,6 +37,8 @@ export class World {
   tokensOf: Record<string, string[]> = {};
   /** no Gamemaster online and the crafter does not own the tokens */
   noGM = false;
+  /** the shared inventory (5.7.0): its actor and the orders; money is gp only (rate 1) */
+  shared?: { actor: string; item: SharedOrder; money: SharedOrder };
 
   actor(uuid: string, data: Partial<FakeActor> = {}): FakeActor {
     this.actors[uuid] = { items: {}, gp: 0, script: 0, ...data };
@@ -180,6 +182,12 @@ export class World {
       },
       store: { save: async (c) => void world.saves.push(JSON.parse(JSON.stringify(c))) },
       choose: { pick: async () => world.picks.shift() },
+      shared: world.shared ? {
+        of: (crafter) => world.shared?.actor,
+        order: (kind) => world.shared![kind],
+        coins: (actor) => ({ gp: world.actors[actor]?.gp ?? 0 }),
+        rates: () => ({ gp: 1 }),
+      } : undefined,
       clock: { now: () => 1000 },
       warn: (m) => void world.warnings.push(m),
     };

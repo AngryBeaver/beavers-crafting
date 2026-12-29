@@ -50,6 +50,13 @@ Right-click a token next to you and start a recipe on it, e.g. skin a dead wolf 
 
 ![tokenMenu.png](pictures/tokenMenu.png)
 
+### Shared inventory
+
+The party's stash pays costs together with the crafter: the hemp for a rope can come from the stash when the crafter
+has too little. Use [Beaver's Party Stash](https://github.com/AngryBeaver/beavers-party-stash) or a party actor
+(dnd5e: the primary party). Recipes can also put their results into the stash. See
+[Shared inventory](#shared-inventory-1).
+
 ### Downtime activities
 ![downtime.png](pictures/downtime.png)
 ### Containers
@@ -198,6 +205,12 @@ Where the recipe is started. The section is folded; nothing set means the crafti
   **Instantly** rolls the checks right away and gives the results at once; **By interaction** puts the crafting into
   the Crafting tab of the actor, each click on its progress rolls the next check. A quick action (search a body) can
   be instant while long craftings wait in the Crafting tab, whatever the world setting says.
+- **Results go to**: below Time to craft. **The crafter** (default), or **The shared inventory**: the results go into
+  the party's [shared inventory](#shared-inventory-1) (a party stash or a party actor), e.g. loot that the party
+  shares out later. Without a shared inventory they go to the crafter. The crafting window marks each result with
+  the stash icon; the chat card says what went into it.
+
+  ![resultsTo.png](pictures/resultsTo.png)
 - Who crafts: your selected token, otherwise your character. Players can right-click tokens they do not own (e.g. the
   GM's dead wolf); the recipe must be visible to them, like any recipe.
 
@@ -518,6 +531,37 @@ Results in the chat message can be dragged to another character.
 Money is exchanged automatically (e.g. a gold coin is changed to pay 5 silver).
 Turn it off to require the exact coins.
 
+### Shared inventory
+A shared inventory of the party pays costs together with the crafter, and recipes can put their results into it.
+
+![sharedSettings.png](pictures/sharedSettings.png)
+
+- **Shared inventory**: where it is.
+  - **Automatic** (default): the inventory a module brings:
+    [Beaver's Party Stash](https://github.com/AngryBeaver/beavers-party-stash) (recommended), one stash for the whole
+    party with a balance of who put in and took out what. Without such a module: none.
+  - **A party actor**: the inventory of an actor, see *Party actor*.
+  - **None**: the crafter pays everything, as before.
+- **Party actor**: the actor whose inventory is shared when *Shared inventory* is *A party actor*. Default: the
+  system's party (dnd5e: the primary party); or pick any actor.
+- **Item costs from the shared inventory**:
+  - **Stash last** (default): the crafter uses their own items first, the shared inventory pays what is missing.
+  - **Stash first**: the shared inventory pays what it has, the crafter the rest.
+  - **Never from the stash**: only the crafter pays.
+- **Money costs from the shared inventory**: the same three choices for money. The shared inventory pays only with
+  the coins it has, the biggest first and never more than its part (its coins are not exchanged); the crafter pays
+  the rest, exchanged as the setting *Currency exchange* allows.
+
+Good to know:
+- **Required** is always the crafter's own: a hammer in the stash does not let you craft.
+- An [AnyOf](#anyof) in **Cost** also offers the items of the shared inventory.
+- The crafting window shows on a cost how much of it comes from the shared inventory (e.g. *2* next to the stash
+  icon, the tooltip names it). The chat card lists what the shared inventory paid.
+- A failed crafting gives each part back to where it came from.
+- A player uses the shared inventory only when they own it (Beaver's Party Stash: every player of the party does).
+  The Gamemaster can use it with any crafter.
+- Costs of another actor (e.g. a target) are never paid by the stash.
+
 ## Ready-made content
 Instead of creating everything yourself, use what comes with this module or as a module of its own.
 
@@ -577,6 +621,15 @@ Magic items that grow with your character are a module of their own:
   crafting window like an AnyOf, with a Jeweler's Tools, Alchemist's Supplies or Arcana check.
 - With Beaver's Looting, searched bodies drop gear with sockets and essences of what the creature stands out for.
 
+### Party Stash
+One shared stash for the party is a module of its own:
+[Beaver's Party Stash](https://github.com/AngryBeaver/beavers-party-stash) (many systems).
+- Items and coins of the party in one place, opened from a *Party Stash* item every member carries; each carries
+  their share of its weight.
+- A balance of who put in and took out how much, and a log of every move.
+- With Beaver's Crafting it is the [shared inventory](#shared-inventory-1): costs are paid from it, recipes can craft
+  into it.
+
 ### Lucky (dnd5e)
 If the actor has the Lucky feat, a failed crafting check can be retried once for a Luck Point: the player gets 15
 seconds to choose Retry or Cancel, then the result is kept. A retry that fails again cannot be retried. It is the
@@ -613,7 +666,7 @@ The module adds Recipe and AnyOf to the item creation window. It finds that wind
 **Why so complicated?** Foundry has no way for a module to add an item type to every system (not even the [module sub-types](https://foundryvtt.com/article/module-sub-types/) since v11), so the module adds the entries to the window when it opens.
 
 ## Compatibility
-**Tested in** (2026-12-26, beavers-crafting 5.6.0, Beaver's System Interface 2.8.2): create recipes of every check
+**Tested in** (2026-12-29, beavers-crafting 5.7.0, Beaver's System Interface 2.8.2): create recipes of every check
 type, craft them from the crafting window, advance them on the actor sheet, results and chat.
 
 | System | System version | Foundry | Adapter |
@@ -622,7 +675,7 @@ type, craft them from the crafting window, advance them on the actor sheet, resu
 | Call of Cthulhu 7th Edition (CoC7) | 9.2 | 14.371 | built in |
 | Cyberpunk RED (cyberpunk-red-core) | 0.93.2 | 13.351 | built in |
 | 3.5e SRD (D35E) | 3.1.0 | 14.371 | built in |
-| Daggerheart (daggerheart) | 2.14.1 | 14.371 | built in |
+| Daggerheart (daggerheart) | 2.14.2 | 14.371 | built in |
 | DnD 4th Edition (dnd4e) | 0.9.3 | 14.371 | built in |
 | Dungeons & Dragons Fifth Edition (dnd5e) | 6.1.2 | 14.371 | built in |
 | Fallout: The Roleplaying Game (fallout) | 11.17.1 | 14.371 | built in |

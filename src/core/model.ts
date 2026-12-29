@@ -94,6 +94,8 @@ export interface Recipe {
   checks?: CheckPlan;
   /** default of the costs: used up when the crafting fails */
   consumeOnFail: boolean;
+  /** where the results go (5.7.0): "shared" the shared inventory (when there is one), else the crafter */
+  resultsTo?: "shared";
   /** one object with a function per moment: { chosen, start, check, finish } */
   code?: string;
   /** what the stored recipe had that 5.0 does not use, kept for the compatibility view */
@@ -157,6 +159,10 @@ export interface Crafting {
   notes?: string[];
   /** what code stores with the crafting (ctx.data) */
   data: Record<string, any>;
+  /** uuid of the shared inventory (5.7.0): costs may be paid from it (a party stash, a party actor) */
+  shared?: string;
+  /** uuid of the actor the results go to (5.7.0); undefined: the crafter */
+  resultsTo?: string;
   startedAt: number;
   lastAt: number;
   endedAt?: number;
