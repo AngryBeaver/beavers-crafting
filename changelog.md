@@ -1,5 +1,7 @@
 # Changelog
 
+## 5.6.1
+- Russian translation by [Andersants](https://github.com/Andersants)
 ## 5.6.0
 ### A body in Cost
 ![bodyCost.png](pictures/bodyCost.png)

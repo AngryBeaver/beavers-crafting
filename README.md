@@ -640,6 +640,7 @@ type, craft them from the crafting window, advance them on the actor sheet, resu
 ## Credits
 - Brazilian Portuguese translation by [Andersants](https://github.com/Andersants)
 - French translation by [Michel](https://github.com/jehan-michel)
+- Russian translation by [Arkadei113](https://github.com/Arkadei113)
 - Module icon "Anvil impact" by [Lorc](https://lorcblog.blogspot.com) from [game-icons.net](https://game-icons.net/1x1/lorc/anvil-impact.html), licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
 ## License
