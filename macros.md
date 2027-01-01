@@ -295,6 +295,7 @@ Foundry does not wait for async listeners: pass what the crafting has to wait fo
 | `beavers-crafting.preLearn` | `actor, item` | before an actor learns a recipe; return `false` to refuse |
 | `beavers-crafting.forget` | `actor, item` | after a recipe was removed from an actor |
 | `beavers-crafting.ready` | `api` (`game["beavers-crafting"]`) | once, when Beaver's Crafting is ready (not in the setting) |
+| `beavers-crafting.resetUsed` | `tokenDocument, key` | (5.8.0) the marks of a [body](README.md#a-body-in-cost) were reset (key: undefined = all), on the client that reset them; a module resets what it keeps with the body (not in the setting) |
 
 ### beavers-crafting.chosen, .check, .finish
 The same moments as [recipe code](#recipe-code), for every recipe.
@@ -392,8 +393,8 @@ Hooks.on("beavers-crafting.preLearn", (actor, item) => {
 | `craft(actorUuid, recipeUuid, options?)` | plans and crafts a recipe item; `options.time`: `"instantly"` (all checks at once) or `"interaction"` (started, waits in the Crafting tab); `options.choices`; `options.checkPicks` (5.5.1 documented): `{ [step]: option }`, the check picked per step that has alternatives; `options.token` (5.5.0): uuid of a token document the crafting is started on, see [below](#started-on-a-token). Returns `{crafting}` or `{refused: {reasons}}` |
 | `tokenActions(tokenUuid, actorUuid)` | (5.5.0) the recipes the actor can start on the token, as the token menu lists them: `[{recipeUuid, name, img, check, atOnce, ready, picks, readyWithPicks}]` (picks, readyWithPicks: 5.5.1); needs the canvas of the token's scene |
 | `rollCheck(actorUuid, craftingId)` | the next check of a crafting that waits in the Crafting tab |
-| `usedOf(tokenUuid)` | (5.6.0) the marks of a token used up as a [body in Cost](README.md#a-body-in-cost): `{ [key]: {by: [actor uuids], at} }`, key = the shared name or the line's id |
-| `resetUsed(tokenUuid, key?)` | (5.6.0) takes the marks of a token away (key: only that one), so it can pay again; a Gamemaster or the token's owner |
+| `usedOf(tokenUuid)` | (5.6.0) the marks of a token used up as a [body in Cost](README.md#a-body-in-cost): `{ [key]: {by: [actor uuids], at, name?} }`, key = the shared name or the line's id (name: the recipe's name then, 5.8.0) |
+| `resetUsed(tokenUuid, key?)` | (5.6.0) takes the marks of a token away (key: only that one), so it can pay again; a Gamemaster or the token's owner; then the hook `beavers-crafting.resetUsed` runs |
 | `recipeOf(recipeUuid)` | the recipe of a recipe item |
 | `craftingOf(actor, id)`, `craftingsOf(actor)` | the craftings stored on an actor |
 | `legacyReport()` | recipes and crafting hooks still on the 4.x API |

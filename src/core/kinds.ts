@@ -314,7 +314,9 @@ registerKind({
       for (const e of entries) {
         const once: Once | undefined = e.data?.once;
         if (e.op !== "take" || !once || !e.data?.token || !ports.bodies) continue;
-        await ports.bodies.use(e.data.token, once.key ?? onceKey(once, e.ref), crafting.crafter, !!once.perCrafter);
+        // a key without a shared name is the line's id: the recipe's name is kept for the Gamemaster (5.8.0)
+        const name = once.shared?.trim() ? undefined : crafting.recipe?.name || undefined;
+        await ports.bodies.use(e.data.token, once.key ?? onceKey(once, e.ref), crafting.crafter, !!once.perCrafter, name);
         done.push(e);
       }
     } catch (error) {

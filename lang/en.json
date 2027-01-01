@@ -409,7 +409,15 @@
       "noReset": "Only a Gamemaster or the token's owner can reset it.",
       "reset": "Reset crafting",
       "resetHint": "Bodies used up by crafting: this token can pay again.",
-      "resetDone": "{name} can be used for crafting again."
+      "resetDone": "{name} can be used for crafting again.",
+      "section": "Crafting",
+      "usedAt": "Last used {time} (world time)",
+      "ago": {
+        "now": "just now",
+        "minutes": "{n} min ago",
+        "hours": "{n} h ago",
+        "days": "{n} days ago"
+      }
     },
     "lucky": {
       "description": "If the actor has the Lucky feat, a failed crafting check can be retried once for a Luck Point.",
@@ -501,6 +509,10 @@
       "sharedItems": {
         "name": "Item costs from the shared inventory",
         "hint": "Stash first: the shared inventory pays what it has, the crafter the rest. Stash last: the crafter pays what they have, the shared inventory the rest. Never: only the crafter."
+      },
+      "showWho": {
+        "name": "Crafting section: who used a body",
+        "hint": "The Crafting section of a body's sheet (Gamemaster only, dnd5e) shows what crafting used up on it and who, next to Reset crafting."
       },
       "sharedMoney": {
         "name": "Money costs from the shared inventory",

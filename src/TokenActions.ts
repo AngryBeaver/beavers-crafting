@@ -165,9 +165,9 @@ async function openMenu(clientX: number, clientY: number, controlled: any[]) {
   const token = tokenAt(canvas.canvasCoordinatesFromClient({ x: clientX, y: clientY }));
   if (!token?.actor) return;
   const crafter = crafterFor(token, controlled);
-  // a body used up by crafting (5.6.0): the Gamemaster can reset it here
+  // a body used up by crafting (5.6.0): the Gamemaster can reset it here; in dnd5e on its sheet instead (5.8.0)
   // @ts-ignore
-  const canReset = !!game.user?.isGM && hasUsed(token.document);
+  const canReset = !!game.user?.isGM && game.system.id !== "dnd5e" && hasUsed(token.document);
   if (!crafter && !canReset) return;
   const actions = crafter ? await tokenActions(token, crafter) : [];
   // another right-click (or a close) came while the previews ran

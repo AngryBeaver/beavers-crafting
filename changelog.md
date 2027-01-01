@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.8.0
+### What crafting used up on a body (dnd5e)
+![bodySheet.png](pictures/bodySheet.png)
+
+- the sheet of a body (an NPC token used up as a [body in Cost](README.md#a-body-in-cost)) gets a **Crafting** section
+  for the Gamemaster, in the sidebar: what was used up (the shared name, else the recipe's name) and by whom, the
+  world time in the tooltip. **Reset crafting** there takes all its marks away. Only when the body has marks.
+- new world setting **Crafting section: who used a body** (default on): off, the section shows only the button.
+- in dnd5e the token menu no longer has **Reset crafting** (it is on the sheet); other systems keep it there.
+- the mark of a line without a shared name keeps the recipe's name (marks made before show the line's id).
+- hook `beavers-crafting.resetUsed` (token document, key) after a reset, on the client that reset it: a module resets
+  what it keeps with the body (macros.md, Hooks).
+
 ## 5.7.0
 ### A shared inventory
 ![sharedSettings.png](pictures/sharedSettings.png)

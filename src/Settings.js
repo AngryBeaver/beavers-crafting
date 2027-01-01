@@ -21,6 +21,7 @@ export class Settings {
     static SHARED_PARTY_ACTOR = "sharedPartyActor";
     static SHARED_ITEMS = "sharedItems";
     static SHARED_MONEY = "sharedMoney";
+    static SHOW_WHO = "showWho";
     static DISABLED_ACTOR = "disabledActor";
     static SEPARATE_CRAFTED_ITEMS = "separateCraftedItems";
     static TAB_NAME = "tabName";
@@ -163,6 +164,15 @@ export class Settings {
                 },
             });
         }
+        // the Crafting section of a body's sheet (dnd5e, 5.8.0): who used it up
+        if (game.system.id === "dnd5e") game.settings.register(this.NAMESPACE, this.SHOW_WHO, {
+            name: t("showWho.name"),
+            hint: t("showWho.hint"),
+            scope: "world",
+            config: true,
+            default: true,
+            type: Boolean,
+        });
         game.settings.register(this.NAMESPACE, this.DISABLED_ACTOR, {
             name: game.i18n.localize('beaversCrafting.settings.disabledActor.name'),
             hint: game.i18n.localize('beaversCrafting.settings.disabledActor.hint'),

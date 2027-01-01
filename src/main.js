@@ -23,6 +23,7 @@ import { deprecatedProperty } from "./foundry/deprecate.js";
 import { initNearbyActor } from "./NearbyActor.js";
 import { initBodies } from "./foundry/bodies.js";
 import { initTokenActions } from "./TokenActions.js";
+import { initBodySheet } from "./BodySheet.js";
 import { LegacyReportApp } from "./foundry/report.js";
 import { clearTrustCache } from "./helpers/UserCode.js";
 import { RECIPE_INDEX_FIELD, loadPackRecipes, reloadPackRecipes } from "./apps/RecipeCompendium.js";
@@ -77,7 +78,10 @@ Hooks.once("beavers-system-interface.ready", async function(){
     initNearbyActor(() => CraftingApp.refreshAll());
     initTokenActions();
     initBodies();
-    if (game.system.id === "dnd5e") initDnd5e();
+    if (game.system.id === "dnd5e") {
+        initDnd5e();
+        initBodySheet();
+    }
     if(!game[Settings.NAMESPACE])game[Settings.NAMESPACE]={};
     // the API (macros.md "Code and API")
     Object.assign(game[Settings.NAMESPACE], api);

@@ -2,10 +2,10 @@
  * Bodies in Cost (5.6.0): paying a body uses its token up. The mark is a flag on the token document (not its actor:
  * on an unlinked token an actor flag would go into its delta):
  *
- *   flags.beavers-crafting.used = { [key]: { by: [crafter actor uuids], at: world time } }
+ *   flags.beavers-crafting.used = { [key]: { by: [crafter actor uuids], at: world time, name?: recipe name } }
  *
- * key: the shared name of the cost line, else the line's id ("only this recipe"). Used up: the key is there; per
- * crafter: the crafter is in by.
+ * key: the shared name of the cost line, else the line's id ("only this recipe", then name is the recipe's name, 5.8.0).
+ * Used up: the key is there; per crafter: the crafter is in by.
  *
  * Players can not update tokens they do not own (a dead wolf of the GM), so the mark is then written by the active
  * Gamemaster over the module socket. Without a Gamemaster online such a body can not pay: the crafting does not start.
@@ -23,6 +23,8 @@ const TIMEOUT = 10000;
 export interface UsedMark {
   by: string[];
   at: number;
+  /** the recipe's name when the key is the line's id (5.8.0) */
+  name?: string;
 }
 
 const i18n = (key: string, data?: object) => game["i18n"].format(`beaversCrafting.body.${key}`, data);
@@ -56,12 +58,13 @@ function canWrite(doc: any): boolean {
 
 /* ---------- writing: here, or by the Gamemaster ---------- */
 
-async function writeUse(doc: any, key: string, crafter: string, perCrafter: boolean) {
+async function writeUse(doc: any, key: string, crafter: string, perCrafter: boolean, name?: string) {
   const k = flagKey(key);
   const mark = usedMarks(doc)[k];
   if (isUsed(mark, crafter, perCrafter)) throw new Error(i18n("used", { name: doc.name }));
   const by = [...new Set([...(mark?.by ?? []), crafter])];
-  await doc.update({ [`flags.${NS}.${FLAG}.${k}`]: { by, at: game["time"].worldTime } });
+  const label = name ?? mark?.name;
+  await doc.update({ [`flags.${NS}.${FLAG}.${k}`]: { by, at: game["time"].worldTime, ...(label ? { name: label } : {}) } });
 }
 
 async function writeUnuse(doc: any, key: string, crafter: string) {
@@ -78,7 +81,7 @@ async function writeReset(doc: any, key?: string) {
 }
 
 type Request =
-  | { op: "use"; token: string; key: string; crafter: string; perCrafter: boolean }
+  | { op: "use"; token: string; key: string; crafter: string; perCrafter: boolean; name?: string }
   | { op: "unuse"; token: string; key: string; crafter: string };
 
 const pending = new Map<string, { resolve: () => void; reject: (e: Error) => void; timer: any }>();
@@ -90,7 +93,8 @@ function isActiveGM(): boolean {
 async function carryOut(request: Request) {
   const doc = tokenDoc(request.token);
   if (!doc) throw new Error(i18n("gone"));
-  if (request.op === "use") await writeUse(doc, request.key, request.crafter, !!request.perCrafter);
+  if (request.op === "use") await writeUse(doc, request.key, request.crafter, !!request.perCrafter,
+    typeof request.name === "string" && request.name ? request.name : undefined);
   else await writeUnuse(doc, request.key, request.crafter);
 }
 
@@ -145,7 +149,7 @@ export const foundryBodies: Bodies = {
     if (!canWrite(doc) && !game["users"]?.activeGM) return { ok: false, reason: i18n("needsGM") };
     return { ok: true };
   },
-  use: (token, key, crafter, perCrafter) => send({ op: "use", token, key, crafter, perCrafter }),
+  use: (token, key, crafter, perCrafter, name) => send({ op: "use", token, key, crafter, perCrafter, name }),
   unuse: (token, key, crafter) => send({ op: "unuse", token, key, crafter }),
 };
 
@@ -156,12 +160,17 @@ export function usedOf(tokenUuid: string): Record<string, UsedMark> {
   return usedMarks(tokenDoc(tokenUuid));
 }
 
-/** takes the marks of a token away (key: only that one), so it can pay again; a Gamemaster or the token's owner */
+/**
+ * takes the marks of a token away (key: only that one), so it can pay again; a Gamemaster or the token's owner.
+ * Afterwards the hook "beavers-crafting.resetUsed" (token document, key) runs on this client (5.8.0): a module resets
+ * what it keeps with the body.
+ */
 export async function resetUsed(tokenUuid: string, key?: string): Promise<void> {
   const doc = tokenDoc(tokenUuid);
   if (!doc) throw new Error(i18n("gone"));
   if (!canWrite(doc)) throw new Error(i18n("noReset"));
   await writeReset(doc, key);
+  Hooks.callAll(`${NS}.resetUsed`, doc, key);
 }
 
 /** whether a token document has marks */

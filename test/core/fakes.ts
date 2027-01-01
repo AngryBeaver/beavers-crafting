@@ -33,6 +33,8 @@ export class World {
   log: string[] = [];
   /** bodies in Cost (5.6.0): token → key → the crafters that used it */
   used: Record<string, Record<string, string[]>> = {};
+  /** the name kept with a mark (5.8.0): "token key" → name */
+  usedNames: Record<string, string | undefined> = {};
   /** tokens of an actor (uuid → token uuids); without: one token "Token.<uuid>" */
   tokensOf: Record<string, string[]> = {};
   /** no Gamemaster online and the crafter does not own the tokens */
@@ -141,10 +143,11 @@ export class World {
           if (world.noGM) return { ok: false, reason: "needs GM" };
           return { ok: true };
         },
-        async use(token, key, crafter, perCrafter) {
+        async use(token, key, crafter, perCrafter, name) {
           if (this.check(token, key, crafter, perCrafter).ok === false) throw new Error(`${token} used`);
           const marks = (world.used[token] ??= {});
           marks[key] = [...(marks[key] ?? []), crafter];
+          world.usedNames[`${token} ${key}`] = name;
           world.log.push(`use ${token} ${key} ${crafter}`);
         },
         async unuse(token, key, crafter) {

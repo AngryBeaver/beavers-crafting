@@ -781,3 +781,9 @@ beavers-recipe
 .beavers-crafting-legacy-report .report-progress .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .beavers-crafting-legacy-report .report-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .beavers-crafting-legacy-report .report-footer button { flex: 0 0 auto; width: auto; }
+
+/* the Crafting section of a body's sheet (dnd5e, 5.8.0), like the Loot section of Beaver's Looting */
+.bc-body-section { padding-bottom: 12px; }
+.bc-body-done { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-size: var(--font-size-11, 11px); }
+.bc-body-who { opacity: 0.8; }
+.bc-body-done button { font-size: var(--font-size-11, 11px); line-height: 22px; min-height: 0; height: auto; flex: none; }

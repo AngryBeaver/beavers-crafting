@@ -70,8 +70,9 @@ export interface Nearby {
 export interface Bodies {
   /** whether the token can still pay: not used up, and it can be marked (the crafter owns it or a GM is online) */
   check(token: string, key: string, crafter: string, perCrafter: boolean): { ok: boolean; reason?: string };
-  /** marks it used; throws when it was used up meanwhile */
-  use(token: string, key: string, crafter: string, perCrafter: boolean): Promise<void>;
+  /** marks it used; throws when it was used up meanwhile. name: what the Gamemaster reads for a key that is no shared
+   * name (the recipe's name, 5.8.0) */
+  use(token: string, key: string, crafter: string, perCrafter: boolean, name?: string): Promise<void>;
   /** takes the mark of the crafter back (a refunded cost) */
   unuse(token: string, key: string, crafter: string): Promise<void>;
 }

@@ -73,6 +73,13 @@ describe("a body in Cost", () => {
     expect(Object.keys(world.used["Token.Wolf"])).toEqual(["harvest"]);
   });
 
+  it("keeps the recipe's name with a line's mark, not with a shared name (5.8.0)", async () => {
+    await craft(skin());
+    expect(world.usedNames["Token.Wolf line1"]).toBe("Skin");
+    await craft(skin(undefined, deadCreature({ id: "x", shared: "harvest" })));
+    expect(world.usedNames["Token.Wolf harvest"]).toBeUndefined();
+  });
+
   it("a failed crafting: used up, unless the cost is kept (refunded)", async () => {
     const checked = (body: Ingredient) => skin((r) => {
       r.checks = { steps: [{ hits: 1, options: [{ type: "IncrementStep", data: {} }] }], fails: 1 };

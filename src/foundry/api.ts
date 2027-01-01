@@ -155,10 +155,13 @@ export const api = {
   addBuiltinHook,
   /**
    * the marks of a token (uuid of the token document) used up as a body in Cost (5.6.0): key (shared name or the
-   * line's id) → { by: crafter actor uuids, at: world time }
+   * line's id) → { by: crafter actor uuids, at: world time, name?: the recipe's name for a line's id (5.8.0) }
    */
   usedOf,
-  /** takes the marks of a token away (key: only that one), so it can pay again; a Gamemaster or the token's owner */
+  /**
+   * takes the marks of a token away (key: only that one), so it can pay again; a Gamemaster or the token's owner. Then
+   * the hook "beavers-crafting.resetUsed" (token document, key) runs on this client (5.8.0).
+   */
   resetUsed,
   /**
    * another module brings a shared inventory (5.7.0, types: SharedInventoryDefinition), e.g. Beaver's Party Stash; call it
